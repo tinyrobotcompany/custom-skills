@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+    branches: [main, 'feature/**', 'feat/**', 'fix/**', 'chore/**', 'docs/**', 'refactor/**', 'test/**', 'ci/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && 'Branch Validation' || 'CI Required' }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Require release notes for releasable changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/repository-checks.mjs changeset
+      - name: Unit, integration, regression and coverage checks
+        run: sh scripts/test.sh
+      - name: Report validation failure
+        if: failure()
+        run: echo 'CI Required failed. Inspect the changeset or test step above.' >> "$GITHUB_STEP_SUMMARY"

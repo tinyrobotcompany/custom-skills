@@ -71,6 +71,20 @@ The automatic installer is macOS-specific. On other Unix-like systems, the manua
   - using a request that clearly matches a skill's described use case.
 - `.system/` (if present locally) holds Codex's own built-in skills, which Codex installs and updates itself. It is not part of this catalog and is ignored by git.
 
+## Security and Compliance Plugin
+
+Package just the ethical-hacking, GDPR and EU AI Act skills for Claude Code and Codex:
+
+```sh
+node scripts/build-security-plugin.mjs
+```
+
+This produces a self-contained plugin and local marketplace under ignored `.artifacts/`, preserving the existing skills as the source of truth. See [build, installation and validation instructions](plugins/security-and-compliance/README.md). The build does not install plugins or change assistant settings.
+
+Package tests: `node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-include=scripts/build-security-plugin.mjs scripts/tests/build-security-plugin.test.mjs`.
+
+On approved merges to main, the publishing workflow waits for CI and security, then opens a generated update PR in [tinyrobotcompany/plugins](https://github.com/tinyrobotcompany/plugins). It never merges that PR. Activation requires the credentials and merge order in [publishing operations](docs/plugin-publishing.md).
+
 ## Assistant Compatibility
 
 - Skills in this repository are designed to be interchangeable across Codex, Claude, and GitHub Copilot agent workflows.
@@ -144,3 +158,21 @@ node tools/usage-report/bin/usage-report.mjs --send --force # send now (macOS as
 - `review-cache.json` stores each finished review run's usage, so its log is downloaded only once.
 - The log is at `~/Library/Logs/usage-report.log`.
 - Tests: `node --test tools/usage-report/test/` and `bash scripts/tests/install-usage-report.test.sh`.
+
+## Repository checks and releases
+
+Use Node.js 22 and Git. Source validation runs on macOS because the existing installer tests require plutil and BSD stat; marketplace validation runs on Linux. Once per clone, run `sh scripts/setup-hooks.sh`; confirm `git config core.hooksPath` reports `.githooks` in each worktree. The pre-commit hook tests the staged snapshot. CI uses the same `sh scripts/test.sh` command. Empty suites, missing tools, failing tests or Node line coverage below 80% fail validation. Run `sh scripts/security.sh` for checksum-verified Gitleaks history/staged scanning, dependency audit where present and action/permission policy checks. CodeQL and its high-severity SARIF gate run in GitHub Actions.
+
+| Trigger | Visible checks |
+| --- | --- |
+| Feature branch push | Branch Validation; Branch Security Scan |
+| PR to main | Branch Name; PR Title (Conventional Commits); CI Required; Security Audit Required; Codex Review; Code scanning results |
+| Main push | CI Required; Security Audit Required; Code scanning results |
+| CI success on main | Create Release, after successful security validation |
+| Required-check configuration changes on main | Apply Required Checks |
+
+A typical PR displays eight checks including its branch checks. Exactly five are required: Branch Name, PR Title (Conventional Commits), CI Required, Security Audit Required and Codex Review. The ruleset is strict, allows no bypass and requires a PR with resolved conversations; a sole maintainer need not approve their own PR. Codex review uses trusted base scripts and the exact head diff, fails closed, and runs on opening, reopening, every push and ready-for-review. It uses OPENAI_API_KEY only in its provider step, defaults to gpt-5.5 and accepts CODEX_REVIEW_MODEL as an optional variable. The bootstrap PR adding that workflow needs human review because its base does not contain it.
+
+Every releasable PR adds a human-readable `.changeset/<name>.md` with YAML frontmatter `"custom-skills": patch`, `minor` or `major`. README, LICENSE and docs-only changes are exempt. Workflow logic and scripts need a note. Release consumes all notes added or modified since the previous release, uses the highest bump, tags the exact validated main commit and publishes complete notes. Retries reuse an existing tag/release; no manual workflow rerun is implied. Repository releases and individual plugin versions are separate.
+
+REPO_ADMIN_TOKEN (repository Administration write) is needed to apply main protection. OPENAI_API_KEY is needed for review. Configure credentials before activation; missing values fail visibly. The committed ruleset is a definition, not proof of active GitHub enforcement. See [publishing operations](docs/plugin-publishing.md) for the cross-repository App setup, activation order and recovery. No GitHub Environments or Azure services are introduced.

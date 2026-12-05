@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { githubApi, waitForChecks } from '../github-api.mjs';
+
+test('authenticated API rejects redirects, handles optional 404 and sanitises errors',async()=>{
+ let options;const api=githubApi('fixture-token',async(url,init)=>{options=init;return Response.json({ok:true});});
+ assert.deepEqual(await api('GET','/repos/tinyrobotcompany/plugins'),{ok:true});assert.equal(options.redirect,'error');
+ await api('POST','/repos/tinyrobotcompany/plugins',{x:1});assert.equal(options.body,'{"x":1}');
+ const missing=githubApi('fixture-token',async()=>new Response('private response',{status:404}));
+ assert.equal(await missing('GET','/repos/tinyrobotcompany/plugins',undefined,true),null);
+ await assert.rejects(missing('GET','/repos/tinyrobotcompany/plugins'),/^Error: GitHub request failed: 404/);
+ assert.throws(()=>githubApi(''),/token/i);
+ await assert.rejects(api('GET','https://example.invalid'),/path/i);
+});
+test('waits for exact-SHA checks from GitHub Actions and skips superseded source commits',async()=>{
+ const sha='a'.repeat(40);let slept=0;
+ const api=async(method,path)=>path.endsWith('/git/ref/heads/main')?{object:{sha}}:{check_runs:['CI Required','Security Audit Required'].map(name=>({name,app:{id:15368},status:slept?'completed':'in_progress',conclusion:slept?'success':null}))};
+ assert.equal(await waitForChecks(api,sha,async()=>slept++,2),true);assert.equal(slept,1);
+ assert.equal(await waitForChecks(async()=>({object:{sha:'b'.repeat(40)}}),sha),false);
+ await assert.rejects(waitForChecks(api,'main'),/commit/i);
+});
+test('failed, missing and spoofed validation cannot release a package',async()=>{
+ const sha='a'.repeat(40);
+ for(const checks of [[],[{name:'CI Required',app:{id:15368},status:'completed',conclusion:'failure'}],[{name:'CI Required',app:{id:1},status:'completed',conclusion:'success'}]]){
+  const api=async(method,path)=>path.endsWith('/git/ref/heads/main')?{object:{sha}}:{check_runs:checks};
+  await assert.rejects(waitForChecks(api,sha,async()=>{},1),/validation/i);
+ }
+});

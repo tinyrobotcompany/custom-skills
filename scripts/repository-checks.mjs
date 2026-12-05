@@ -1,0 +1,68 @@
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export function checkBranch(branch) {
+  if(!/^(feature|feat|fix|chore|docs|refactor|test|ci)\/[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)?$/.test(branch))throw Error('Invalid branch name');
+}
+export function checkTitle(title) {
+  if(title.length>100||!/^(feat|fix|chore|docs|refactor|test|ci|perf|build|revert)(\([a-z0-9_/-]+\))?!?: [^\r\n]+$/.test(title))throw Error('Invalid Conventional Commit title');
+}
+function parseNote(text) {
+  const match=text.match(/^---\s*\n[\s\S]*?:\s*(patch|minor|major)\s*\n---\s*\n([\s\S]+)$/);
+  if(!match||!match[2].trim())throw Error('Invalid or empty changeset');
+  return {bump:match[1],text:match[2].trim()};
+}
+export function checkChangeset(paths, contents) {
+  const releasable=paths.some(p=>!/^README\.md$|^LICENSE$|^docs\/|^\.changeset\//.test(p));
+  if(!releasable)return;
+  const notes=paths.filter(p=>/^\.changeset\/[^/]+\.md$/.test(p)&&p!=='.changeset/README.md'&&contents[p]);
+  if(!notes.length)throw Error('Releasable changes require a changeset');
+  notes.forEach(p=>parseNote(contents[p]));
+}
+export function checkPluginVersion(previous,next,changed) {
+  const parse=value=>{if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))throw Error('Invalid plugin version');return value.split('.').map(Number);};
+  const after=parse(next);if(!previous)return;
+  const before=parse(previous);const index=after.findIndex((part,i)=>part!==before[i]);
+  if((changed&&index<0)||(index>=0&&after[index]<before[index]))throw Error('Changed plugin content requires a greater version');
+}
+export function checkWorkflow(text) {
+  if(!/^permissions:/m.test(text)||/permissions:\s*(write-all|read-all)/.test(text))throw Error('Explicit minimal workflow permissions required');
+  for(const match of text.matchAll(/\buses:\s*([^\s#]+)/g)) {
+    if(!/^[a-zA-Z0-9_.\/-]+@[a-f0-9]{40}$/.test(match[1]))throw Error(`Action must be pinned: ${match[1]}`);
+  }
+  if(/^\s*environment:/m.test(text))throw Error('GitHub Environments require an approved exception');
+}
+export function releasePlan(previousTag, texts, existingTag) {
+  if(!texts.length)return null;
+  const notes=texts.map(parseNote);
+  const index={major:0,minor:1,patch:2};
+  const bump=Math.min(...notes.map(n=>index[n.bump]));
+  const parts=(previousTag??'v0.0.0').slice(1).split('.').map(Number);
+  if(parts.length!==3||parts.some(n=>!Number.isSafeInteger(n)||n<0))throw Error('Invalid release tag');
+  parts[bump]++;for(let i=bump+1;i<3;i++)parts[i]=0;
+  return {tag:existingTag??`v${parts.join('.')}`,notes:['major','minor','patch'].filter(type=>notes.some(n=>n.bump===type)).map(type=>`## ${type}\n\n`+notes.filter(n=>n.bump===type).map(n=>n.text).join('\n\n')).join('\n\n')+'\n'};
+}
+
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const mode=process.argv[2];
+  if(mode==='branch')checkBranch(process.env.BRANCH??'');
+  else if(mode==='title')checkTitle(process.env.PR_TITLE??'');
+  else if(mode==='workflows') {
+    for(const name of readdirSync('.github/workflows'))if(/\.ya?ml$/.test(name))checkWorkflow(readFileSync(`.github/workflows/${name}`,'utf8'));
+  } else if(mode==='changeset') {
+    const base=process.env.BASE_SHA;
+    if(!/^[a-f0-9]{40}$/.test(base??''))throw Error('BASE_SHA must identify the target commit');
+    const paths=execFileSync('git',['diff','--name-only','--diff-filter=ACMRD',`${base}...HEAD`],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+    const contents=Object.fromEntries(paths.filter(p=>p.startsWith('.changeset/')&&existsSync(p)).map(p=>[p,readFileSync(p,'utf8')]));
+    checkChangeset(paths,contents);
+    const manifestPath='plugins/security-and-compliance/plugin.json';
+    if(existsSync('ethical-hacking/SKILL.md')&&existsSync(manifestPath)) {
+      const previousPath=execFileSync('git',['ls-tree','--name-only',base,'--',manifestPath],{encoding:'utf8'}).trim();
+      const previous=previousPath?JSON.parse(execFileSync('git',['show',base+':'+manifestPath],{encoding:'utf8'})).version:null;
+      const next=JSON.parse(readFileSync(manifestPath,'utf8')).version;
+      checkPluginVersion(previous,next,paths.some(path=>/^(ethical-hacking\/|eu-ai-act-compliance-review\/|gdpr-compliance-review\/|plugins\/security-and-compliance\/|scripts\/build-security-plugin\.mjs$|LICENSE$)/.test(path)));
+    }
+  } else throw Error('Expected branch, title, workflows or changeset');
+}

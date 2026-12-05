@@ -1,0 +1,50 @@
+name: Security Audit
+on:
+  push:
+    branches: [main, 'feature/**', 'feat/**', 'fix/**', 'chore/**', 'docs/**', 'refactor/**', 'test/**', 'ci/**']
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '21 5 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  security:
+    name: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && 'Branch Security Scan' || 'Security Audit Required' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Secret, dependency and workflow checks
+        run: sh scripts/security.sh
+      - name: Initialise CodeQL
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - name: Analyse CodeQL
+        id: codeql
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          output: .artifacts/codeql
+      - name: Fail high-severity code scanning findings
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        run: node scripts/check-sarif.mjs .artifacts/codeql
+      - name: Report security failure
+        if: failure()
+        run: echo 'Security Audit Required failed. Inspect the scanner, workflow-policy or CodeQL step above.' >> "$GITHUB_STEP_SUMMARY"

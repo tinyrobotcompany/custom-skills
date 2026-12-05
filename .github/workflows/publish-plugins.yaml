@@ -1,0 +1,59 @@
+name: Publish Plugins
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ethical-hacking/**'
+      - 'eu-ai-act-compliance-review/**'
+      - 'gdpr-compliance-review/**'
+      - 'plugins/**'
+      - 'scripts/**'
+      - '.github/workflows/publish-plugins.yaml'
+      - 'LICENSE'
+permissions:
+  contents: read
+  checks: read
+concurrency:
+  group: publish-plugins-main
+  cancel-in-progress: false
+jobs:
+  publish:
+    name: Prepare Marketplace Update
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Require validated current main commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: node scripts/github-api.mjs
+      - name: Require publisher configuration
+        env:
+          CLIENT_ID: ${{ vars.PLUGIN_PUBLISH_CLIENT_ID }}
+          APP_KEY: ${{ secrets.PLUGIN_PUBLISH_APP_PRIVATE_KEY }}
+        run: |
+          test -n "$CLIENT_ID" || { echo 'Missing PLUGIN_PUBLISH_CLIENT_ID' >&2; exit 1; }
+          test -n "$APP_KEY" || { echo 'Missing PLUGIN_PUBLISH_APP_PRIVATE_KEY' >&2; exit 1; }
+      - name: Mint token restricted to the marketplace repository
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          # v3 supports client-id; app-id is deprecated in this exact pinned action.yml.
+          # Contract evidence: scripts/tests/fixtures/create-app-token-inputs.json
+          client-id: ${{ vars.PLUGIN_PUBLISH_CLIENT_ID }}
+          private-key: ${{ secrets.PLUGIN_PUBLISH_APP_PRIVATE_KEY }}
+          owner: tinyrobotcompany
+          repositories: plugins
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Build package and open marketplace update PR
+        env:
+          PLUGIN_PUBLISH_TOKEN: ${{ steps.app.outputs.token }}
+        run: node scripts/publish-runner.mjs
