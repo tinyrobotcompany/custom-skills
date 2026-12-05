@@ -9,3 +9,5 @@ Add staged-snapshot hooks, shared Node 22 validation, security scanning, strict 
 Validate the publisher against its pinned GitHub App action input contract and verify that the required Codex authentication-timing policy does not bundle account integrations. Setup uses the v3 client ID input, as documented upstream.
 
 Reject incomplete skill bundles before publication, repair missing or stale catalog entries even when the package content is unchanged, and remove temporary staged-diff files after security scans, including failure paths.
+
+Repair missing or invalid provenance for unchanged packages, preserving valid source history. Local builds now check the same required reference list as publication before creating an installable marketplace.

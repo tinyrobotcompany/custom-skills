@@ -97,3 +97,16 @@ test('repairs missing and stale catalogs without changing package version or pro
   }
  }
 });
+
+test('repairs missing or invalid provenance for unchanged packages but preserves valid source history',()=>{
+ const first=prepareUpdate(files,sha,{});
+ const path='plugins/security-and-compliance/provenance.json';
+ for(const value of [undefined,'invalid json',JSON.stringify({...JSON.parse(first.files[path]),contentSha256:'wrong'}),JSON.stringify({...JSON.parse(first.files[path]),sourceRepositoryId:1})]){
+  const existing={...first.files};if(value===undefined)delete existing[path];else existing[path]=value;
+  const repair=prepareUpdate(files,'b'.repeat(40),existing);
+  assert.ok(repair);assert.equal(JSON.parse(repair.files[path]).sourceCommit,'b'.repeat(40));
+  assert.equal(JSON.parse(repair.files[path]).contentSha256,JSON.parse(first.files[path]).contentSha256);
+  assert.equal(repair.files['plugins/security-and-compliance/plugin.json'],undefined);
+ }
+ assert.equal(prepareUpdate(files,'b'.repeat(40),first.files),null);
+});

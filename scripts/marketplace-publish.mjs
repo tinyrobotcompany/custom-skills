@@ -1,3 +1,4 @@
+import {validateSkills} from './security-plugin-content.mjs';
 import { createHash } from 'node:crypto';
 
 const destination = '/repos/tinyrobotcompany/plugins';
@@ -16,20 +17,6 @@ function newer(next, previous) {
   return false;
 }
 
-function validateSkills(files) {
-  const required={
-    'ethical-hacking':['sources','ai-security','attack-coverage'],
-    'eu-ai-act-compliance-review':['sources','assessment','classification','coverage'],
-    'gdpr-compliance-review':['sources','assessment','coverage'],
-  };
-  const names=[...new Set(Object.keys(files).filter(path=>path.startsWith('skills/')).map(path=>path.split('/')[1]))].sort();
-  if(JSON.stringify(names)!==JSON.stringify(Object.keys(required).sort()))throw Error('Package must contain exactly the three supported skills');
-  for(const [skill,references] of Object.entries(required)){
-    const paths=['skills/'+skill+'/SKILL.md',...references.map(name=>'skills/'+skill+'/references/'+name+'.md')];
-    for(const path of paths)if(!files[path]?.trim())throw Error('Missing skill or reference: '+path);
-  }
-}
-
 export function prepareUpdate(packageFiles, sourceCommit, existing) {
   if(!/^[a-f0-9]{40}$/.test(sourceCommit)) throw Error('Invalid source commit');
   for(const path of Object.keys(packageFiles)) if(!allowed.test(path)) throw Error(`Unmanaged package path: ${path}`);
@@ -44,7 +31,13 @@ export function prepareUpdate(packageFiles, sourceCommit, existing) {
   const files=unchanged?{}:Object.fromEntries(Object.entries(packageFiles).map(([p,c])=>[packageRoot+p,c]));
   // Only delete obsolete files owned by this plugin; leave all other packages alone.
   if(!unchanged)for(const path of Object.keys(existing))if(path.startsWith(packageRoot)&&!(path in files))files[path]=null;
-  if(!unchanged)files[packageRoot+'provenance.json']=json({sourceRepository:'tinyrobotcompany/custom-skills',sourceRepositoryId:1205062519,sourceCommit,contentSha256:contentHash});
+  let priorProvenance;
+  try { priorProvenance=JSON.parse(existing[packageRoot+'provenance.json']??'null'); } catch { priorProvenance=null; }
+  const validProvenance=priorProvenance?.sourceRepository==='tinyrobotcompany/custom-skills'
+    && priorProvenance?.sourceRepositoryId===1205062519
+    && /^[a-f0-9]{40}$/.test(priorProvenance?.sourceCommit??'')
+    && priorProvenance?.contentSha256===contentHash;
+  if(!unchanged||!validProvenance)files[packageRoot+'provenance.json']=json({sourceRepository:'tinyrobotcompany/custom-skills',sourceRepositoryId:1205062519,sourceCommit,contentSha256:contentHash});
   const catalogPaths=['.claude-plugin/marketplace.json','.agents/plugins/marketplace.json'];
   for(const path of catalogPaths){
     const claude=path.startsWith('.claude-plugin');

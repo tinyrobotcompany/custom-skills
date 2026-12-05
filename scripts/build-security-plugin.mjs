@@ -1,3 +1,4 @@
+import {requiredReferences} from './security-plugin-content.mjs';
 import { accessSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,13 @@ export function buildSecurityPlugin(root = repositoryRoot) {
   const metadataRoot = join(root, 'plugins/security-and-compliance');
   const manifest = JSON.parse(readFileSync(join(metadataRoot, 'plugin.json'), 'utf8'));
   // Check required inputs before exposing a marketplace to either host.
-  for (const name of skillNames) accessSync(join(root, name, 'SKILL.md'));
+  for (const name of skillNames) {
+    accessSync(join(root, name, 'SKILL.md'));
+    for (const reference of requiredReferences[name]) {
+      const path=join(root,name,'references',reference+'.md');
+      if(!readFileSync(path,'utf8').trim())throw Error('Empty required reference: '+path);
+    }
+  }
   accessSync(join(root, 'LICENSE'));
   accessSync(join(metadataRoot, 'README.md'));
 

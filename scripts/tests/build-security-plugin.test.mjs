@@ -89,3 +89,10 @@ test('skills-only Codex package includes required auth timing policy without acc
   for(const key of ['mcpServers','apps','auth','authentication'])assert.equal(manifest[key],undefined);
  }
 });
+
+test('missing required reference fails the local build before emitting a marketplace',t=>{
+ const root=fixture(t);
+ rmSync(join(root,'ethical-hacking/references/sources.md'));
+ assert.throws(()=>buildSecurityPlugin(root),/sources.md/);
+ assert.equal(existsSync(join(root,'.artifacts')),false);
+});
