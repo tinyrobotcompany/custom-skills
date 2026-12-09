@@ -17,9 +17,6 @@ export async function releaseRepository({sha,repository,api,git=(...args)=>execF
  if(tag){
   const target=tag.object.type==='tag'?(await api('GET',`${root}/git/tags/${tag.object.sha}`)).object.sha:tag.object.sha;
   if(target!==sha)throw Error('Release tag already points to a different commit');
- }else {
-  await requireValidatedMain(api,sha,repository);
-  await api('POST',root+'/git/refs',{ref:`refs/tags/${plan.tag}`,sha});
  }
  const existing=await api('GET',`${root}/releases/tags/${plan.tag}`,undefined,true);
  if(existing)return existing.html_url;
