@@ -69,3 +69,22 @@ test('changeset and release gates reject wrong-package and malformed frontmatter
  const note='---\n"plugins": patch\n---\nMarketplace update.';
  assert.equal(releasePlan(null,[note],undefined,'plugins').tag,'v0.0.1');
 });
+
+test('changed changesets are validated even when the PR is not releasable',()=>{
+ const malformed='---\n"custom-skills": patch\n---\n';
+ const wrongPackage='---\n"plugins": patch\n---\nRelease note.\n';
+ for(const note of [malformed,wrongPackage]){
+  assert.throws(()=>checkChangeset(['docs/guide.md','.changeset/x.md'],{'.changeset/x.md':note},'custom-skills'),/changeset|package/i,'docs-only PR');
+  assert.throws(()=>checkChangeset(['.changeset/x.md'],{'.changeset/x.md':note},'custom-skills'),/changeset|package/i,'changeset-only PR');
+ }
+ checkChangeset(['docs/guide.md'],{},'custom-skills');
+ checkChangeset(['.changeset/x.md'],{},'custom-skills');
+ checkChangeset(['docs/guide.md','.changeset/x.md'],{'.changeset/x.md':'---\n"custom-skills": patch\n---\nDocument the guide.\n'},'custom-skills');
+});
+
+test('an existing tag on the release commit is reused only when it is the computed next version',()=>{
+ const notes=['---\n"custom-skills": minor\n---\nAdd a skill.'];
+ assert.equal(releasePlan('v1.2.3',notes,'v1.3.0').tag,'v1.3.0');
+ assert.throws(()=>releasePlan('v1.2.3',notes,'v9.9.9'),/tag/i);
+ assert.throws(()=>releasePlan('v1.2.3',notes,'v1.2.4'),/tag/i);
+});
