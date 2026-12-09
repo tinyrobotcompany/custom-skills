@@ -36,3 +36,4 @@ for suite in scripts/tests/*.test.sh; do
     bash "$suite"
 done
 node scripts/repository-checks.mjs workflows
+node scripts/repository-checks.mjs skills
