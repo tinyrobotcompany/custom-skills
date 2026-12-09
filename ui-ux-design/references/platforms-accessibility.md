@@ -41,8 +41,9 @@ Spacing matters as much as size: leave about 12 pt of padding around controls wi
 - Text must be able to grow to at least 200% (140% on watchOS). Adopt Dynamic Type.
 - Use larger sizes for thin font weights.
 
-**Contrast (as checked by Accessibility Inspector)**
-- Text up to 17 pt: 4.5:1. Text of 18 pt and above, and bold text of any size: 3:1.
+**Contrast (WCAG AA baseline; also check with Accessibility Inspector)**
+- Require at least 4.5:1 for normal text. The 3:1 minimum applies only to large text: at least 18 pt regular or 14 pt bold (24 CSS px or approximately 18.67 CSS px). Smaller bold text still requires 4.5:1. These are WCAG point sizes; do not assume native Apple layout points are CSS points.
+- Source: [W3C Understanding SC 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), checked 2026-12-09. This is the WCAG baseline, not a claim that every bold style passes Apple Accessibility Inspector at 3:1.
 - Check both light and dark appearances. Provide a higher-contrast variant for Increase Contrast if the defaults fall short. Prefer system colours, which adapt automatically.
 
 ## iOS and iPadOS

@@ -29,3 +29,4 @@ Read on 2026-12-09. These are the inspiration and evidence behind this skill, no
 | [UXDT India: Guidelines](https://www.uxdt.nic.in/guidelines/) | — | **Not read.** The site's TLS certificate failed verification |
 | [uxdesign.cc: 58 rules](https://uxdesign.cc/58-rules-for-stunning-and-effective-user-interface-design-ea4b93f931f6) | — | **Not read.** Blocked automated access (HTTP 403) |
 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | Success criteria cited in the platforms reference | Cited from the standard. Added to the list provided |
+| [W3C Understanding SC 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) | Normal-text 4.5:1; large-text 3:1 with 18 pt regular / 14 pt bold thresholds and CSS point conversion | Read 2026-12-09 to correct the small-bold-text contrast guidance |
