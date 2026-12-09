@@ -30,6 +30,7 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | Choosing an architecture style or comparing options | `application-architecture-patterns`, then record it with `architecture-decision-records` |
 | Modelling a business domain, aggregates, invariants | `domain-modeling` |
 | Designing REST/gRPC/event contracts, versioning, errors | `api-design` |
+| Creating or changing a screen, view, page, component, form or user flow; reviewing UI/UX or accessibility | `ui-ux-design` |
 | Defining SLOs, performance, reliability, observability targets | `non-functional-requirements` |
 | Config, secrets, statelessness, logs, build/release/run | `twelve-factor-app` |
 | Creating a repo, hardening one, or verifying its delivery controls | `repository-bootstrap` |

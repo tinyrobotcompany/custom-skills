@@ -1,0 +1,4 @@
+interface:
+  display_name: "UI/UX Design"
+  short_description: "Design and review usable, accessible interfaces for web and Apple platforms"
+  default_prompt: "Use $ui-ux-design to design or review this screen or flow for usability, accessibility and platform conventions."
