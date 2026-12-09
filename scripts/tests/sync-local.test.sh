@@ -295,6 +295,39 @@ test_notification_failure_preserves_sync_failure_and_logs_warning() {
   [ ! -s "$SLEEP_LOG" ] || fail "successful fetch slept"
 }
 
+
+test_failed_codex_link_removal_never_writes_or_prunes_old_target() {
+  mkdir -p "$CODEX_HOME" "$WORK/foreign"
+  ln -s "$WORK/foreign" "$CODEX_HOME/skills"
+  ln -s "$SKILLS_REPO/removed" "$WORK/foreign/removed"
+  cat > "$WORK/bin/rm" <<'SH'
+#!/bin/bash
+if [ "$1" = "$CODEX_HOME/skills" ]; then exit 1; fi
+exec /bin/rm "$@"
+SH
+  chmod +x "$WORK/bin/rm"
+  if bash "$SYNC" > "$WORK/output" 2>&1; then fail "failed migration succeeded"; fi
+  assert_link "$CODEX_HOME/skills" "$WORK/foreign"
+  [ -L "$WORK/foreign/removed" ] || fail "old target was pruned"
+  [ ! -e "$WORK/foreign/skill-a" ] || fail "old target was written"
+  assert_link "$CLAUDE_HOME/skills/skill-a" "$SKILLS_REPO/skill-a"
+}
+
+test_migrates_relative_and_aliased_clone_links() {
+  mkdir -p "$CODEX_HOME" "$SKILLS_REPO/.system/imagegen"
+  echo system > "$SKILLS_REPO/.system/imagegen/SKILL.md"
+  ln -s ../../clone "$CODEX_HOME/skills"
+  bash "$SYNC" >/dev/null
+  [ -f "$CODEX_HOME/skills/.system/imagegen/SKILL.md" ] || fail "relative clone target lost system skills"
+  rm -rf "$CODEX_HOME/skills"
+  mkdir -p "$SKILLS_REPO/.system/imagegen"
+  echo system > "$SKILLS_REPO/.system/imagegen/SKILL.md"
+  ln -s "$SKILLS_REPO" "$WORK/alias"
+  ln -s "$WORK/alias" "$CODEX_HOME/skills"
+  bash "$SYNC" >/dev/null
+  [ -f "$CODEX_HOME/skills/.system/imagegen/SKILL.md" ] || fail "aliased clone target lost system skills"
+}
+
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do run_test "$t"; done
 
 if [ "$tests" -eq 0 ]; then echo "No tests discovered"; exit 1; fi

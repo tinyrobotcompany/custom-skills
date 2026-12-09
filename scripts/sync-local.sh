@@ -12,7 +12,7 @@
 #    ~/.claude/skills/, and prunes links to skills that no longer exist. A real directory with the same name
 #    as a repo skill is never moved or replaced; it is reported as a conflict.
 #
-# Safe to run repeatedly. Every step runs even if an earlier one failed, so the machine
+# Safe to run repeatedly. Independent steps run even if an earlier one failed, so the machine
 # stays as usable as possible. Exits non-zero if any step failed; each failure is logged
 # with "ERROR".
 set -uo pipefail
@@ -103,19 +103,22 @@ link() {
 
 # Replace a ~/.codex/skills link (to the clone or anywhere else) with a real directory.
 prepare_codex_skills_dir() {
-  local skills_dir="$CODEX_HOME_DIR/skills" target
+  local skills_dir="$CODEX_HOME_DIR/skills" target resolved_target repo_target
   if [ -L "$skills_dir" ]; then
     target="$(readlink "$skills_dir")"
+    resolved_target="$(cd -P "$skills_dir" 2>/dev/null && pwd -P)" || resolved_target=""
+    repo_target="$(cd -P "$SKILLS_REPO" && pwd -P)" || return 1
     if ! rm "$skills_dir" || ! mkdir -p "$skills_dir"; then
       error "cannot replace the $skills_dir link with a directory"
       return 1
     fi
     log "replaced $skills_dir link ($target) with a directory of per-skill links"
-    if [ "${target%/}" = "$SKILLS_REPO" ] && [ -d "$SKILLS_REPO/.system" ]; then
+    if [ "$resolved_target" = "$repo_target" ] && [ -d "$SKILLS_REPO/.system" ]; then
       if mv "$SKILLS_REPO/.system" "$skills_dir/.system"; then
         log "moved Codex system skills from the clone to $skills_dir/.system"
       else
         error "cannot move Codex system skills to $skills_dir/.system"
+        return 1
       fi
     fi
   fi
@@ -124,6 +127,10 @@ prepare_codex_skills_dir() {
 # link_skills <skills_dir>: link every top-level skill of the clone, prune dangling links.
 link_skills() {
   local skills_dir="$1" dir name entry target
+  if [ "$skills_dir" = "$CODEX_HOME_DIR/skills" ] && [ -L "$skills_dir" ]; then
+    error "Codex skills directory is still a symlink; skills not linked"
+    return 1
+  fi
   if ! mkdir -p "$skills_dir"; then
     error "cannot create $skills_dir; skills not linked"
     return 1
@@ -150,8 +157,9 @@ link_skills() {
 update_clone
 link "$SKILLS_REPO/global-instructions/AGENTS.md" "$CODEX_HOME_DIR/AGENTS.md" backup-file
 link "$SKILLS_REPO/global-instructions/CLAUDE.md" "$CLAUDE_HOME_DIR/CLAUDE.md" backup-file
-prepare_codex_skills_dir
-link_skills "$CODEX_HOME_DIR/skills"
+if prepare_codex_skills_dir; then
+  link_skills "$CODEX_HOME_DIR/skills"
+fi
 link_skills "$CLAUDE_HOME_DIR/skills"
 if [ "$status" -ne 0 ]; then notify_failure; fi
 exit "$status"
