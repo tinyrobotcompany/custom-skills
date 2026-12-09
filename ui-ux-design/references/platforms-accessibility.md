@@ -16,17 +16,21 @@ Exact values for design decisions. Re-check the source page if a decision depend
 
 ## Apple HIG values
 
-**Control size (hit target)**
+**Apple source values: control sizes**
+
+The table below records Apple’s published defaults and minima, checked 2026-12-09. It does not define this skill’s acceptance criteria.
 
 | Platform | Default | Minimum |
 |---|---|---|
-| iOS, iPadOS | 44 × 44 pt | 44 × 44 pt (skill acceptance rule) |
+| iOS, iPadOS | 44 × 44 pt | 28 × 28 pt |
 | macOS | 28 × 28 pt | 20 × 20 pt |
 | tvOS | 66 × 66 pt | 56 × 56 pt |
 | visionOS | 60 × 60 pt | 28 × 28 pt |
 | watchOS | 44 × 44 pt | 28 × 28 pt |
 
-For iOS/iPadOS, this skill requires a hit area of at least **44 × 44 pt**, including for visually smaller controls (expand the tappable area). Apple’s HIG table also lists a 28 × 28 pt minimum, checked 2026-12-09; that source value is not this skill’s acceptance threshold and does not permit a smaller target to pass this review.
+**Skill acceptance rule: iOS/iPadOS hit areas**
+
+Require at least **44 × 44 pt**, including for visually smaller controls (expand the tappable area). This is the skill’s stricter review policy, consistent with its checklist. Apple’s smaller published minimum is source information only; it does not permit a sub-44-point hit area to pass this skill’s review.
 
 Spacing matters as much as size: leave about 12 pt of padding around controls with a bezel and about 24 pt around controls without one, measured from their visible edges.
 
