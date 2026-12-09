@@ -16,12 +16,19 @@ function parseNote(text, expectedPackage) {
   if(!['custom-skills','plugins'].includes(expectedPackage)||match[1]!==expectedPackage)throw Error('Changeset package does not match the repository');
   return {bump:match[2],text:match[3].trim()};
 }
-export function checkChangeset(paths, contents, expectedPackage='custom-skills') {
+// True when a diff only moves pinned GitHub Actions to other full commit SHAs: the
+// standard exempts such pure CI-version-pin updates (e.g. Dependabot) from changesets.
+export function isActionPinOnly(paths, diff) {
+  if(!paths.length||!paths.every(p=>/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)))return false;
+  const changed=diff.split('\n').filter(line=>/^[+-]/.test(line)&&!/^(\+\+\+|---) /.test(line));
+  return changed.length>0&&changed.every(line=>/^[+-]\s*(-\s+)?uses:\s*[A-Za-z0-9_.\/-]+@[a-f0-9]{40}(\s+#.*)?\s*$/.test(line));
+}
+export function checkChangeset(paths, contents, expectedPackage='custom-skills', pinOnly=false) {
   // Validate every added or edited note first: a malformed one would break the release later.
   const notes=paths.filter(p=>/^\.changeset\/[^/]+\.md$/.test(p)&&p!=='.changeset/README.md'&&contents[p]);
   notes.forEach(p=>parseNote(contents[p],expectedPackage));
   const releasable=paths.some(p=>!/^README\.md$|^LICENSE$|^docs\/|^\.changeset\//.test(p));
-  if(releasable&&!notes.length)throw Error('Releasable changes require a changeset');
+  if(releasable&&!pinOnly&&!notes.length)throw Error('Releasable changes require a changeset');
 }
 export function checkPluginVersion(previous,next,changed) {
   const parse=value=>{if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))throw Error('Invalid plugin version');return value.split('.').map(Number);};
@@ -61,7 +68,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
     if(!/^[a-f0-9]{40}$/.test(base??''))throw Error('BASE_SHA must identify the target commit');
     const paths=execFileSync('git',['diff','--name-only','--diff-filter=ACMRD',`${base}...HEAD`],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
     const contents=Object.fromEntries(paths.filter(p=>p.startsWith('.changeset/')&&existsSync(p)).map(p=>[p,readFileSync(p,'utf8')]));
-    checkChangeset(paths,contents,process.env.GITHUB_REPOSITORY?.split('/')[1]??'custom-skills');
+    const diff=execFileSync('git',['diff','-U0','--no-ext-diff',`${base}...HEAD`],{encoding:'utf8'});
+    checkChangeset(paths,contents,process.env.GITHUB_REPOSITORY?.split('/')[1]??'custom-skills',isActionPinOnly(paths,diff));
     const manifestPath='plugins/security-and-compliance/plugin.json';
     if(existsSync('ethical-hacking/SKILL.md')&&existsSync(manifestPath)) {
       const previousPath=execFileSync('git',['ls-tree','--name-only',base,'--',manifestPath],{encoding:'utf8'}).trim();
