@@ -169,3 +169,5 @@ Secrets: OPENAI_API_KEY powers the single Codex review; REPO_ADMIN_TOKEN (reposi
 This prerequisite extracts delivery controls and their tests from PR #21 to keep both diffs below the review limit. Plugin packaging and cross-repository publication remain in #21 and are not activated here.
 
 Metadata checks use the unprivileged `pull_request` event so the bootstrap PR can emit both required checks. They check out the base SHA and use its policy script; only while that file is absent do they fetch the PR policy, emit a human-review warning and run with read-only permissions and no secrets.
+
+Release creation sends the validated commit SHA as `target_commitish` to the [GitHub release API](https://docs.github.com/en/rest/releases/releases#create-a-release), which creates a missing tag. The runner does not create a tag in a separate request; existing tags must still identify the validated commit.

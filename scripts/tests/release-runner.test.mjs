@@ -18,7 +18,8 @@ function fixture(existing=false){
 }
 test('publishes notes for all changesets and tags the exact validated SHA',async()=>{
  const f=fixture();assert.equal(await releaseRepository({sha,repository:'plugins',...f}),'release-url');
- const tag=f.calls.find(c=>c.path.endsWith('/git/refs'));assert.equal(tag.body.sha,sha);assert.equal(tag.body.ref,'refs/tags/v0.1.0');
+ assert.equal(f.calls.some(c=>c.method==='POST'&&c.path.endsWith('/git/refs')),false);
+ const request=f.calls.find(c=>c.method==='POST'&&c.path.endsWith('/releases'));assert.equal(request.body.target_commitish,sha);assert.equal(request.body.tag_name,'v0.1.0');
  const release=f.calls.find(c=>c.path.endsWith('/releases'));assert.match(release.body.body,/Fix package/);assert.match(release.body.body,/Add package/);
 });
 test('a publication retry does not create another tag or release',async()=>{
@@ -56,4 +57,19 @@ for(const point of ['tag','release'])test('release refuses superseded source bef
  await assert.rejects(releaseRepository({sha,repository:'custom-skills',git,api}),/superseded/i);
  assert.equal(writes.some(p=>p.endsWith('/releases')),false);
  if(point==='tag')assert.equal(writes.length,0);
+});
+
+test('release failure cannot leave a separately created tag that hides pending notes',async()=>{
+ const f=fixture();const writes=[];
+ const api=async(method,path,body)=>{
+  if(method==='POST'){
+   writes.push({path,body});
+   if(path.endsWith('/releases'))throw Error('Release unavailable');
+  }
+  return f.api(method,path,body);
+ };
+ await assert.rejects(releaseRepository({sha,repository:'plugins',git:f.git,api}),/Release unavailable/);
+ assert.equal(writes.length,1);
+ assert.ok(writes[0].path.endsWith('/releases'));
+ assert.equal(writes[0].body.target_commitish,sha);
 });
