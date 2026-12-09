@@ -15,14 +15,16 @@
 #   rm ~/Library/LaunchAgents/local.custom-skills.sync.plist
 set -euo pipefail
 
+usage() { echo "Usage: install-local-sync.sh [--on-merge | --monthly]" >&2; exit 2; }
+# At most one schedule option, so the result never depends on argument order.
+[ "$#" -le 1 ] || usage
 schedule=monthly
-for arg in "$@"; do
-  case "$arg" in
-    --on-merge) schedule=on-merge ;;
-    --monthly) schedule=monthly ;;
-    *) echo "Usage: install-local-sync.sh [--on-merge | --monthly]" >&2; exit 2 ;;
-  esac
-done
+case "${1:-}" in
+  "") ;;
+  --on-merge) schedule=on-merge ;;
+  --monthly) schedule=monthly ;;
+  *) usage ;;
+esac
 
 SKILLS_REPO="${SKILLS_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 LAUNCH_AGENTS_DIR="${LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
