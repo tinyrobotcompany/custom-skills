@@ -10,21 +10,21 @@ test('branch and title rules accept conventional names and reject malformed inpu
 });
 test('releasable changes require a valid human-readable changeset',()=>{
  checkChangeset(['README.md','docs/setup.md'],{});
- checkChangeset(['scripts/x.mjs','.changeset/x.md'],{'.changeset/x.md':'---\n"plugins": patch\n---\nPublish the package.\n'});
+ checkChangeset(['scripts/x.mjs','.changeset/x.md'],{'.changeset/x.md':'---\n"custom-skills": patch\n---\nPublish the package.\n'});
  assert.throws(()=>checkChangeset(['skills/x/SKILL.md'],{}));
- assert.throws(()=>checkChangeset(['scripts/x.mjs','.changeset/x.md'],{'.changeset/x.md':'---\n"plugins": patch\n---\n'}));
+ assert.throws(()=>checkChangeset(['scripts/x.mjs','.changeset/x.md'],{'.changeset/x.md':'---\n"custom-skills": patch\n---\n'}));
 });
 test('workflow controls reject floating actions, write-all and missing permissions',()=>{
  checkWorkflow('permissions:\n  contents: read\njobs:\n  test:\n    steps:\n      - uses: actions/checkout@'+'a'.repeat(40)+' # v6\n');
  for(const text of ['jobs: {}','permissions: write-all','permissions: read-all\n- uses: actions/checkout@v6'])assert.throws(()=>checkWorkflow(text));
 });
 test('releases use all notes, the highest bump, and the same tag on a retry',()=>{
- const notes=['---\n"plugins": patch\n---\nFix packaging.','---\n"plugins": minor\n---\nAdd plugin.'];
+ const notes=['---\n"custom-skills": patch\n---\nFix packaging.','---\n"custom-skills": minor\n---\nAdd plugin.'];
  const plan=releasePlan('v1.2.3',notes);
  assert.equal(plan.tag,'v1.3.0');assert.match(plan.notes,/Fix packaging/);assert.match(plan.notes,/Add plugin/);
  assert.equal(releasePlan('v1.2.3',notes,'v1.3.0').tag,'v1.3.0');
  assert.equal(releasePlan(null,[]),null);
- assert.equal(releasePlan(null,['---\n"plugins": major\n---\nBreaking change.']).tag,'v1.0.0');
+ assert.equal(releasePlan(null,['---\n"custom-skills": major\n---\nBreaking change.']).tag,'v1.0.0');
  assert.throws(()=>releasePlan('v1.0.0',['invalid']));
 });
 
@@ -57,4 +57,15 @@ test('source plugin edits require a version increase before publication',async()
  assert.throws(()=>checkPluginVersion('0.1.0','0.1.0',true),/greater version/);
  assert.throws(()=>checkPluginVersion('0.1.0','0.0.9',true),/greater version/);
  assert.throws(()=>checkPluginVersion('0.1.0','invalid',true),/version/);
+});
+
+test('changeset and release gates reject wrong-package and malformed frontmatter',()=>{
+ const paths=['scripts/example.mjs','.changeset/example.md'];
+ for(const header of ['"plugins": patch','"typo": minor','"custom-skills": patch\n"plugins": minor','garbage\n"custom-skills": patch']){
+  const note=`---\n${header}\n---\nRelease note.`;
+  assert.throws(()=>checkChangeset(paths,{'.changeset/example.md':note},'custom-skills'),/changeset|package/i);
+  assert.throws(()=>releasePlan(null,[note],undefined,'custom-skills'),/changeset|package/i);
+ }
+ const note='---\n"plugins": patch\n---\nMarketplace update.';
+ assert.equal(releasePlan(null,[note],undefined,'plugins').tag,'v0.0.1');
 });

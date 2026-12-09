@@ -10,17 +10,18 @@ export function checkBranch(branch, author) {
 export function checkTitle(title) {
   if(title.length>100||!/^(feat|fix|chore|docs|refactor|test|ci|perf|build|revert)(\([a-z0-9_/-]+\))?!?: [^\r\n]+$/.test(title))throw Error('Invalid Conventional Commit title');
 }
-function parseNote(text) {
-  const match=text.match(/^---\s*\n[\s\S]*?:\s*(patch|minor|major)\s*\n---\s*\n([\s\S]+)$/);
-  if(!match||!match[2].trim())throw Error('Invalid or empty changeset');
-  return {bump:match[1],text:match[2].trim()};
+function parseNote(text, expectedPackage) {
+  const match=text.match(/^---[ \t]*\r?\n[ \t]*"([a-z0-9-]+)"[ \t]*:[ \t]*(patch|minor|major)[ \t]*\r?\n---[ \t]*\r?\n([\s\S]+)$/);
+  if(!match||!match[3].trim())throw Error('Invalid or empty changeset');
+  if(!['custom-skills','plugins'].includes(expectedPackage)||match[1]!==expectedPackage)throw Error('Changeset package does not match the repository');
+  return {bump:match[2],text:match[3].trim()};
 }
-export function checkChangeset(paths, contents) {
+export function checkChangeset(paths, contents, expectedPackage='custom-skills') {
   const releasable=paths.some(p=>!/^README\.md$|^LICENSE$|^docs\/|^\.changeset\//.test(p));
   if(!releasable)return;
   const notes=paths.filter(p=>/^\.changeset\/[^/]+\.md$/.test(p)&&p!=='.changeset/README.md'&&contents[p]);
   if(!notes.length)throw Error('Releasable changes require a changeset');
-  notes.forEach(p=>parseNote(contents[p]));
+  notes.forEach(p=>parseNote(contents[p],expectedPackage));
 }
 export function checkPluginVersion(previous,next,changed) {
   const parse=value=>{if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))throw Error('Invalid plugin version');return value.split('.').map(Number);};
@@ -35,9 +36,9 @@ export function checkWorkflow(text) {
   }
   if(/^\s*environment:/m.test(text))throw Error('GitHub Environments require an approved exception');
 }
-export function releasePlan(previousTag, texts, existingTag) {
+export function releasePlan(previousTag, texts, existingTag, expectedPackage='custom-skills') {
   if(!texts.length)return null;
-  const notes=texts.map(parseNote);
+  const notes=texts.map(text=>parseNote(text,expectedPackage));
   const index={major:0,minor:1,patch:2};
   const bump=Math.min(...notes.map(n=>index[n.bump]));
   const parts=(previousTag??'v0.0.0').slice(1).split('.').map(Number);
@@ -57,7 +58,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
     if(!/^[a-f0-9]{40}$/.test(base??''))throw Error('BASE_SHA must identify the target commit');
     const paths=execFileSync('git',['diff','--name-only','--diff-filter=ACMRD',`${base}...HEAD`],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
     const contents=Object.fromEntries(paths.filter(p=>p.startsWith('.changeset/')&&existsSync(p)).map(p=>[p,readFileSync(p,'utf8')]));
-    checkChangeset(paths,contents);
+    checkChangeset(paths,contents,process.env.GITHUB_REPOSITORY?.split('/')[1]??'custom-skills');
     const manifestPath='plugins/security-and-compliance/plugin.json';
     if(existsSync('ethical-hacking/SKILL.md')&&existsSync(manifestPath)) {
       const previousPath=execFileSync('git',['ls-tree','--name-only',base,'--',manifestPath],{encoding:'utf8'}).trim();

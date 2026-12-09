@@ -10,7 +10,7 @@ export async function releaseRepository({sha,repository,api,git=(...args)=>execF
  const current=tags.find(tag=>git('rev-list','-n','1',tag)===sha);
  const previous=tags.find(tag=>tag!==current);
  const paths=(previous?git('diff','--name-only','--diff-filter=AM',previous,sha,'--','.changeset/'):git('ls-tree','-r','--name-only',sha,'.changeset/')).split('\n').filter(p=>/^\.changeset\/[^/]+\.md$/.test(p)&&p!=='.changeset/README.md');
- const plan=releasePlan(previous,paths.map(path=>git('show',`${sha}:${path}`)),current);
+ const plan=releasePlan(previous,paths.map(path=>git('show',`${sha}:${path}`)),current,repository);
  if(!plan)return 'No pending changesets';
  const root=`/repos/tinyrobotcompany/${repository}`;
  const tag=await api('GET',`${root}/git/ref/tags/${plan.tag}`,undefined,true);
