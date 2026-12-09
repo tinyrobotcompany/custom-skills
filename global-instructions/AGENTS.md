@@ -30,6 +30,7 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | Choosing an architecture style or comparing options | `application-architecture-patterns`, then record it with `architecture-decision-records` |
 | Modelling a business domain, aggregates, invariants | `domain-modeling` |
 | Designing REST/gRPC/event contracts, versioning, errors | `api-design` |
+| Creating or changing a screen, view, page, component, form or user flow; reviewing UI/UX or accessibility | `ui-ux-design` |
 | Defining SLOs, performance, reliability, observability targets | `non-functional-requirements` |
 | Config, secrets, statelessness, logs, build/release/run | `twelve-factor-app` |
 | Creating a repo, hardening one, or verifying its delivery controls | `repository-bootstrap` |
@@ -41,6 +42,9 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | VNets, private endpoints, DNS, firewall, hub-spoke | `azure-networking` |
 | Azure identity/network/data security posture | `azure-security-best-practices` |
 | Workload review against WAF pillars | `azure-well-architected-framework` |
+| Authorised security testing: penetration tests, threat models, abuse cases, security regressions | `ethical-hacking` |
+| Reviewing how an application processes personal data (GDPR) | `gdpr-compliance-review` |
+| Classifying an AI system or reviewing EU AI Act compliance | `eu-ai-act-compliance-review` |
 | Inspecting or operating live Azure resources | `azure-mcp` |
 | Go-live readiness, control gaps, AI guardrails | `assurance-engineering` |
 | Microsoft Agent Framework agents/workflows | `microsoft-agent-framework` (+ `microsoft-agent-framework-mcp` for MCP tools) |
@@ -308,7 +312,7 @@ Task approval does not override the engineering rules or authorize merges, deplo
 
 ## Codex-specific notes
 
-- `~/.codex/skills` is a symlink to the local `custom-skills` clone, updated by `scripts/sync-local.sh`: manually after each merge to `custom-skills`, and automatically once a month by the `local.custom-skills.sync` LaunchAgent. Invoke a skill explicitly with `$skill-name` (e.g. `$branch-discipline`), or let a matching request trigger it.
-- Do not edit the clone at `~/.codex/skills` directly. Changes go through a branch/worktree and a PR to `custom-skills`, and keep worktrees **outside** the clone (e.g. `../skills-worktrees/`) so Codex does not load skills twice.
+- `~/.codex/skills` is a real directory holding one link per skill of the local `custom-skills` clone (never a link to the clone itself, so worktrees inside the clone are never loaded), kept up to date by `scripts/sync-local.sh`: manually after each merge to `custom-skills`, and automatically once a month by the `local.custom-skills.sync` LaunchAgent. Invoke a skill explicitly with `$skill-name` (e.g. `$branch-discipline`), or let a matching request trigger it.
+- Do not edit the clone's `main` checkout directly. Changes go through a branch/worktree and a PR to `custom-skills`, and create worktrees only under `.worktrees/` inside the clone, as in §3. Never create worktrees outside the project folder.
 - Repo-level `AGENTS.md` files are layered on top of this one, and the nearest file to the edited path takes precedence.
 - Codex owns repo structure, backend contracts, CI/CD, infrastructure, security-sensitive flows and cross-cutting guardrails unless the repo's guidelines allocate work differently.
