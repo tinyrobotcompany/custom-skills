@@ -316,22 +316,23 @@ printf '%s\n' "$*" >> "$NOTICE_LOG"
 exit "$NOTICE_RC"
 SH
   # Fake Codex and Claude CLIs: plugin state lives in files under $PLUGIN_STATE, every call is logged.
-  export PLUGIN_STATE="$WORK/plugin-state" CODEX_CALLS="$WORK/codex-calls" CLAUDE_CALLS="$WORK/claude-calls" FAKE_PLUGIN=security-and-compliance FAKE_FAIL=none
+  export PLUGIN_STATE="$WORK/plugin-state" CODEX_CALLS="$WORK/codex-calls" CLAUDE_CALLS="$WORK/claude-calls" FAKE_PLUGIN=security-and-compliance FAKE_FAIL=none FAKE_LIST_FAILS_AFTER_UPDATE=0 FAKE_BAD_JSON=0
   mkdir -p "$PLUGIN_STATE"; : > "$CODEX_CALLS"; : > "$CLAUDE_CALLS"
   cat > "$WORK/bin/codex" <<'SH'
 #!/bin/bash
 printf '%s\n' "$*" >> "$CODEX_CALLS"
 st="$PLUGIN_STATE"; config="$CODEX_HOME/config.toml"
 case "$*" in *"$FAKE_FAIL"*) exit 1;; esac
+case "$1 $2" in "plugin list") [ "$FAKE_LIST_FAILS_AFTER_UPDATE" = 1 ] && [ -f "$st/codex-updated" ] && exit 1;; esac
 case "$1 $2 $3" in
   "plugin list "*)
     if [ -f "$st/codex-configured" ] && [ -s "$st/codex-installed" ]; then
       printf '{"installed":[{"name":"%s","version":"%s"}],"available":[]}\n' "$FAKE_PLUGIN" "$(cat "$st/codex-installed")"
     else echo '{"installed":[],"available":[]}'; fi ;;
-  "plugin marketplace list") echo "MARKETPLACE ROOT"; [ -f "$st/codex-configured" ] && echo "tinyrobot-plugins /x" ;;
+  "plugin marketplace list") echo "MARKETPLACE ROOT"; [ -f "$st/codex-configured" ] && echo "tinyrobot-plugins /x" || true ;;
   "plugin marketplace add") touch "$st/codex-configured" ;;
   "plugin marketplace upgrade") [ -f "$st/codex-configured" ] || exit 1; cp "$st/offered" "$st/codex-snapshot" ;;
-  "plugin add "*) [ -f "$st/codex-snapshot" ] || exit 1; cp "$st/codex-snapshot" "$st/codex-installed"
+  "plugin add "*) [ -f "$st/codex-snapshot" ] || exit 1; cp "$st/codex-snapshot" "$st/codex-installed"; touch "$st/codex-updated"
     grep -qF "[plugins.\"$3\"]" "$config" 2>/dev/null || printf '[plugins."%s"]\nenabled = true\n' "$3" >> "$config" ;;
   "plugin remove "*) grep -vF "[plugins.\"$3\"]" "$config" > "$config.new"; mv "$config.new" "$config" ;;
 esac
@@ -341,12 +342,16 @@ SH
 printf '%s\n' "$*" >> "$CLAUDE_CALLS"
 st="$PLUGIN_STATE"
 case "$*" in *"$FAKE_FAIL"*) exit 1;; esac
+case "$1 $2" in "plugin list")
+  [ "$FAKE_LIST_FAILS_AFTER_UPDATE" = 1 ] && [ -f "$st/claude-updated" ] && exit 1
+  [ "$FAKE_BAD_JSON" = 1 ] && { printf "Plugins:\n  %s@tinyrobot-plugins %s\n" "$FAKE_PLUGIN" "$(cat "$st/claude-installed")"; exit 0; };;
+esac
 case "$1 $2 $3" in
   "plugin list "*)
     if [ -s "$st/claude-installed" ]; then printf '[{"id":"other@x","version":"1.0.0"},{"id":"%s@tinyrobot-plugins","version":"%s"}]\n' "$FAKE_PLUGIN" "$(cat "$st/claude-installed")"
     else echo '[{"id":"other@x","version":"1.0.0"}]'; fi ;;
   "plugin marketplace update") cp "$st/offered" "$st/claude-snapshot" ;;
-  "plugin update "*) cp "$st/claude-snapshot" "$st/claude-installed" ;;
+  "plugin update "*) cp "$st/claude-snapshot" "$st/claude-installed"; touch "$st/claude-updated" ;;
 esac
 SH
   chmod +x "$WORK/bin/"*
@@ -581,6 +586,73 @@ test_failed_plugin_refresh_is_reported_and_skills_are_still_linked() {
   grep -q "ERROR: .*Codex plugin security-and-compliance" "$WORK/output" || fail "the failure was not logged"
   [ -s "$NOTICE_LOG" ] || fail "a failed plugin refresh did not notify"
   assert_link "$HOME/.claude/skills/skill-a" "$SKILLS_REPO/skill-a"
+}
+
+assert_plugin_error() { # rc pattern: the run failed, logged the pattern as an ERROR and notified
+  [ "$1" -ne 0 ] || fail "a plugin failure exited zero"
+  grep -q "ERROR: .*$2" "$WORK/output" || { fail "no ERROR matching '$2':"; cat "$WORK/output"; }
+  [ -s "$NOTICE_LOG" ] || fail "a plugin failure did not notify"
+}
+
+path_without_jq() { # PATH with every tool of the base PATH except jq
+  local IFS=: dir tool
+  mkdir -p "$WORK/nojq"
+  for dir in $BASE_PATH; do
+    for tool in "$dir"/*; do
+      if [ -x "$tool" ] && [ "${tool##*/}" != jq ] && [ ! -e "$WORK/nojq/${tool##*/}" ]; then ln -s "$tool" "$WORK/nojq/${tool##*/}"; fi
+    done
+  done
+  echo "$WORK/bin:$WORK/nojq"
+}
+
+test_missing_jq_does_not_fail_a_sync_when_no_plugin_is_installed() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"
+  local rc=0; PATH="$(path_without_jq)" bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || { fail "a sync with no plugin installed failed without jq:"; cat "$WORK/output"; }
+  ! grep -q ERROR "$WORK/output" || fail "a sync with no plugin installed logged an error without jq"
+}
+
+test_missing_jq_is_an_error_when_a_plugin_is_installed() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; echo 0.1.0 > "$PLUGIN_STATE/claude-installed"
+  local rc=0; PATH="$(path_without_jq)" bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "jq is required"
+}
+
+test_failed_codex_plugin_list_is_an_error() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-plugins
+  touch "$PLUGIN_STATE/codex-configured"; echo 0.1.0 > "$PLUGIN_STATE/codex-installed"
+  export FAKE_FAIL="plugin list --marketplace"
+  local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "Codex plugin security-and-compliance"
+}
+
+test_failed_codex_check_after_install_is_an_error() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-plugins
+  touch "$PLUGIN_STATE/codex-configured"; echo 0.1.0 > "$PLUGIN_STATE/codex-installed"
+  export FAKE_LIST_FAILS_AFTER_UPDATE=1
+  local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "Codex plugin security-and-compliance"
+}
+
+test_failed_claude_plugin_list_is_an_error() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; echo 0.1.0 > "$PLUGIN_STATE/claude-installed"
+  export FAKE_FAIL="plugin list --json"
+  local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "Claude plugins"
+}
+
+test_unreadable_claude_plugin_list_is_an_error() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; echo 0.1.0 > "$PLUGIN_STATE/claude-installed"
+  export FAKE_BAD_JSON=1
+  local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "Claude plugin"
+}
+
+test_failed_claude_check_after_update_is_an_error() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; echo 0.1.0 > "$PLUGIN_STATE/claude-installed"
+  export FAKE_LIST_FAILS_AFTER_UPDATE=1
+  local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "Claude plugin security-and-compliance@tinyrobot-plugins"
 }
 
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do run_test "$t"; done

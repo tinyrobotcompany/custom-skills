@@ -236,23 +236,32 @@ link_skills() {
 # Logs that an installed plugin still waits for the marketplace; poll mode stays quiet.
 plugin_waiting() { [ "$SYNC_MODE" = poll ] || log "$1 plugin $2 is at ${3:-no version}; the marketplace does not offer $4 yet"; }
 
-codex_plugin_version() { # name: version installed from the plugins marketplace, or empty
-  codex plugin list --marketplace "$PLUGIN_MARKETPLACE" --json 2>/dev/null | jq -r --arg n "$1" '.installed[]? | select(.name == $n) | .version' | head -n 1
+codex_plugin_markets() { # name: the marketplaces Codex has the plugin installed from (needs no jq)
+  [ -f "$CODEX_HOME_DIR/config.toml" ] && command -v codex >/dev/null 2>&1 || return 0
+  sed -n "s/^\[plugins\.\"$1@\([^\"]*\)\"\]$/\1/p" "$CODEX_HOME_DIR/config.toml"
 }
 
-refresh_codex_plugin() { # name version
-  local name="$1" want="$2" config="$CODEX_HOME_DIR/config.toml" markets market have
-  command -v codex >/dev/null 2>&1 && [ -f "$config" ] || return 0
-  markets="$(sed -n "s/^\[plugins\.\"$name@\([^\"]*\)\"\]$/\1/p" "$config")"
-  [ -n "$markets" ] || return 0
-  have="$(codex_plugin_version "$name")"
+codex_plugin_version() { # name: prints the version installed from the plugins marketplace (empty if none); fails if Codex cannot tell
+  local listed
+  listed="$(codex plugin list --marketplace "$PLUGIN_MARKETPLACE" --json 2>/dev/null)" || return 1
+  printf '%s' "$listed" | jq -r --arg n "$1" '[.installed[] | select(.name == $n) | .version][0] // empty' 2>/dev/null
+}
+
+claude_plugin_version() { # list id: prints the version of id in a Claude plugin list (empty if absent); fails on unreadable output
+  printf '%s' "$1" | jq -r --arg id "$2" '[.[] | select(.id == $id) | .version][0] // empty' 2>/dev/null
+}
+
+refresh_codex_plugin() { # name version markets
+  local name="$1" want="$2" markets="$3" market have marketplaces
+  have="$(codex_plugin_version "$name")" || { error "cannot list Codex plugins; Codex plugin $name not refreshed"; return 1; }
   if [ "$have" != "$want" ]; then
-    if ! codex plugin marketplace list 2>/dev/null | grep -q "^$PLUGIN_MARKETPLACE[[:space:]]"; then
+    marketplaces="$(codex plugin marketplace list 2>/dev/null)" || { error "cannot list Codex marketplaces; Codex plugin $name not refreshed"; return 1; }
+    if ! grep -q "^${PLUGIN_MARKETPLACE}[[:space:]]" <<< "$marketplaces"; then
       codex plugin marketplace add "$PLUGIN_MARKETPLACE_SOURCE" >/dev/null 2>&1 || { error "cannot add the $PLUGIN_MARKETPLACE_SOURCE marketplace to Codex; Codex plugin $name not refreshed"; return 1; }
     fi
     codex plugin marketplace upgrade "$PLUGIN_MARKETPLACE" >/dev/null 2>&1 || { error "cannot refresh the $PLUGIN_MARKETPLACE marketplace; Codex plugin $name not refreshed"; return 1; }
     codex plugin add "$name@$PLUGIN_MARKETPLACE" >/dev/null 2>&1 || { error "cannot install Codex plugin $name from $PLUGIN_MARKETPLACE"; return 1; }
-    have="$(codex_plugin_version "$name")"
+    have="$(codex_plugin_version "$name")" || { error "cannot check Codex plugin $name after installing it"; return 1; }
     if [ "$have" != "$want" ]; then plugin_waiting Codex "$name" "$have" "$want"; return 0; fi
     log "Codex plugin $name updated to $want"
   fi
@@ -263,28 +272,43 @@ refresh_codex_plugin() { # name version
   done
 }
 
-refresh_claude_plugin() { # name version
-  local name="$1" want="$2" installed id have
-  command -v claude >/dev/null 2>&1 || return 0
-  installed="$(claude plugin list --json 2>/dev/null | jq -r --arg n "$name@" '.[] | select(.id | startswith($n)) | "\(.id) \(.version)"')"
-  while read -r id have; do
-    [ -n "$id" ] && [ "$have" != "$want" ] || continue
+refresh_claude_plugin() { # name version list
+  local name="$1" want="$2" ids id have listed
+  ids="$(printf '%s' "$3" | jq -r --arg n "$name@" '.[] | select(.id | startswith($n)) | .id' 2>/dev/null)" || { error "cannot read Claude's plugin list; Claude plugin $name not refreshed"; return 1; }
+  [ -n "$ids" ] || { error "cannot find Claude plugin $name in Claude's plugin list; not refreshed"; return 1; }
+  for id in $ids; do
+    have="$(claude_plugin_version "$3" "$id")"
+    [ "$have" != "$want" ] || continue
     if ! claude plugin marketplace update "${id#*@}" >/dev/null 2>&1 || ! claude plugin update "$id" >/dev/null 2>&1; then
       error "cannot update Claude plugin $id"; continue
     fi
-    have="$(claude plugin list --json 2>/dev/null | jq -r --arg id "$id" '.[] | select(.id == $id) | .version')"
+    if ! listed="$(claude plugin list --json 2>/dev/null)" || ! have="$(claude_plugin_version "$listed" "$id")"; then
+      error "cannot check Claude plugin $id after updating it"; continue
+    fi
     if [ "$have" = "$want" ]; then log "Claude plugin $id updated to $want (restart Claude Code to load it)"; else plugin_waiting Claude "$id" "$have" "$want"; fi
-  done <<< "$installed"
+  done
 }
 
+# Brings every plugin this machine already has to the version main declares. Plugins that
+# are not installed are never touched, and without any installed plugin jq is not needed.
 refresh_installed_plugins() {
-  local manifest name want
+  local manifest plugin markets claude_list="" in_claude name want
+  if command -v claude >/dev/null 2>&1; then
+    claude_list="$(claude plugin list --json 2>/dev/null)" || { error "cannot list Claude plugins; Claude plugins not refreshed"; claude_list=""; }
+  fi
   for manifest in "$SKILLS_REPO"/plugins/*/plugin.json; do
     [ -f "$manifest" ] || continue
-    if ! command -v jq >/dev/null 2>&1; then error "jq is required to refresh installed plugins; none refreshed"; return 1; fi
-    name="$(jq -r .name "$manifest")" want="$(jq -r .version "$manifest")"
-    refresh_codex_plugin "$name" "$want"
-    refresh_claude_plugin "$name" "$want"
+    plugin="$(basename "$(dirname "$manifest")")"
+    markets="$(codex_plugin_markets "$plugin")"
+    case "$claude_list" in *"$plugin@"*) in_claude=yes ;; *) in_claude= ;; esac
+    [ -n "$markets" ] || [ -n "$in_claude" ] || continue
+    if ! command -v jq >/dev/null 2>&1; then error "jq is required to refresh installed plugin $plugin; not refreshed"; continue; fi
+    if ! name="$(jq -er .name "$manifest" 2>/dev/null)" || ! want="$(jq -er .version "$manifest" 2>/dev/null)"; then
+      error "cannot read $manifest; plugin $plugin not refreshed"; continue
+    fi
+    [ "$name" = "$plugin" ] || { error "$manifest names $name, not its folder $plugin; not refreshed"; continue; }
+    [ -z "$markets" ] || refresh_codex_plugin "$name" "$want" "$markets"
+    [ -z "$in_claude" ] || refresh_claude_plugin "$name" "$want" "$claude_list"
   done
 }
 
