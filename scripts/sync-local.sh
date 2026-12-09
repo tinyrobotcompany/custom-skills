@@ -236,8 +236,8 @@ link_skills() {
 # Logs that an installed plugin still waits for the marketplace; poll mode stays quiet.
 plugin_waiting() { [ "$SYNC_MODE" = poll ] || log "$1 plugin $2 is at ${3:-no version}; the marketplace does not offer $4 yet"; }
 
-codex_plugin_markets() { # name: the marketplaces Codex has the plugin installed from (needs no jq)
-  [ -f "$CODEX_HOME_DIR/config.toml" ] && command -v codex >/dev/null 2>&1 || return 0
+codex_plugin_markets() { # name: the marketplaces Codex has the plugin installed from (needs neither jq nor the CLI)
+  [ -f "$CODEX_HOME_DIR/config.toml" ] || return 0
   sed -n "s/^\[plugins\.\"$1@\([^\"]*\)\"\]$/\1/p" "$CODEX_HOME_DIR/config.toml"
 }
 
@@ -253,6 +253,7 @@ claude_plugin_version() { # list id: prints the version of id in a Claude plugin
 
 refresh_codex_plugin() { # name version markets
   local name="$1" want="$2" markets="$3" market have marketplaces
+  command -v codex >/dev/null 2>&1 || { error "Codex plugin $name is installed but the codex command is not on PATH ($PATH); not refreshed"; return 1; }
   have="$(codex_plugin_version "$name")" || { error "cannot list Codex plugins; Codex plugin $name not refreshed"; return 1; }
   if [ "$have" != "$want" ]; then
     marketplaces="$(codex plugin marketplace list 2>/dev/null)" || { error "cannot list Codex marketplaces; Codex plugin $name not refreshed"; return 1; }

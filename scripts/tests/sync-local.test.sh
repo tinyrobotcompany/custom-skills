@@ -595,28 +595,34 @@ assert_plugin_error() { # rc pattern: the run failed, logged the pattern as an E
   [ -s "$NOTICE_LOG" ] || fail "a plugin failure did not notify"
 }
 
-path_without_jq() { # PATH with every tool of the base PATH except jq
-  local IFS=: dir tool
-  mkdir -p "$WORK/nojq"
-  for dir in $BASE_PATH; do
+path_without() { # tool: a PATH with every tool of the test PATH (fakes first) except that one
+  local IFS=: dir tool bin="$WORK/without-$1"
+  mkdir -p "$bin"
+  for dir in "$WORK/bin" $BASE_PATH; do
     for tool in "$dir"/*; do
-      if [ -x "$tool" ] && [ "${tool##*/}" != jq ] && [ ! -e "$WORK/nojq/${tool##*/}" ]; then ln -s "$tool" "$WORK/nojq/${tool##*/}"; fi
+      if [ -x "$tool" ] && [ "${tool##*/}" != "$1" ] && [ ! -e "$bin/${tool##*/}" ]; then ln -s "$tool" "$bin/${tool##*/}"; fi
     done
   done
-  echo "$WORK/bin:$WORK/nojq"
+  echo "$bin"
 }
 
 test_missing_jq_does_not_fail_a_sync_when_no_plugin_is_installed() {
   merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"
-  local rc=0; PATH="$(path_without_jq)" bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  local rc=0; PATH="$(path_without jq)" bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
   [ "$rc" -eq 0 ] || { fail "a sync with no plugin installed failed without jq:"; cat "$WORK/output"; }
   ! grep -q ERROR "$WORK/output" || fail "a sync with no plugin installed logged an error without jq"
 }
 
 test_missing_jq_is_an_error_when_a_plugin_is_installed() {
   merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; echo 0.1.0 > "$PLUGIN_STATE/claude-installed"
-  local rc=0; PATH="$(path_without_jq)" bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  local rc=0; PATH="$(path_without jq)" bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
   assert_plugin_error "$rc" "jq is required"
+}
+
+test_codex_plugin_installed_without_the_codex_cli_is_an_error() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-plugins
+  local rc=0; PATH="$(path_without codex)" bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "Codex plugin security-and-compliance"
 }
 
 test_failed_codex_plugin_list_is_an_error() {
