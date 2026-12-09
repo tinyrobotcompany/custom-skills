@@ -6,9 +6,9 @@ import { loadExisting, runPublication } from '../publish-runner.mjs';
 
 test('loads only managed destination files and refuses a truncated tree',async()=>{
  const paths=['plugins/security-and-compliance/plugin.json','.claude-plugin/marketplace.json','.github/workflows/ci.yaml'];
- const api=async(method,path)=>path.includes('/git/trees/')?{tree:paths.map(path=>({path,type:'blob',sha:path}))}:{content:Buffer.from('{}').toString('base64')};
+ const api=async(method,path)=>path.includes('/git/commits/')?{tree:{sha:'tree'}}:path.includes('/git/trees/')?{tree:paths.map(path=>({path,type:'blob',sha:path}))}:{content:Buffer.from('{}').toString('base64')};
  const files=await loadExisting(api);assert.equal(Object.keys(files).length,2);
- await assert.rejects(loadExisting(async()=>({truncated:true})),/truncated/i);
+ await assert.rejects(loadExisting(async(method,path)=>path.includes('/git/commits/')?{tree:{sha:'tree'}}:{truncated:true}),/truncated/i);
 });
 test('runner publishes a built package and can skip an unchanged one',async()=>{
  const files=securityPackage();
@@ -27,4 +27,19 @@ test('package reader includes nested references and refuses symlinks',async t=>{
  mkdirSync(join(root,'skills'));writeFileSync(join(root,'skills/test.md'),'content');
  assert.deepEqual(readPackage(root),{'skills/test.md':'content'});
  symlinkSync(join(root,'skills/test.md'),join(root,'link'));assert.throws(()=>readPackage(root),/symlinks/);
+});
+
+// Codex review (5e53abc): destination contents are read from main's tree, not its commit SHA.
+test('loadExisting resolves the destination commit to its tree before reading files',async()=>{
+ const {loadExisting}=await import('../publish-runner.mjs');
+ const calls=[];
+ const api=async(method,path)=>{
+  calls.push(path);
+  if(path.endsWith('/git/commits/main-commit'))return {tree:{sha:'main-tree'}};
+  if(path.includes('/git/trees/main-tree'))return {truncated:false,tree:[{path:'plugins/security-and-compliance/plugin.json',type:'blob',sha:'blob1'}]};
+  if(path.endsWith('/git/blobs/blob1'))return {content:Buffer.from('{}').toString('base64')};
+  throw Error('unexpected request '+path);
+ };
+ assert.deepEqual(await loadExisting(api,'main-commit'),{'plugins/security-and-compliance/plugin.json':'{}'});
+ assert.equal(calls.some(p=>p.includes('/git/trees/main-commit')),false,'the commit SHA must not be used as a tree SHA');
 });

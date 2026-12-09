@@ -16,7 +16,9 @@ export function readPackage(directory,prefix='') {
   return files;
 }
 export async function loadExisting(api,baseSha='main') {
-  const tree=await api('GET',`/repos/tinyrobotcompany/plugins/git/trees/${baseSha}?recursive=1`);
+  // The Trees API takes a tree SHA: resolve destination main's commit to its tree first.
+  const treeSha=(await api('GET',`/repos/tinyrobotcompany/plugins/git/commits/${baseSha}`)).tree.sha;
+  const tree=await api('GET',`/repos/tinyrobotcompany/plugins/git/trees/${treeSha}?recursive=1`);
   if(tree.truncated)throw Error('Destination tree is truncated');
   const result={};
   for(const entry of tree.tree) {
