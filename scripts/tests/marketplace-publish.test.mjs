@@ -33,7 +33,7 @@ test('publisher opens a PR without updating main and retries reuse the existing 
   const plan=prepareUpdate(files,sha,{}); const requests=[];
   const api=async(method,path,body)=>{
     requests.push({method,path,body});
-    if(path==='/graphql')return {data:{enablePullRequestAutoMerge:{pullRequest:{autoMergeRequest:{enabledAt:'now'}}}}};
+    if(path==='/graphql')return body?.query?.startsWith('query')?{data:{repository:{pullRequest:{id:'PR_'+body.variables.number}}}}:{data:{enablePullRequestAutoMerge:{pullRequest:{autoMergeRequest:{enabledAt:'now'}}}}};
     if(path.includes('/pulls?'))return [];
     if(path.endsWith('/git/ref/heads/main'))return {object:{sha:'b'.repeat(40)}};
     if(path.includes('/git/ref/heads/chore'))return null;
@@ -121,7 +121,7 @@ function destination(plan,{prs=[],branch=null,headFiles=applyPlan(baseFiles,plan
  const treeOf=files=>Object.entries(files).map(([path,c])=>({path,type:'blob',sha:gitBlobSha(c)}));
  const api=async(method,path,body)=>{
   calls.push({method,path,body});
-  if(path==='/graphql')return {data:{enablePullRequestAutoMerge:{pullRequest:{autoMergeRequest:{enabledAt:'now'}}}}};
+  if(path==='/graphql')return body?.query?.startsWith('query')?{data:{repository:{pullRequest:{id:'PR_'+body.variables.number}}}}:{data:{enablePullRequestAutoMerge:{pullRequest:{autoMergeRequest:{enabledAt:'now'}}}}};
   if(path.includes('/pulls?'))return prs;
   if(path.endsWith('/git/ref/heads/main'))return {object:{sha:mainSha}};
   if(path.includes('/git/ref/heads/chore'))return branch;
@@ -214,10 +214,10 @@ test('the opened PR must point at the exact commit that was verified or created'
 });
 
 // Simon (2026-12-09): a publication merges itself once the plugins repository's required checks pass.
-const autoMergeCalls=calls=>calls.filter(c=>c.method==='POST'&&c.path==='/graphql');
+const autoMergeCalls=calls=>calls.filter(c=>c.method==='POST'&&c.path==='/graphql'&&/enablePullRequestAutoMerge/.test(c.body.query));
 const enabled={data:{enablePullRequestAutoMerge:{pullRequest:{autoMergeRequest:{enabledAt:'2026-12-09T00:00:00Z'}}}}};
 const withGraphql=(api,calls,reply=()=>enabled)=>async(method,path,body)=>{
- if(path==='/graphql'){calls.push({method,path,body});return reply(body);}
+ if(path==='/graphql'){calls.push({method,path,body});return body.query.startsWith('query')?{data:{repository:{pullRequest:{id:'PR_'+body.variables.number}}}}:reply(body);}
  if(method==='POST'&&path.endsWith('/pulls'))return {...await api(method,path,body),number:12,node_id:'PR_new'};
  return api(method,path,body);
 };
@@ -226,7 +226,7 @@ test('a new publication PR gets auto-merge pinned to the commit that was created
  assert.equal(await publishUpdate(plan,withGraphql(api,calls)),'created');
  const [request]=autoMergeCalls(calls);
  assert.match(request.body.query,/enablePullRequestAutoMerge/);
- assert.deepEqual(request.body.variables,{id:'PR_new',head:'commit'});
+ assert.deepEqual(request.body.variables,{id:'PR_12',head:'commit'});
  const body=calls.find(c=>c.method==='POST'&&c.path.endsWith('/pulls')).body.body;
  assert.match(body,/auto-merge/i);assert.doesNotMatch(body,/Manual merge approval is required/);
 });
@@ -235,7 +235,7 @@ test('a reused open publication PR gets auto-merge unless it already has it',asy
  const open={...pr('open'),number:7,node_id:'PR_open',auto_merge:null};
  let {api,calls}=destination(plan,{prs:[open]});
  assert.equal(await publishUpdate(plan,withGraphql(api,calls)),'existing');
- assert.deepEqual(autoMergeCalls(calls)[0].body.variables,{id:'PR_open',head:'head'});
+ assert.deepEqual(autoMergeCalls(calls)[0].body.variables,{id:'PR_7',head:'head'});
  ({api,calls}=destination(plan,{prs:[{...open,auto_merge:{merge_method:'squash'}}]}));
  assert.equal(await publishUpdate(plan,withGraphql(api,calls)),'existing');
  assert.equal(autoMergeCalls(calls).length,0);
@@ -256,4 +256,10 @@ test('a refused auto-merge fails the run and says how to allow it',async()=>{
  const refused=()=>({errors:[{message:'Pull request Auto merge is not allowed for this repository'}]});
  await assert.rejects(publishUpdate(plan,withGraphql(api,calls,refused)),/created.*Auto merge is not allowed.*Allow auto-merge/s);
  await assert.rejects(publishUpdate(plan,withGraphql(api,[],()=>({}))),/no auto-merge request/);
+});
+test('auto-merge uses the ID found in the plugins repository, never the PR object node ID',async()=>{
+ const plan=prepareUpdate(files,sha,{});const {api,calls}=destination(plan);
+ const missing=async(method,path,body)=>path==='/graphql'&&body.query.startsWith('query')?{data:{repository:{pullRequest:null}}}:withGraphql(api,calls)(method,path,body);
+ await assert.rejects(publishUpdate(plan,missing),/not found in tinyrobotcompany\/plugins/);
+ assert.equal(autoMergeCalls(calls).length,0);
 });

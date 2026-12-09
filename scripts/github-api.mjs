@@ -1,19 +1,29 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// GraphQL is a single endpoint, so the client allows exactly one operation on it: enabling
-// auto-merge on a pull request, pinned to a full commit SHA.
+// GraphQL is a single endpoint with global node IDs, so the client allows exactly two operations:
+// looking up a pull request by number in tinyrobotcompany/plugins (owner and name fixed in the
+// query text), and enabling auto-merge, pinned to a full commit SHA, only on a pull request ID that
+// this client instance obtained from that lookup.
+export const PLUGINS_PR_QUERY='query($number:Int!){repository(owner:"tinyrobotcompany",name:"plugins"){pullRequest(number:$number){id}}}';
 export const AUTO_MERGE_MUTATION='mutation($id:ID!,$head:GitObjectID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,expectedHeadOid:$head,mergeMethod:SQUASH}){pullRequest{autoMergeRequest{enabledAt}}}}';
-const allowedGraphql=(method,body)=>method==='POST'&&body?.query===AUTO_MERGE_MUTATION&&typeof body.variables?.id==='string'&&/^[a-f0-9]{40}$/.test(body.variables?.head??'')&&Object.keys(body).every(k=>['query','variables'].includes(k))&&Object.keys(body.variables).every(k=>['id','head'].includes(k));
+const exactKeys=(value,keys)=>value&&typeof value==='object'&&Object.keys(value).sort().join()===keys.join();
+const isLookup=body=>exactKeys(body,['query','variables'])&&body.query===PLUGINS_PR_QUERY&&exactKeys(body.variables,['number'])&&Number.isSafeInteger(body.variables.number)&&body.variables.number>0;
+const isAutoMerge=(body,ids)=>exactKeys(body,['query','variables'])&&body.query===AUTO_MERGE_MUTATION&&exactKeys(body.variables,['head','id'])&&ids.has(body.variables.id)&&/^[a-f0-9]{40}$/.test(body.variables.head);
 export function githubApi(token, request=fetch) {
   if(!token)throw Error('GitHub token is required');
+  const pluginsPrIds=new Set();
   return async(method,path,body,optional=false)=>{
-    if(path==='/graphql'){ if(!allowedGraphql(method,body))throw Error('Only the auto-merge GraphQL mutation is allowed'); }
+    const lookup=path==='/graphql'&&method==='POST'&&isLookup(body);
+    if(path==='/graphql'){ if(!lookup&&!(method==='POST'&&isAutoMerge(body,pluginsPrIds)))throw Error('Only the plugins pull request lookup and auto-merge GraphQL operations are allowed'); }
     else if(!path.startsWith('/repos/tinyrobotcompany/'))throw Error('Unexpected GitHub API path');
     const response=await request('https://api.github.com'+path,{method,redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},...(body===undefined?{}:{body:JSON.stringify(body)})});
     if(optional&&response.status===404)return null;
     if(!response.ok)throw Error(`GitHub request failed: ${response.status} ${method} ${path}`);
-    return response.status===204?null:response.json();
+    const result=response.status===204?null:await response.json();
+    const id=lookup?result?.data?.repository?.pullRequest?.id:undefined;
+    if(typeof id==='string')pluginsPrIds.add(id);
+    return result;
   };
 }
 export async function waitForChecks(api,sha,sleep=ms=>new Promise(r=>setTimeout(r,ms)),attempts=300,repository='custom-skills') {

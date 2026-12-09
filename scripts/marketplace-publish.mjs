@@ -1,6 +1,6 @@
 import {validateSkills} from './security-plugin-content.mjs';
 import { createHash } from 'node:crypto';
-import { AUTO_MERGE_MUTATION } from './github-api.mjs';
+import { AUTO_MERGE_MUTATION, PLUGINS_PR_QUERY } from './github-api.mjs';
 
 const destination = '/repos/tinyrobotcompany/plugins';
 const packageRoot = 'plugins/security-and-compliance/';
@@ -102,7 +102,11 @@ async function enableAutoMerge(api, pr, headSha) {
     if(pr.auto_merge.merge_method!=='squash')throw Error(`The existing auto-merge on ${pr.html_url} uses ${pr.auto_merge.merge_method}, not squash; resolve it manually`);
     return;
   }
-  const result=await api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id:pr.node_id,head:headSha}});
+  // Resolve the ID inside tinyrobotcompany/plugins rather than trusting the PR object's node ID.
+  const found=await api('POST','/graphql',{query:PLUGINS_PR_QUERY,variables:{number:pr.number}});
+  const id=found?.data?.repository?.pullRequest?.id;
+  if(typeof id!=='string')throw Error(`Pull request ${pr.html_url} was not found in tinyrobotcompany/plugins; auto-merge not enabled`);
+  const result=await api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id,head:headSha}});
   if(result?.data?.enablePullRequestAutoMerge?.pullRequest?.autoMergeRequest)return;
   const message=(result?.errors??[]).map(error=>error.message).join('; ')||'no auto-merge request was created';
   // GitHub refuses auto-merge when the PR can already merge: merge it now, at the verified commit.
