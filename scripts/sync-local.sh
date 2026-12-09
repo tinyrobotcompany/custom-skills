@@ -241,6 +241,12 @@ codex_plugin_markets() { # name: the marketplaces Codex has the plugin installed
   sed -n "s/^\[plugins\.\"$1@\([^\"]*\)\"\]$/\1/p" "$CODEX_HOME_DIR/config.toml"
 }
 
+codex_plugin_offered() { # name: prints the version the plugins marketplace offers to install (empty if none); fails if Codex cannot tell
+  local listed
+  listed="$(codex plugin list --marketplace "$PLUGIN_MARKETPLACE" --available --json 2>/dev/null)" || return 1
+  printf '%s' "$listed" | jq -r --arg n "$1" '[.available[] | select(.name == $n) | .version][0] // empty' 2>/dev/null
+}
+
 codex_plugin_version() { # name: prints the version installed from the plugins marketplace (empty if none); fails if Codex cannot tell
   local listed
   listed="$(codex plugin list --marketplace "$PLUGIN_MARKETPLACE" --json 2>/dev/null)" || return 1
@@ -252,7 +258,7 @@ claude_plugin_version() { # list id: prints the version of id in a Claude plugin
 }
 
 refresh_codex_plugin() { # name version markets
-  local name="$1" want="$2" markets="$3" market have marketplaces
+  local name="$1" want="$2" markets="$3" market have marketplaces offered
   command -v codex >/dev/null 2>&1 || { error "Codex plugin $name is installed but the codex command is not on PATH ($PATH); not refreshed"; return 1; }
   have="$(codex_plugin_version "$name")" || { error "cannot list Codex plugins; Codex plugin $name not refreshed"; return 1; }
   if [ "$have" != "$want" ]; then
@@ -261,6 +267,10 @@ refresh_codex_plugin() { # name version markets
       codex plugin marketplace add "$PLUGIN_MARKETPLACE_SOURCE" >/dev/null 2>&1 || { error "cannot add the $PLUGIN_MARKETPLACE_SOURCE marketplace to Codex; Codex plugin $name not refreshed"; return 1; }
     fi
     codex plugin marketplace upgrade "$PLUGIN_MARKETPLACE" >/dev/null 2>&1 || { error "cannot refresh the $PLUGIN_MARKETPLACE marketplace; Codex plugin $name not refreshed"; return 1; }
+    if [ -z "$have" ]; then # not installed from the plugins marketplace yet: never install an older copy beside the current one
+      offered="$(codex_plugin_offered "$name")" || { error "cannot list the $PLUGIN_MARKETPLACE marketplace; Codex plugin $name not refreshed"; return 1; }
+      if [ "$offered" != "$want" ]; then plugin_waiting Codex "$name" "" "$want"; return 0; fi
+    fi
     codex plugin add "$name@$PLUGIN_MARKETPLACE" >/dev/null 2>&1 || { error "cannot install Codex plugin $name from $PLUGIN_MARKETPLACE"; return 1; }
     have="$(codex_plugin_version "$name")" || { error "cannot check Codex plugin $name after installing it"; return 1; }
     if [ "$have" != "$want" ]; then plugin_waiting Codex "$name" "$have" "$want"; return 0; fi

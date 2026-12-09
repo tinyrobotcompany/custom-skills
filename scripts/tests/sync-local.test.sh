@@ -328,6 +328,8 @@ case "$1 $2 $3" in
   "plugin list "*)
     if [ -f "$st/codex-configured" ] && [ -s "$st/codex-installed" ]; then
       printf '{"installed":[{"name":"%s","version":"%s"}],"available":[]}\n' "$FAKE_PLUGIN" "$(cat "$st/codex-installed")"
+    elif [ -f "$st/codex-configured" ] && [ -s "$st/codex-snapshot" ] && [ "$5" = --available ]; then
+      printf '{"installed":[],"available":[{"name":"%s","version":"%s","installed":false}]}\n' "$FAKE_PLUGIN" "$(cat "$st/codex-snapshot")"
     else echo '{"installed":[],"available":[]}'; fi ;;
   "plugin marketplace list") echo "MARKETPLACE ROOT"; [ -f "$st/codex-configured" ] && echo "tinyrobot-plugins /x" || true ;;
   "plugin marketplace add") touch "$st/codex-configured" ;;
@@ -539,6 +541,18 @@ test_codex_plugin_from_a_retired_marketplace_moves_to_the_plugins_marketplace_at
   grep -qx "plugin remove security-and-compliance@tinyrobot-security-compliance" "$CODEX_CALLS" || fail "the retired install was not removed"
   [ "$(cat "$PLUGIN_STATE/codex-installed")" = 0.2.0 ] || fail "Codex plugin is not at the version on main"
   grep -q "Codex plugin security-and-compliance updated to 0.2.0" "$WORK/output" || fail "the update was not logged"
+}
+
+test_codex_plugin_from_a_retired_marketplace_waits_until_the_plugins_marketplace_offers_main_version() {
+  merge_plugin_version 0.2.0; echo 0.1.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-security-compliance
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || { fail "sync failed while waiting"; cat "$WORK/output"; }
+  ! grep -q "^plugin add " "$CODEX_CALLS" || fail "a stale copy was installed before the marketplace offered the version on main"
+  ! grep -q "^plugin remove " "$CODEX_CALLS" || fail "the retired install was removed before its replacement was confirmed"
+  ! grep -qE "(Codex|Claude) plugin" "$WORK/output" || { fail "a poll logged while waiting for the marketplace:"; cat "$WORK/output"; }
+  echo 0.2.0 > "$PLUGIN_STATE/offered"   # the plugins PR merged
+  bash "$SYNC" > "$WORK/output" 2>&1 || { fail "sync failed once the version was offered"; cat "$WORK/output"; }
+  [ "$(cat "$PLUGIN_STATE/codex-installed")" = 0.2.0 ] || fail "Codex plugin did not move once the marketplace offered the version on main"
+  grep -qx "plugin remove security-and-compliance@tinyrobot-security-compliance" "$CODEX_CALLS" || fail "the retired install was not removed"
 }
 
 test_codex_plugin_already_at_main_version_is_not_touched_and_a_poll_stays_silent() {
