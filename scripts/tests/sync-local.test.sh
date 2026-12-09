@@ -502,6 +502,23 @@ test_installer_on_merge_polls_every_15_minutes_and_at_login() {
   unset LAUNCH_AGENTS_DIR SKIP_LAUNCHCTL
 }
 
+# Simon (2026-12-09): his Mac syncs once a week, Monday 09:00, and at login.
+test_installer_weekly_runs_monday_at_nine_and_at_login() {
+  export LAUNCH_AGENTS_DIR="$WORK/LaunchAgents" SKIP_LAUNCHCTL=1
+  bash "$INSTALL" --weekly >/dev/null 2>&1 || fail "weekly install failed"
+  local plist="$LAUNCH_AGENTS_DIR/local.custom-skills.sync.plist"
+  [ "$(plist_get StartCalendarInterval.Weekday "$plist")" = 1 ] || fail "weekly agent does not run on Monday"
+  [ "$(plist_get StartCalendarInterval.Hour "$plist")" = 9 ] || fail "weekly agent does not run at 09:00"
+  [ "$(plist_get StartCalendarInterval.Minute "$plist")" = 0 ] || fail "weekly agent does not run on the hour"
+  ! plist_has StartCalendarInterval.Day "$plist" || fail "weekly agent is pinned to a day of the month"
+  [ "$(plist_get RunAtLoad "$plist")" = true ] || fail "weekly agent does not run at login"
+  ! plist_has StartInterval "$plist" || fail "weekly agent still polls"
+  ! plist_has EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE "$plist" || fail "weekly agent uses quiet poll mode"
+  local rc=0; bash "$INSTALL" --weekly --on-merge >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "contradictory schedule options were accepted"
+  unset LAUNCH_AGENTS_DIR SKIP_LAUNCHCTL
+}
+
 test_installer_default_stays_monthly_for_remote_users() {
   export LAUNCH_AGENTS_DIR="$WORK/LaunchAgents" SKIP_LAUNCHCTL=1
   bash "$INSTALL" >/dev/null 2>&1 || fail "default install failed"

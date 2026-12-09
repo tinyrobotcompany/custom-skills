@@ -17,10 +17,12 @@ This repository provides a reusable catalog of custom AI assistant skills.
 2. Link the clone into Codex and Claude (macOS, once per machine):
    ```bash
    bash scripts/install-local-sync.sh              # first sync, plus the monthly LaunchAgent
-   bash scripts/install-local-sync.sh --on-merge   # maintainers: sync within 15 minutes of each merge
+   bash scripts/install-local-sync.sh --weekly     # maintainers: at login and every Monday at 09:00
+   bash scripts/install-local-sync.sh --on-merge   # sync within 15 minutes of each merge
    ```
-   The `local.custom-skills.sync` LaunchAgent runs the sync on one of two schedules. Re-running the installer switches between them.
+   The `local.custom-skills.sync` LaunchAgent runs the sync on one of three schedules. Re-running the installer switches between them.
    - **Monthly** (default, for users of the catalog): day 1, 09:00; a missed run happens on next wake. Failed fetches are retried as described below.
+   - **Weekly** (`--weekly`, Simon's Macs): at login and every Monday at 09:00; a missed run happens on next wake. A merge to `main` reaches this Mac within a week, and a plugin version published after a run follows at the next one. Failed fetches are retried as described below.
    - **On merge** (`--on-merge`): at login and every 15 minutes, so a merge to `main` (skills, `AGENTS.md`, `CLAUDE.md`) reaches this Mac within 15 minutes. Each run is one `git fetch`; it logs nothing when `main` has not moved. An offline fetch is logged and retried by the next run; it fails the sync and notifies only once no fetch has succeeded for 24 hours, and then at most once a day until a fetch succeeds.
 
    Sync manually at any time: `bash scripts/sync-local.sh`. Each sync:
@@ -30,7 +32,7 @@ This repository provides a reusable catalog of custom AI assistant skills.
    - links each skill into `~/.claude/skills/`, and prunes links to removed skills in both folders. A real directory with the same name as a repo skill is never moved or replaced; it is reported as a conflict;
    - keeps each plugin from `plugins/*/plugin.json` that is **already installed** in Codex or Claude at the version `main` declares. Codex installs come from the `tinyrobotcompany/plugins` marketplace (`tinyrobot-plugins`), which the sync adds and refreshes; an install from any other (retired) marketplace is replaced only once `tinyrobot-plugins` offers the version `main` declares (never by an older copy), then removed. Claude installs are refreshed from their own marketplace with `claude plugin update`; restart Claude Code to load the new version. A plugin that is not installed is never installed. The plugin version reaches the marketplace only when the publisher's PR in `plugins` merges, a little after `main` moves here, so until then each run retries quietly. Reading an installed plugin's version needs `jq`: `/usr/bin/jq` ships with macOS 15 and later, and older systems need `brew install jq`. A machine with no plugin installed needs neither `jq` nor the `codex`/`claude` commands; a plugin found in `~/.codex/config.toml` while `codex` is not on the sync's PATH is an error. A Codex or Claude command that fails or prints output the sync cannot read is an error (non-zero exit and notification), never taken as "not installed" or "still waiting". With `jq`, Claude's whole plugin list is checked on every run, so unreadable output is an error even when it names no plugin.
 
-   Failed fetches are retried up to three attempts, with 30 seconds between attempts. Git terminal prompts are disabled so unattended runs do not wait for terminal input. Merge conflicts and link errors are not retried. If Codex directory migration fails, Codex linking and pruning stop for that run while Claude sync continues. Correct the reported filesystem error, then rerun sync. If moving `.system` failed after the old link was removed, move the retained clone `.system` directory into the real Codex skills directory before rerunning sync. After a failed sync, the script requests a macOS notification; delivery depends on macOS notification settings and Focus mode. If the notification command fails, a warning is logged and the sync still exits non-zero. Fetch retries apply to monthly and manual runs; on-merge runs make one attempt each.
+   Failed fetches are retried up to three attempts, with 30 seconds between attempts. Git terminal prompts are disabled so unattended runs do not wait for terminal input. Merge conflicts and link errors are not retried. If Codex directory migration fails, Codex linking and pruning stop for that run while Claude sync continues. Correct the reported filesystem error, then rerun sync. If moving `.system` failed after the old link was removed, move the retained clone `.system` directory into the real Codex skills directory before rerunning sync. After a failed sync, the script requests a macOS notification; delivery depends on macOS notification settings and Focus mode. If the notification command fails, a warning is logged and the sync still exits non-zero. Fetch retries apply to weekly, monthly and manual runs; on-merge runs make one attempt each.
 
    The sync exits non-zero and logs an `ERROR` line if any step fails, including a link that could not be created. The LaunchAgent log is at `~/Library/Logs/custom-skills-sync.log`.
 3. Start your assistant runtime and use skills from this catalog.
@@ -43,7 +45,7 @@ Each user runs Quick Start on their own Mac, from their own clone of this reposi
 
 The default folders are **`~/.codex` and `~/.claude`**, including the leading dots. The installer creates links to the clone, so a successful sync updates the skills available to both assistants. It also installs this repository's global engineering instructions; review them before installing. Existing instruction files are backed up as described above; a real directory with a repo skill's name in `~/.codex/skills` or `~/.claude/skills` is reported and needs manual resolution.
 
-Updates merged on GitHub arrive on each Mac at its next scheduled sync: within 15 minutes with `--on-merge`, otherwise at the next monthly run. To get an update now, run from that user's clone:
+Updates merged on GitHub arrive on each Mac at its next scheduled sync: within a week with `--weekly`, within 15 minutes with `--on-merge`, otherwise at the next monthly run. To get an update now, run from that user's clone:
 
 ```bash
 bash scripts/sync-local.sh

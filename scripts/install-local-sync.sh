@@ -6,7 +6,9 @@
 #   bash scripts/install-local-sync.sh --on-merge  at login and every 15 minutes: a merge to
 #                                                  custom-skills main reaches this machine within
 #                                                  15 minutes. Each run is one quiet git fetch.
-# Re-running the installer switches between the two. Sync manually at any time with:
+#   bash scripts/install-local-sync.sh --weekly    at login and every Monday at 09:00 (a missed run
+#                                                  happens on next wake). Simon's Macs.
+# Re-running the installer switches between them. Sync manually at any time with:
 #   bash ~/Projects/Applications/skills/scripts/sync-local.sh
 #
 # Run from the main clone that the skill links point at (not from a worktree).
@@ -15,12 +17,13 @@
 #   rm ~/Library/LaunchAgents/local.custom-skills.sync.plist
 set -euo pipefail
 
-usage() { echo "Usage: install-local-sync.sh [--on-merge | --monthly]" >&2; exit 2; }
+usage() { echo "Usage: install-local-sync.sh [--weekly | --on-merge | --monthly]" >&2; exit 2; }
 # At most one schedule option, so the result never depends on argument order.
 [ "$#" -le 1 ] || usage
 schedule=monthly
 case "${1:-}" in
   "") ;;
+  --weekly) schedule=weekly ;;
   --on-merge) schedule=on-merge ;;
   --monthly) schedule=monthly ;;
   *) usage ;;
@@ -45,6 +48,19 @@ if [ "$schedule" = on-merge ]; then
   mode_env='    <key>CUSTOM_SKILLS_SYNC_MODE</key>
     <string>poll</string>
 '
+elif [ "$schedule" = weekly ]; then
+  schedule_keys='  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>1</integer>
+    <key>Hour</key>
+    <integer>9</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>'
+  mode_env=''
 else
   schedule_keys='  <key>StartCalendarInterval</key>
   <dict>
