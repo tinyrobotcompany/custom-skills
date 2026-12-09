@@ -39,7 +39,7 @@ Go through each section for the screens or flows in scope. Mark each item as pas
 ## Accessibility
 - [ ] Contrast meets WCAG 2.2 AA / the HIG values, in light and dark appearance.
 - [ ] Colour is never the only way information is conveyed.
-- [ ] Hit targets meet the platform size (44 × 44 pt on iOS, at least 24 × 24 CSS px on the web), with enough spacing.
+- [ ] Hit targets meet the platform size (at least 44 × 44 pt on iOS/iPadOS, including visually smaller controls, at least 24 × 24 CSS px on the web), with enough spacing.
 - [ ] Every control has an accessible name. Images have alternative text or are marked as decorative.
 - [ ] Focus order and reading order are logical. The keyboard reaches everything, with visible focus.
 - [ ] The layout still works at the largest text size and at 200% zoom.

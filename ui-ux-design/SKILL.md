@@ -88,4 +88,6 @@ When designing, deliver the user and goal statement, the flow with every state, 
 
 When reviewing, use the [review checklist](references/review-checklist.md) and report findings ranked by user impact. Each finding gives: the severity (blocker / major / minor / polish), the screen and element, the principle or standard broken (for example "WCAG 2.2 1.4.3" or "Hick's Law"), the evidence (screenshot, steps or measurement), the user impact and a concrete fix. List what was not reviewed.
 
+For iOS/iPadOS reviews, require at least 44 × 44 pt hit areas as specified in the platforms reference and review checklist; visually small controls must still expose that tappable area.
+
 Related skills: `test-driven-development` (UI tests), `non-functional-requirements` (performance and accessibility targets), `gdpr-compliance-review` (consent and permission flows), `pull-request-review`.
