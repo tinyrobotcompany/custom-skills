@@ -54,23 +54,31 @@ notify_failure() {
 }
 
 # Records each successful fetch, so poll mode can tell a brief outage from a lasting one.
-fetch_stamp() { echo "$(git -C "$SKILLS_REPO" rev-parse --path-format=absolute --git-common-dir)/custom-skills-last-fetch"; }
+git_common_dir() { git -C "$SKILLS_REPO" rev-parse --path-format=absolute --git-common-dir; }
+fetch_stamp() { echo "$(git_common_dir)/custom-skills-last-fetch"; }
+# Records when a lasting outage was last reported, so it is reported at most once a day.
+offline_notice_stamp() { echo "$(git_common_dir)/custom-skills-offline-notified"; }
+within_a_day() { [ -f "$1" ] && [ -n "$(find "$1" -mmin -1440 2>/dev/null)" ]; }
 
 # Poll mode: one attempt; the next run, 15 minutes later, is the retry.
-# Returns 0 after a fetch, 2 when offline but a fetch succeeded within 24 hours (not a
-# failure: links still refresh from the current clone), and 1 after 24 hours offline.
+# Returns 0 after a fetch; 2 when offline but not to be reported (a fetch succeeded within
+# 24 hours, or the outage was already reported within 24 hours); 1 when the outage is
+# reported, which fails the run and notifies: at most once a day.
 fetch_once_for_poll() {
   if GIT_TERMINAL_PROMPT=0 git -C "$SKILLS_REPO" fetch --quiet --prune origin; then
+    rm -f "$(offline_notice_stamp)"
     return 0
   fi
-  local stamp
-  stamp="$(fetch_stamp)"
-  if [ -f "$stamp" ] && [ -n "$(find "$stamp" -mmin -1440 2>/dev/null)" ]; then
+  if within_a_day "$(fetch_stamp)"; then
     log "fetch from origin failed (offline?); will try again on the next run"
     return 2
-  else
-    error "fetch from origin has failed for more than 24 hours; check the network and GitHub access, then run sync-local.sh"
   fi
+  if within_a_day "$(offline_notice_stamp)"; then
+    log "fetch from origin still failing; outage already reported today, will try again on the next run"
+    return 2
+  fi
+  touch "$(offline_notice_stamp)" 2>/dev/null || true
+  error "fetch from origin has failed for more than 24 hours; check the network and GitHub access, then run sync-local.sh"
   return 1
 }
 

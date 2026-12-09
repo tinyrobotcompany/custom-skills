@@ -21,7 +21,7 @@ This repository provides a reusable catalog of custom AI assistant skills.
    ```
    The `local.custom-skills.sync` LaunchAgent runs the sync on one of two schedules. Re-running the installer switches between them.
    - **Monthly** (default, for users of the catalog): day 1, 09:00; a missed run happens on next wake. Failed fetches are retried as described below.
-   - **On merge** (`--on-merge`): at login and every 15 minutes, so a merge to `main` (skills, `AGENTS.md`, `CLAUDE.md`) reaches this Mac within 15 minutes. Each run is one `git fetch`; it logs nothing when `main` has not moved. An offline fetch is logged and retried by the next run; it fails the sync and notifies only once no fetch has succeeded for 24 hours.
+   - **On merge** (`--on-merge`): at login and every 15 minutes, so a merge to `main` (skills, `AGENTS.md`, `CLAUDE.md`) reaches this Mac within 15 minutes. Each run is one `git fetch`; it logs nothing when `main` has not moved. An offline fetch is logged and retried by the next run; it fails the sync and notifies only once no fetch has succeeded for 24 hours, and then at most once a day until a fetch succeeds.
 
    Sync manually at any time: `bash scripts/sync-local.sh`. Each sync:
    - fast-forwards the clone to `origin/main`, but only while it is on `main`;

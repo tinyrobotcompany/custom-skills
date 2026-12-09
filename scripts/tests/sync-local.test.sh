@@ -428,6 +428,23 @@ test_poll_mode_notifies_once_no_fetch_has_succeeded_for_a_day() {
   grep -q "ERROR.*24 hours" "$WORK/output" || fail "the error does not say how long fetching has failed"
 }
 
+# Codex review (b68ae72): a long outage must not notify on every 15-minute run.
+test_poll_mode_notifies_at_most_once_a_day_while_offline() {
+  bash "$SYNC" >/dev/null 2>&1
+  touch -t 202001010000 "$(stamp_file)"
+  export FAIL_FETCHES=99
+  local run rc
+  for run in 1 2 3; do CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" >> "$WORK/output" 2>&1 || true; done
+  [ "$(wc -l < "$NOTICE_LOG")" -eq 1 ] || fail "expected one notification over three offline runs, got $(wc -l < "$NOTICE_LOG")"
+  grep -q "already reported" "$WORK/output" || fail "repeat offline runs do not say the outage was already reported"
+  touch -t 202001010000 "$SKILLS_REPO/.git/custom-skills-offline-notified"
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" >/dev/null 2>&1 || true
+  [ "$(wc -l < "$NOTICE_LOG")" -eq 2 ] || fail "a day-old outage report was not repeated"
+  export FAIL_FETCHES=0
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" >/dev/null 2>&1 || fail "poll failed after reconnecting"
+  [ ! -e "$SKILLS_REPO/.git/custom-skills-offline-notified" ] || fail "a successful fetch did not clear the outage report"
+}
+
 test_installer_on_merge_polls_every_15_minutes_and_at_login() {
   export LAUNCH_AGENTS_DIR="$WORK/LaunchAgents" SKIP_LAUNCHCTL=1
   bash "$INSTALL" --on-merge >/dev/null 2>&1 || fail "on-merge install failed"
