@@ -1,5 +1,6 @@
 import {validateSkills} from './security-plugin-content.mjs';
 import { createHash } from 'node:crypto';
+import { AUTO_MERGE_MUTATION } from './github-api.mjs';
 
 const destination = '/repos/tinyrobotcompany/plugins';
 const packageRoot = 'plugins/security-and-compliance/';
@@ -93,12 +94,15 @@ async function verifyPlannedFiles(api, commitSha, files, mainSha) {
   }
 }
 
-const autoMergeMutation='mutation($id:ID!,$head:GitObjectID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,expectedHeadOid:$head,mergeMethod:SQUASH}){pullRequest{autoMergeRequest{enabledAt}}}}';
 // The publication merges itself once every required check of the plugins repository passes.
 // Auto-merge is pinned to the verified commit, so a later push to the branch cannot ride along.
 async function enableAutoMerge(api, pr, headSha) {
-  if(pr.auto_merge)return;
-  const result=await api('POST','/graphql',{query:autoMergeMutation,variables:{id:pr.node_id,head:headSha}});
+  if(pr.auto_merge){
+    // Only an auto-merge that matches what this publisher would set is accepted.
+    if(pr.auto_merge.merge_method!=='squash')throw Error(`The existing auto-merge on ${pr.html_url} uses ${pr.auto_merge.merge_method}, not squash; resolve it manually`);
+    return;
+  }
+  const result=await api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id:pr.node_id,head:headSha}});
   if(result?.data?.enablePullRequestAutoMerge?.pullRequest?.autoMergeRequest)return;
   const message=(result?.errors??[]).map(error=>error.message).join('; ')||'no auto-merge request was created';
   // GitHub refuses auto-merge when the PR can already merge: merge it now, at the verified commit.

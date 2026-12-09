@@ -239,6 +239,10 @@ test('a reused open publication PR gets auto-merge unless it already has it',asy
  ({api,calls}=destination(plan,{prs:[{...open,auto_merge:{merge_method:'squash'}}]}));
  assert.equal(await publishUpdate(plan,withGraphql(api,calls)),'existing');
  assert.equal(autoMergeCalls(calls).length,0);
+ // Codex review (e18f6ca): someone else's auto-merge with another method is not accepted.
+ ({api,calls}=destination(plan,{prs:[{...open,auto_merge:{merge_method:'merge'}}]}));
+ await assert.rejects(publishUpdate(plan,withGraphql(api,calls)),/existing.*merge.*squash/s);
+ assert.equal(autoMergeCalls(calls).length,0);
 });
 test('a PR whose checks already passed is merged at the verified commit instead',async()=>{
  const plan=prepareUpdate(files,sha,{});const {api,calls}=destination(plan);

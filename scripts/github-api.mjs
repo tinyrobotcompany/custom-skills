@@ -1,10 +1,15 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// GraphQL is a single endpoint, so the client allows exactly one operation on it: enabling
+// auto-merge on a pull request, pinned to a full commit SHA.
+export const AUTO_MERGE_MUTATION='mutation($id:ID!,$head:GitObjectID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,expectedHeadOid:$head,mergeMethod:SQUASH}){pullRequest{autoMergeRequest{enabledAt}}}}';
+const allowedGraphql=(method,body)=>method==='POST'&&body?.query===AUTO_MERGE_MUTATION&&typeof body.variables?.id==='string'&&/^[a-f0-9]{40}$/.test(body.variables?.head??'')&&Object.keys(body).every(k=>['query','variables'].includes(k))&&Object.keys(body.variables).every(k=>['id','head'].includes(k));
 export function githubApi(token, request=fetch) {
   if(!token)throw Error('GitHub token is required');
   return async(method,path,body,optional=false)=>{
-    if(path!=='/graphql'&&!path.startsWith('/repos/tinyrobotcompany/'))throw Error('Unexpected GitHub API path');
+    if(path==='/graphql'){ if(!allowedGraphql(method,body))throw Error('Only the auto-merge GraphQL mutation is allowed'); }
+    else if(!path.startsWith('/repos/tinyrobotcompany/'))throw Error('Unexpected GitHub API path');
     const response=await request('https://api.github.com'+path,{method,redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},...(body===undefined?{}:{body:JSON.stringify(body)})});
     if(optional&&response.status===404)return null;
     if(!response.ok)throw Error(`GitHub request failed: ${response.status} ${method} ${path}`);

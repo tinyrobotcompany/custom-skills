@@ -34,7 +34,17 @@ test('default polling permits checks completing after twenty minutes',async()=>{
  assert.equal(elapsed,21*60*1000);
 });
 test('the API client also reaches the GraphQL endpoint, needed to enable auto-merge',async()=>{
+ const {AUTO_MERGE_MUTATION}=await import('../github-api.mjs');
  let url;const api=githubApi('fixture-token',async(u)=>{url=u;return Response.json({data:{}});});
- assert.deepEqual(await api('POST','/graphql',{query:'{viewer{login}}'}),{data:{}});
+ assert.deepEqual(await api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id:'PR_1',head:'a'.repeat(40)}}),{data:{}});
  assert.equal(url,'https://api.github.com/graphql');
+});
+// Codex review (e18f6ca): GraphQL is one endpoint, so only the auto-merge mutation may pass.
+test('the API client refuses every GraphQL operation except the auto-merge mutation',async()=>{
+ const {AUTO_MERGE_MUTATION}=await import('../github-api.mjs');
+ let sent=0;const api=githubApi('fixture-token',async()=>{sent++;return Response.json({data:{}});});
+ for(const body of [{query:'{viewer{login}}'},{query:'mutation{deleteRepository(input:{repositoryId:"x"}){clientMutationId}}'},undefined,{query:AUTO_MERGE_MUTATION+' '}])
+  await assert.rejects(api('POST','/graphql',body),/GraphQL/);
+ await assert.rejects(api('GET','/graphql'),/GraphQL/);
+ assert.equal(sent,0);
 });
