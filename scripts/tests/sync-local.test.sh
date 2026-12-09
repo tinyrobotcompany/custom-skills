@@ -465,6 +465,13 @@ test_installer_default_stays_monthly_for_remote_users() {
   plutil -extract EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE raw "$plist" >/dev/null 2>&1 && fail "default agent uses poll mode"
   local rc=0; bash "$INSTALL" --bogus >/dev/null 2>&1 || rc=$?
   [ "$rc" -ne 0 ] || fail "an unknown installer option was accepted"
+  # Codex review (cf87d75): contradictory schedules must not depend on argument order.
+  for args in "--on-merge --monthly" "--monthly --on-merge" "--on-merge --on-merge"; do
+    rc=0; rm -f "$plist"
+    bash "$INSTALL" $args >/dev/null 2>&1 || rc=$?
+    [ "$rc" -eq 2 ] || fail "installer accepted two schedule options: $args"
+    [ ! -f "$plist" ] || fail "installer wrote a LaunchAgent for: $args"
+  done
   unset LAUNCH_AGENTS_DIR SKIP_LAUNCHCTL
 }
 
