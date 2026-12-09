@@ -161,7 +161,7 @@ node tools/usage-report/bin/usage-report.mjs --send --force # send now (macOS as
 
 ## Repository checks and releases
 
-Use Node.js 22 and Git. Source validation runs on macOS because the existing installer tests require plutil and BSD stat; marketplace validation runs on Linux. Once per clone, run `sh scripts/setup-hooks.sh`; confirm `git config core.hooksPath` reports `.githooks` in each worktree. The pre-commit hook tests the staged snapshot. CI uses the same `sh scripts/test.sh` command. Empty suites, missing tools, failing tests or Node line coverage below 80% fail validation. Run `sh scripts/security.sh` for checksum-verified Gitleaks history/staged scanning, dependency audit where present and action/permission policy checks. CodeQL and its high-severity SARIF gate run in GitHub Actions.
+Use Node.js 22 and Git. Source validation runs on macOS because the existing installer tests require plutil and BSD stat; marketplace validation runs on Linux. Once per clone, run `sh scripts/setup-hooks.sh`; confirm `git config core.hooksPath` reports `.githooks` in each worktree. The pre-commit hook tests the staged snapshot. CI uses the same `sh scripts/test.sh` command. Empty suites, missing tools, failing tests or Node line coverage below 80% fail validation. Run `sh scripts/security.sh` for checksum-verified Gitleaks history/staged scanning, dependency audit where present and action/permission policy checks. CodeQL and its high-severity SARIF gate run in GitHub Actions. On pull requests, Security Audit Required runs the base commit's copies of `security.sh`, the workflow-policy check, the scanner installer and the SARIF gate against the PR checkout, so a PR cannot weaken the audit that gates it.
 
 | Trigger | Visible checks |
 | --- | --- |

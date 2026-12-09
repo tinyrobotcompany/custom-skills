@@ -1,8 +1,12 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")/.."
-node scripts/repository-checks.mjs workflows
-scanner=$(node scripts/security-tools.mjs)
+# Usage: sh security.sh [checkout]. Scans the checkout (default: this script's repository)
+# but always runs the policy scripts next to this file, so CI can run the base commit's
+# trusted copy against a PR checkout without executing the PR's own scripts.
+here=$(cd "$(dirname "$0")" && pwd)
+cd "${1:-$here/..}"
+node "$here/repository-checks.mjs" workflows
+scanner=$(node "$here/security-tools.mjs")
 "$scanner" git --redact --log-opts=--all .
 mkdir -p .artifacts
 umask 077

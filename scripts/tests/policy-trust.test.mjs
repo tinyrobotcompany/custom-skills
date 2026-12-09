@@ -25,3 +25,10 @@ test('Dependabot branches pass only for the Dependabot author, and its titles ar
  assert.throws(()=>checkBranch('dependabot/github_actions/actions-abc123'));
  assert.match(read('.github/dependabot.yml'),/commit-message:\n\s+prefix: ci/);
 });
+test('the required security audit runs the base commit\'s security scripts for pull requests',()=>{
+ const workflow=read('.github/workflows/security-audit.yaml');
+ assert.match(workflow,/ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n\s+path: \.artifacts\/trusted/);
+ assert.match(workflow,/sh "\$POLICY_DIR\/security\.sh" "\$GITHUB_WORKSPACE"/);
+ assert.match(workflow,/node "\$POLICY_DIR\/check-sarif\.mjs"/);
+ assert.doesNotMatch(workflow,/run: sh scripts\/security\.sh|run: node scripts\/check-sarif\.mjs/,'PR copies of the policy scripts must not run');
+});
