@@ -12,7 +12,8 @@ function checkTokenStep(text) {
  assert.equal(match[1],contract.commit,'Refresh the upstream contract when changing the action pin');
  const inputs=Object.fromEntries([...match[2].matchAll(/^          ([a-z0-9-]+): (.+)$/gm)].map(([,name,value])=>[name,value]));
  for(const name of Object.keys(inputs))assert.ok(contract.inputs.includes(name),`Unsupported upstream input: ${name}`);
- assert.equal(inputs['client-id'],'${{ vars.PLUGIN_PUBLISH_CLIENT_ID }}');
+ // The client ID is not secret, but it may be stored as a variable or a secret; both work.
+ assert.equal(inputs['client-id'],'${{ vars.PLUGIN_PUBLISH_CLIENT_ID || secrets.PLUGIN_PUBLISH_CLIENT_ID }}');
  assert.equal(inputs['private-key'],'${{ secrets.PLUGIN_PUBLISH_APP_PRIVATE_KEY }}');
  assert.equal(inputs.owner,'tinyrobotcompany');
  assert.equal(inputs.repositories,'plugins');
@@ -27,4 +28,10 @@ test('contract check detects unsupported inputs, stale snapshots and widened tok
  for(const changed of [workflow.replace('          client-id:','          oauth-client-id:'),workflow.replace(contract.commit,'a'.repeat(40)),workflow.replace('repositories: plugins','repositories: plugins,custom-skills')]){
   assert.throws(()=>checkTokenStep(changed));
  }
+});
+
+test('the configuration check accepts the client ID as a variable or a secret',()=>{
+ const step=workflow.match(/- name: Require publisher configuration\n        env:\n([\s\S]*?)        run:/);
+ assert.ok(step,'configuration check step must exist');
+ assert.match(step[1],/CLIENT_ID: \$\{\{ vars\.PLUGIN_PUBLISH_CLIENT_ID \|\| secrets\.PLUGIN_PUBLISH_CLIENT_ID \}\}/);
 });
