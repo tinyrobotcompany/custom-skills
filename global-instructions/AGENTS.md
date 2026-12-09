@@ -309,6 +309,6 @@ Task approval does not override the engineering rules or authorize merges, deplo
 ## Codex-specific notes
 
 - `~/.codex/skills` is a symlink to the local `custom-skills` clone, updated by `scripts/sync-local.sh`: manually after each merge to `custom-skills`, and automatically once a month by the `local.custom-skills.sync` LaunchAgent. Invoke a skill explicitly with `$skill-name` (e.g. `$branch-discipline`), or let a matching request trigger it.
-- Do not edit the clone at `~/.codex/skills` directly. Changes go through a branch/worktree and a PR to `custom-skills`, and keep worktrees **outside** the clone (e.g. `../skills-worktrees/`) so Codex does not load skills twice.
+- Do not edit the clone at `~/.codex/skills` directly. Changes go through a branch/worktree and a PR to `custom-skills`, and create worktrees only under `.worktrees/` inside the clone, as in §3. Never create worktrees outside the project folder.
 - Repo-level `AGENTS.md` files are layered on top of this one, and the nearest file to the edited path takes precedence.
 - Codex owns repo structure, backend contracts, CI/CD, infrastructure, security-sensitive flows and cross-cutting guardrails unless the repo's guidelines allocate work differently.

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Validate the staged snapshot, so unstaged edits cannot hide a broken commit.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+mkdir -p .artifacts
+snapshot="$(mktemp -d .artifacts/pre-commit.XXXXXX)"
+trap 'rm -rf "$snapshot"' EXIT INT TERM
+git checkout-index --all --prefix="$snapshot/"
+sh "$snapshot/scripts/test.sh"

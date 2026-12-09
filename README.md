@@ -29,7 +29,16 @@ This repository provides a reusable catalog of custom AI assistant skills.
    The sync exits non-zero and logs an `ERROR` line if any step fails, including a link that could not be created. The LaunchAgent log is at `~/Library/Logs/custom-skills-sync.log`.
 3. Start your assistant runtime and use skills from this catalog.
 
-Do not edit the linked clone directly. Make changes in a worktree **outside** the clone (e.g. `../skills-worktrees/<branch>`) so Codex does not load skills twice, then open a PR.
+Do not edit files on the clone's `main` checkout directly. Make changes on a branch in a worktree under `.worktrees/` inside the clone (`git worktree add .worktrees/<branch-leaf> <branch>`), then open a PR. `.worktrees/` is gitignored. Never create worktrees outside the clone.
+
+### Local pre-commit hook
+
+Run `sh scripts/setup-hooks.sh` once per clone (safe to repeat). It sets the repo-local `core.hooksPath=.githooks`, which all worktrees share. Before every commit, `.githooks/pre-commit` copies the staged snapshot into `.artifacts/` and runs `scripts/test.sh` on it, so unstaged edits cannot hide a broken commit. `scripts/test.sh` is the single validation entry point:
+
+- Node tests (`.github/scripts/` and `tools/`) with an 80% line-coverage gate (`node --test --experimental-test-coverage --test-coverage-lines=80`);
+- every shell test in `scripts/tests/`.
+
+It fails if any test fails, if coverage is below 80% or if no tests are found. Never bypass it with `--no-verify`. Its own behaviour is tested by `scripts/tests/hooks.test.sh`.
 
 ## Keeping each user's installation up to date
 
