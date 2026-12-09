@@ -33,3 +33,8 @@ test('default polling permits checks completing after twenty minutes',async()=>{
  assert.equal(await waitForChecks(api,sha,async ms=>{elapsed+=ms;}),true);
  assert.equal(elapsed,21*60*1000);
 });
+test('the API client also reaches the GraphQL endpoint, needed to enable auto-merge',async()=>{
+ let url;const api=githubApi('fixture-token',async(u)=>{url=u;return Response.json({data:{}});});
+ assert.deepEqual(await api('POST','/graphql',{query:'{viewer{login}}'}),{data:{}});
+ assert.equal(url,'https://api.github.com/graphql');
+});

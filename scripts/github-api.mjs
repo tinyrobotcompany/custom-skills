@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 export function githubApi(token, request=fetch) {
   if(!token)throw Error('GitHub token is required');
   return async(method,path,body,optional=false)=>{
-    if(!path.startsWith('/repos/tinyrobotcompany/'))throw Error('Unexpected GitHub API path');
+    if(path!=='/graphql'&&!path.startsWith('/repos/tinyrobotcompany/'))throw Error('Unexpected GitHub API path');
     const response=await request('https://api.github.com'+path,{method,redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},...(body===undefined?{}:{body:JSON.stringify(body)})});
     if(optional&&response.status===404)return null;
     if(!response.ok)throw Error(`GitHub request failed: ${response.status} ${method} ${path}`);
