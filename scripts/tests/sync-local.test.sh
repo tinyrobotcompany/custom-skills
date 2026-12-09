@@ -315,6 +315,40 @@ SH
 printf '%s\n' "$*" >> "$NOTICE_LOG"
 exit "$NOTICE_RC"
 SH
+  # Fake Codex and Claude CLIs: plugin state lives in files under $PLUGIN_STATE, every call is logged.
+  export PLUGIN_STATE="$WORK/plugin-state" CODEX_CALLS="$WORK/codex-calls" CLAUDE_CALLS="$WORK/claude-calls" FAKE_PLUGIN=security-and-compliance FAKE_FAIL=none
+  mkdir -p "$PLUGIN_STATE"; : > "$CODEX_CALLS"; : > "$CLAUDE_CALLS"
+  cat > "$WORK/bin/codex" <<'SH'
+#!/bin/bash
+printf '%s\n' "$*" >> "$CODEX_CALLS"
+st="$PLUGIN_STATE"; config="$CODEX_HOME/config.toml"
+case "$*" in *"$FAKE_FAIL"*) exit 1;; esac
+case "$1 $2 $3" in
+  "plugin list "*)
+    if [ -f "$st/codex-configured" ] && [ -s "$st/codex-installed" ]; then
+      printf '{"installed":[{"name":"%s","version":"%s"}],"available":[]}\n' "$FAKE_PLUGIN" "$(cat "$st/codex-installed")"
+    else echo '{"installed":[],"available":[]}'; fi ;;
+  "plugin marketplace list") echo "MARKETPLACE ROOT"; [ -f "$st/codex-configured" ] && echo "tinyrobot-plugins /x" ;;
+  "plugin marketplace add") touch "$st/codex-configured" ;;
+  "plugin marketplace upgrade") [ -f "$st/codex-configured" ] || exit 1; cp "$st/offered" "$st/codex-snapshot" ;;
+  "plugin add "*) [ -f "$st/codex-snapshot" ] || exit 1; cp "$st/codex-snapshot" "$st/codex-installed"
+    grep -qF "[plugins.\"$3\"]" "$config" 2>/dev/null || printf '[plugins."%s"]\nenabled = true\n' "$3" >> "$config" ;;
+  "plugin remove "*) grep -vF "[plugins.\"$3\"]" "$config" > "$config.new"; mv "$config.new" "$config" ;;
+esac
+SH
+  cat > "$WORK/bin/claude" <<'SH'
+#!/bin/bash
+printf '%s\n' "$*" >> "$CLAUDE_CALLS"
+st="$PLUGIN_STATE"
+case "$*" in *"$FAKE_FAIL"*) exit 1;; esac
+case "$1 $2 $3" in
+  "plugin list "*)
+    if [ -s "$st/claude-installed" ]; then printf '[{"id":"other@x","version":"1.0.0"},{"id":"%s@tinyrobot-plugins","version":"%s"}]\n' "$FAKE_PLUGIN" "$(cat "$st/claude-installed")"
+    else echo '[{"id":"other@x","version":"1.0.0"}]'; fi ;;
+  "plugin marketplace update") cp "$st/offered" "$st/claude-snapshot" ;;
+  "plugin update "*) cp "$st/claude-snapshot" "$st/claude-installed" ;;
+esac
+SH
   chmod +x "$WORK/bin/"*
   export PATH="$WORK/bin:$BASE_PATH" FAIL_FETCHES=0 NOTICE_RC=0
 }
@@ -473,6 +507,80 @@ test_installer_default_stays_monthly_for_remote_users() {
     [ ! -f "$plist" ] || fail "installer wrote a LaunchAgent for: $args"
   done
   unset LAUNCH_AGENTS_DIR SKIP_LAUNCHCTL
+}
+
+# Simon (2026-12-09): plugins installed on this machine follow the version custom-skills main declares.
+merge_plugin_version() { # version: commit plugins/security-and-compliance/plugin.json to main
+  (cd "$WORK/seed" && mkdir -p plugins/security-and-compliance && printf '{\n  "name": "security-and-compliance",\n  "version": "%s"\n}\n' "$1" > plugins/security-and-compliance/plugin.json && git add -A && git commit -qm "plugin $1" && git push -q origin main)
+}
+codex_has_plugin() { mkdir -p "$CODEX_HOME"; printf '[plugins."security-and-compliance@%s"]\nenabled = true\n' "$1" >> "$CODEX_HOME/config.toml"; }
+
+test_plugins_that_are_not_installed_are_left_alone() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"
+  bash "$SYNC" > "$WORK/output" 2>&1 || fail "sync failed"
+  grep -qE "plugin (add|marketplace)" "$CODEX_CALLS" && fail "Codex plugin was installed although it was not installed before"
+  grep -qE "plugin (install|update|marketplace)" "$CLAUDE_CALLS" && fail "Claude plugin was installed although it was not installed before"
+  grep -qE "(Codex|Claude) plugin" "$WORK/output" && { fail "nothing to refresh, but plugins were logged:"; cat "$WORK/output"; }
+  return 0
+}
+
+test_codex_plugin_from_a_retired_marketplace_moves_to_the_plugins_marketplace_at_main_version() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-security-compliance
+  bash "$SYNC" > "$WORK/output" 2>&1 || { fail "sync failed"; cat "$WORK/output"; }
+  grep -qx "plugin marketplace add tinyrobotcompany/plugins" "$CODEX_CALLS" || fail "the plugins marketplace was not added to Codex"
+  grep -qx "plugin marketplace upgrade tinyrobot-plugins" "$CODEX_CALLS" || fail "the Codex marketplace was not refreshed"
+  grep -qx "plugin add security-and-compliance@tinyrobot-plugins" "$CODEX_CALLS" || fail "the plugin was not installed from the plugins marketplace"
+  grep -qx "plugin remove security-and-compliance@tinyrobot-security-compliance" "$CODEX_CALLS" || fail "the retired install was not removed"
+  [ "$(cat "$PLUGIN_STATE/codex-installed")" = 0.2.0 ] || fail "Codex plugin is not at the version on main"
+  grep -q "Codex plugin security-and-compliance updated to 0.2.0" "$WORK/output" || fail "the update was not logged"
+}
+
+test_codex_plugin_already_at_main_version_is_not_touched_and_a_poll_stays_silent() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-plugins
+  touch "$PLUGIN_STATE/codex-configured"; echo 0.2.0 > "$PLUGIN_STATE/codex-installed"
+  bash "$SYNC" >/dev/null 2>&1; : > "$CODEX_CALLS"
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || fail "poll sync failed"
+  [ ! -s "$WORK/output" ] || { fail "an up-to-date poll wrote to the log:"; cat "$WORK/output"; }
+  grep -qE "plugin (add|marketplace (add|upgrade))" "$CODEX_CALLS" && fail "an up-to-date plugin was refreshed"
+  return 0
+}
+
+test_poll_waits_quietly_until_the_marketplace_offers_the_main_version() {
+  merge_plugin_version 0.1.0; echo 0.1.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-plugins
+  touch "$PLUGIN_STATE/codex-configured"; echo 0.1.0 > "$PLUGIN_STATE/codex-installed"
+  bash "$SYNC" >/dev/null 2>&1
+  merge_plugin_version 0.2.0   # merged in custom-skills; the plugins PR has not merged yet
+  local rc=0
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || fail "waiting for the marketplace was reported as a failure"
+  grep -qE "(Codex|Claude) plugin" "$WORK/output" && fail "a poll logged while waiting for the marketplace"
+  [ ! -s "$NOTICE_LOG" ] || fail "waiting for the marketplace notified"
+  echo 0.2.0 > "$PLUGIN_STATE/offered"   # the plugins PR merged
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || fail "poll sync failed"
+  [ "$(cat "$PLUGIN_STATE/codex-installed")" = 0.2.0 ] || fail "Codex plugin did not follow once the marketplace offered it"
+  grep -q "Codex plugin security-and-compliance updated to 0.2.0" "$WORK/output" || fail "the update was not logged"
+}
+
+test_installed_claude_plugin_is_updated_to_main_version() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; echo 0.1.0 > "$PLUGIN_STATE/claude-installed"
+  bash "$SYNC" > "$WORK/output" 2>&1 || { fail "sync failed"; cat "$WORK/output"; }
+  grep -qx "plugin marketplace update tinyrobot-plugins" "$CLAUDE_CALLS" || fail "the Claude marketplace was not refreshed"
+  grep -qx "plugin update security-and-compliance@tinyrobot-plugins" "$CLAUDE_CALLS" || fail "the Claude plugin was not updated"
+  [ "$(cat "$PLUGIN_STATE/claude-installed")" = 0.2.0 ] || fail "Claude plugin is not at the version on main"
+  grep -q "Claude plugin security-and-compliance@tinyrobot-plugins updated to 0.2.0" "$WORK/output" || fail "the update was not logged"
+  grep -q "plugin install" "$CLAUDE_CALLS" && fail "the sync installed a plugin in Claude"
+  return 0
+}
+
+test_failed_plugin_refresh_is_reported_and_skills_are_still_linked() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; codex_has_plugin tinyrobot-plugins
+  touch "$PLUGIN_STATE/codex-configured"; echo 0.1.0 > "$PLUGIN_STATE/codex-installed"
+  export FAKE_FAIL="marketplace upgrade"
+  local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "a failed plugin refresh was not reported"
+  grep -q "ERROR: .*Codex plugin security-and-compliance" "$WORK/output" || fail "the failure was not logged"
+  [ -s "$NOTICE_LOG" ] || fail "a failed plugin refresh did not notify"
+  assert_link "$HOME/.claude/skills/skill-a" "$SKILLS_REPO/skill-a"
 }
 
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do run_test "$t"; done

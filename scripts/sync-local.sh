@@ -11,6 +11,11 @@
 # 4. Links every skill (top-level directory containing SKILL.md) into ~/.codex/skills/ and
 #    ~/.claude/skills/, and prunes links to skills that no longer exist. A real directory with the same name
 #    as a repo skill is never moved or replaced; it is reported as a conflict.
+# 5. Keeps every plugin of plugins/*/plugin.json that is already installed in Codex or Claude
+#    at the version main declares, from the tinyrobotcompany/plugins marketplace. Codex
+#    installs from another (retired) marketplace are moved there. Plugins that are not
+#    installed are never installed. Until the marketplace offers main's version (its update
+#    PR merges after this clone moves), each run retries quietly.
 #
 # CUSTOM_SKILLS_SYNC_MODE=poll (set by "install-local-sync.sh --on-merge", which runs this every
 # 15 minutes) makes one fetch attempt without retries, logs nothing when main has not moved, and
@@ -25,6 +30,8 @@ SKILLS_REPO="${SKILLS_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
 CLAUDE_HOME_DIR="${CLAUDE_HOME:-$HOME/.claude}"
 SYNC_MODE="${CUSTOM_SKILLS_SYNC_MODE:-scheduled}"
+PLUGIN_MARKETPLACE=tinyrobot-plugins
+PLUGIN_MARKETPLACE_SOURCE=tinyrobotcompany/plugins
 status=0
 
 log() { printf '%s custom-skills-sync: %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$*"; }
@@ -226,6 +233,61 @@ link_skills() {
   done
 }
 
+# Logs that an installed plugin still waits for the marketplace; poll mode stays quiet.
+plugin_waiting() { [ "$SYNC_MODE" = poll ] || log "$1 plugin $2 is at ${3:-no version}; the marketplace does not offer $4 yet"; }
+
+codex_plugin_version() { # name: version installed from the plugins marketplace, or empty
+  codex plugin list --marketplace "$PLUGIN_MARKETPLACE" --json 2>/dev/null | jq -r --arg n "$1" '.installed[]? | select(.name == $n) | .version' | head -n 1
+}
+
+refresh_codex_plugin() { # name version
+  local name="$1" want="$2" config="$CODEX_HOME_DIR/config.toml" markets market have
+  command -v codex >/dev/null 2>&1 && [ -f "$config" ] || return 0
+  markets="$(sed -n "s/^\[plugins\.\"$name@\([^\"]*\)\"\]$/\1/p" "$config")"
+  [ -n "$markets" ] || return 0
+  have="$(codex_plugin_version "$name")"
+  if [ "$have" != "$want" ]; then
+    if ! codex plugin marketplace list 2>/dev/null | grep -q "^$PLUGIN_MARKETPLACE[[:space:]]"; then
+      codex plugin marketplace add "$PLUGIN_MARKETPLACE_SOURCE" >/dev/null 2>&1 || { error "cannot add the $PLUGIN_MARKETPLACE_SOURCE marketplace to Codex; Codex plugin $name not refreshed"; return 1; }
+    fi
+    codex plugin marketplace upgrade "$PLUGIN_MARKETPLACE" >/dev/null 2>&1 || { error "cannot refresh the $PLUGIN_MARKETPLACE marketplace; Codex plugin $name not refreshed"; return 1; }
+    codex plugin add "$name@$PLUGIN_MARKETPLACE" >/dev/null 2>&1 || { error "cannot install Codex plugin $name from $PLUGIN_MARKETPLACE"; return 1; }
+    have="$(codex_plugin_version "$name")"
+    if [ "$have" != "$want" ]; then plugin_waiting Codex "$name" "$have" "$want"; return 0; fi
+    log "Codex plugin $name updated to $want"
+  fi
+  # Only once the current install is confirmed: retire installs from any other marketplace.
+  for market in $markets; do
+    [ "$market" = "$PLUGIN_MARKETPLACE" ] && continue
+    if codex plugin remove "$name@$market" >/dev/null 2>&1; then log "removed Codex plugin $name@$market (retired marketplace)"; else error "cannot remove Codex plugin $name@$market"; fi
+  done
+}
+
+refresh_claude_plugin() { # name version
+  local name="$1" want="$2" installed id have
+  command -v claude >/dev/null 2>&1 || return 0
+  installed="$(claude plugin list --json 2>/dev/null | jq -r --arg n "$name@" '.[] | select(.id | startswith($n)) | "\(.id) \(.version)"')"
+  while read -r id have; do
+    [ -n "$id" ] && [ "$have" != "$want" ] || continue
+    if ! claude plugin marketplace update "${id#*@}" >/dev/null 2>&1 || ! claude plugin update "$id" >/dev/null 2>&1; then
+      error "cannot update Claude plugin $id"; continue
+    fi
+    have="$(claude plugin list --json 2>/dev/null | jq -r --arg id "$id" '.[] | select(.id == $id) | .version')"
+    if [ "$have" = "$want" ]; then log "Claude plugin $id updated to $want (restart Claude Code to load it)"; else plugin_waiting Claude "$id" "$have" "$want"; fi
+  done <<< "$installed"
+}
+
+refresh_installed_plugins() {
+  local manifest name want
+  for manifest in "$SKILLS_REPO"/plugins/*/plugin.json; do
+    [ -f "$manifest" ] || continue
+    if ! command -v jq >/dev/null 2>&1; then error "jq is required to refresh installed plugins; none refreshed"; return 1; fi
+    name="$(jq -r .name "$manifest")" want="$(jq -r .version "$manifest")"
+    refresh_codex_plugin "$name" "$want"
+    refresh_claude_plugin "$name" "$want"
+  done
+}
+
 update_clone
 link "$SKILLS_REPO/global-instructions/AGENTS.md" "$CODEX_HOME_DIR/AGENTS.md" backup-file
 link "$SKILLS_REPO/global-instructions/CLAUDE.md" "$CLAUDE_HOME_DIR/CLAUDE.md" backup-file
@@ -233,5 +295,6 @@ if prepare_codex_skills_dir; then
   link_skills "$CODEX_HOME_DIR/skills"
 fi
 link_skills "$CLAUDE_HOME_DIR/skills"
+refresh_installed_plugins
 if [ "$status" -ne 0 ]; then notify_failure; fi
 exit "$status"
