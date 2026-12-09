@@ -144,3 +144,30 @@ node tools/usage-report/bin/usage-report.mjs --send --force # send now (macOS as
 - `review-cache.json` stores each finished review run's usage, so its log is downloaded only once.
 - The log is at `~/Library/Logs/usage-report.log`.
 - Tests: `node --test tools/usage-report/test/` and `bash scripts/tests/install-usage-report.test.sh`.
+
+## Delivery controls (prerequisite for PR #21)
+
+Run `sh scripts/setup-hooks.sh` once per clone. The staged-snapshot hook and CI both run `sh scripts/test.sh`: offline repository and usage-report tests with an 80% line-coverage floor, plus shell tests. Node.js 22 is required. An unstaged correction cannot mask a broken staged file.
+
+| Workflow | Trigger | Checks / effect |
+|---|---|---|
+| CI | Main/feature pushes and PRs to main | Branch Validation on branch pushes; CI Required on PR/main, shared tests and changeset gate |
+| PR checks | PR target events | Branch Name; PR Title (Conventional Commits) |
+| Security audit | PRs, main, schedule | Security Scan; CodeQL; Security Audit Required (plus code-scanning summary) |
+| Codex PR review | PR target opened/reopened/synchronize/ready | Codex Review; trusted base scripts only |
+| Ensure Required Checks | Main changes to protection files | Apply strict five-check ruleset |
+| Release | Successful main CI completion | Wait for CI/security and release the exact current main commit |
+
+Typical PRs show eight checks. Exactly five are required: Branch Name, PR Title (Conventional Commits), CI Required, Security Audit Required and Codex Review. `.github/required-checks.json` defines strict main protection with no bypass. The applier refuses drift from the approved specification; committed configuration alone does not establish live enforcement.
+
+Security scans run `sh scripts/security.sh`: checksum-pinned Gitleaks, action-pin/permission validation and dependency audits when manifests exist. CodeQL fails on high-severity results. PR security and changeset policy use trusted base scripts; the bootstrap fallback requires human review while main lacks those scripts.
+
+Every releasable PR adds `.changeset/<name>.md` with frontmatter `"custom-skills": patch|minor|major` and human-readable notes; README/docs-only changes are exempt. Release groups every pending note by bump and preserves complete notes on retries. Both runners wait up to 25 minutes for exact-commit CI/security success, within 35-minute jobs. Tag and release writes recheck source main immediately before mutation; separate GitHub API calls cannot make this check atomic with the mutation.
+
+Secrets: OPENAI_API_KEY powers the single Codex review; REPO_ADMIN_TOKEN (repository Administration write) applies main protection. GitHub-provided GITHUB_TOKEN handles validation/release. Missing credentials fail visibly. CODEX_REVIEW_MODEL optionally overrides the review model. Inspect the failed named step, fix the cause offline and push a real change; manual workflow reruns still require owner permission.
+
+This prerequisite extracts delivery controls and their tests from PR #21 to keep both diffs below the review limit. Plugin packaging and cross-repository publication remain in #21 and are not activated here.
+
+Metadata checks use the unprivileged `pull_request` event so the bootstrap PR can emit both required checks. They check out the base SHA and use its policy script; only while that file is absent do they fetch the PR policy, emit a human-review warning and run with read-only permissions and no secrets.
+
+Release creation sends the validated commit SHA as `target_commitish` to the [GitHub release API](https://docs.github.com/en/rest/releases/releases#create-a-release), which creates a missing tag. The runner does not create a tag in a separate request; existing tags must still identify the validated commit.

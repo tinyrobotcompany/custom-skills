@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdtempSync,mkdirSync,cpSync,writeFileSync,rmSync } from 'node:fs';
+import { resolve,join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+test('hook rejects a broken staged test even when the working copy is corrected',t=>{
+ const root=resolve('.');mkdirSync('.artifacts',{recursive:true});
+ const fixture=mkdtempSync(resolve('.artifacts/hook-'));
+ t.after(()=>rmSync(fixture,{recursive:true,force:true}));
+ const env={...process.env};for(const key of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_PREFIX','NODE_TEST_CONTEXT','NODE_V8_COVERAGE'])delete env[key];
+ const run=(cmd,args)=>spawnSync(cmd,args,{cwd:fixture,encoding:'utf8',env});
+ const git=(...args)=>{const r=run('git',args);assert.equal(r.status,0,r.stderr);return r;};
+ git('init','-q','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');
+ for(const path of ['scripts/tests','.github/scripts','.github/workflows','.githooks'])mkdirSync(join(fixture,path),{recursive:true});
+ for(const path of ['scripts/test.sh','scripts/setup-hooks.sh','scripts/repository-checks.mjs','scripts/tests/repository-checks.test.mjs','.githooks/pre-commit'])cpSync(join(root,path),join(fixture,path));
+ writeFileSync(join(fixture,'.github/workflows/ci.yaml'),'permissions:\n  contents: read\njobs: {}\n');
+ writeFileSync(join(fixture,'.gitignore'),'.artifacts/\n');
+ writeFileSync(join(fixture,'.github/scripts/example.test.mjs'),"import {test} from 'node:test'; test('example',()=>{});\n");
+ const path=join(fixture,'scripts/tests/gate.test.mjs');
+ writeFileSync(path,"import {test} from 'node:test'; import assert from 'node:assert/strict'; test('gate',()=>assert.equal(1,2));\n");
+ assert.equal(run('sh',['scripts/setup-hooks.sh']).status,0);
+ git('add','.');
+ writeFileSync(path,"import {test} from 'node:test'; test('gate',()=>{});\n");
+ const failed=run('git',['commit','-m','test: reject staged failure']);
+ assert.notEqual(failed.status,0);assert.match(failed.stdout+failed.stderr,/gate/);
+ git('add','scripts/tests/gate.test.mjs');
+ const passed=run('git',['commit','-m','test: accept corrected snapshot']);
+ assert.equal(passed.status,0,passed.stdout+passed.stderr);
+ for(const name of ['scripts/tests/gate.test.mjs','scripts/tests/repository-checks.test.mjs','.github/scripts/example.test.mjs'])writeFileSync(join(fixture,name),'');
+ const zero=run('sh',['scripts/test.sh']);assert.notEqual(zero.status,0);assert.match(zero.stdout+zero.stderr,/No tests discovered/);
+});
