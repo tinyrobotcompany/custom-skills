@@ -11,3 +11,5 @@ Validate the publisher against its pinned GitHub App action input contract and v
 Reject incomplete skill bundles before publication, repair missing or stale catalog entries even when the package content is unchanged, and remove temporary staged-diff files after security scans, including failure paths.
 
 Repair missing or invalid provenance for unchanged packages, preserving valid source history. Local builds now check the same required reference list as publication before creating an installable marketplace.
+
+Recheck source main and validation before publication and release writes, and allow slow CI/security checks to finish within their configured timeouts.

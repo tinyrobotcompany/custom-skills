@@ -26,3 +26,10 @@ test('failed, missing and spoofed validation cannot release a package',async()=>
   await assert.rejects(waitForChecks(api,sha,async()=>{},1),/validation/i);
  }
 });
+
+test('default polling permits checks completing after twenty minutes',async()=>{
+ const sha='a'.repeat(40);let elapsed=0;
+ const api=async(method,path)=>path.endsWith('/git/ref/heads/main')?{object:{sha}}:{check_runs:elapsed>=21*60*1000?['CI Required','Security Audit Required'].map(name=>({name,app:{id:15368},status:'completed',conclusion:'success'})):[]};
+ assert.equal(await waitForChecks(api,sha,async ms=>{elapsed+=ms;}),true);
+ assert.equal(elapsed,21*60*1000);
+});

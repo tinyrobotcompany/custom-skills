@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { releasePlan } from './repository-checks.mjs';
-import { githubApi } from './github-api.mjs';
+import { githubApi, requireValidatedMain } from './github-api.mjs';
 
 export async function releaseRepository({sha,repository,api,git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()}) {
  if(!['plugins','custom-skills'].includes(repository)||!/^[a-f0-9]{40}$/.test(sha)||git('rev-parse','HEAD')!==sha)throw Error('Release checkout does not match the validated commit');
@@ -17,9 +17,13 @@ export async function releaseRepository({sha,repository,api,git=(...args)=>execF
  if(tag){
   const target=tag.object.type==='tag'?(await api('GET',`${root}/git/tags/${tag.object.sha}`)).object.sha:tag.object.sha;
   if(target!==sha)throw Error('Release tag already points to a different commit');
- }else await api('POST',root+'/git/refs',{ref:`refs/tags/${plan.tag}`,sha});
+ }else {
+  await requireValidatedMain(api,sha,repository);
+  await api('POST',root+'/git/refs',{ref:`refs/tags/${plan.tag}`,sha});
+ }
  const existing=await api('GET',`${root}/releases/tags/${plan.tag}`,undefined,true);
  if(existing)return existing.html_url;
+ await requireValidatedMain(api,sha,repository);
  const release=await api('POST',root+'/releases',{tag_name:plan.tag,target_commitish:sha,name:plan.tag,body:plan.notes,draft:false,prerelease:false});
  return release.html_url;
 }

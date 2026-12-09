@@ -3,7 +3,7 @@ import { join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSecurityPlugin } from './build-security-plugin.mjs';
 import { prepareUpdate,publishUpdate } from './marketplace-publish.mjs';
-import { githubApi } from './github-api.mjs';
+import { githubApi, requireValidatedMain } from './github-api.mjs';
 
 export function readPackage(directory,prefix='') {
   const files={};
@@ -32,9 +32,15 @@ export async function runPublication(sha,api,deps={}) {
   const current=await (deps.load??loadExisting)(api,baseSha);
   const plan=prepareUpdate(build(),sha,current);
   if(!plan)return 'Package unchanged';
-  return (deps.publish??publishUpdate)({...plan,baseSha},api);
+  const validateSource=()=>requireValidatedMain(deps.sourceApi,sha);
+  await validateSource();
+  const guardedApi=async(method,path,...args)=>{
+    if(method==='POST'&&(path.endsWith('/git/refs')||path.endsWith('/pulls')))await validateSource();
+    return api(method,path,...args);
+  };
+  return (deps.publish??publishUpdate)({...plan,baseSha},guardedApi);
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   if(process.env.GITHUB_REPOSITORY!=='tinyrobotcompany/custom-skills'||process.env.GITHUB_REF!=='refs/heads/main')throw Error('Publishing is restricted to custom-skills main');
-  console.log(await runPublication(process.env.GITHUB_SHA,githubApi(process.env.PLUGIN_PUBLISH_TOKEN)));
+  console.log(await runPublication(process.env.GITHUB_SHA,githubApi(process.env.PLUGIN_PUBLISH_TOKEN),{sourceApi:githubApi(process.env.GITHUB_TOKEN)}));
 }

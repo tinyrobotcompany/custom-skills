@@ -13,7 +13,7 @@ test('loads only managed destination files and refuses a truncated tree',async()
 test('runner publishes a built package and can skip an unchanged one',async()=>{
  const files=securityPackage();
  let published=false;
- const deps={build:()=>files,load:async()=>({}),publish:async()=>{published=true;return 'pr-url';}};
+ const deps={sourceApi:async(method,path)=>path.endsWith('/git/ref/heads/main')?{object:{sha:'a'.repeat(40)}}:{check_runs:['CI Required','Security Audit Required'].map(name=>({name,app:{id:15368},status:'completed',conclusion:'success'}))},build:()=>files,load:async()=>({}),publish:async()=>{published=true;return 'pr-url';}};
  assert.equal(await runPublication('a'.repeat(40),async()=>({object:{sha:'b'.repeat(40)}}),deps),'pr-url');assert.equal(published,true);
  deps.load=async()=>prepareUpdate(files,'a'.repeat(40),{}).files;
  published=false;assert.equal(await runPublication('a'.repeat(40),async()=>({object:{sha:'b'.repeat(40)}}),deps),'Package unchanged');assert.equal(published,false);

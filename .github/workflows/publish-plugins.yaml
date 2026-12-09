@@ -20,7 +20,7 @@ jobs:
   publish:
     name: Prepare Marketplace Update
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -55,5 +55,6 @@ jobs:
           permission-pull-requests: write
       - name: Build package and open marketplace update PR
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           PLUGIN_PUBLISH_TOKEN: ${{ steps.app.outputs.token }}
         run: node scripts/publish-runner.mjs
