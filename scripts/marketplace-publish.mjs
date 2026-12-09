@@ -67,16 +67,29 @@ export function prepareUpdate(packageFiles, sourceCommit, existing) {
   return {branch:`chore/sync-plugins-${sourceCommit.slice(0,12)}`,version:manifest.version,sourceCommit,files};
 }
 
-// Fail closed unless the commit holds exactly the planned files (deleted paths absent).
-async function verifyPlannedFiles(api, commitSha, files) {
-  const treeSha=(await api('GET',`${destination}/git/commits/${commitSha}`)).tree.sha;
+async function blobsAt(api, treeSha) {
   const tree=await api('GET',`${destination}/git/trees/${treeSha}?recursive=1`);
   if(tree.truncated)throw Error('Existing publication tree is truncated; cannot verify it');
-  const blobs=new Map(tree.tree.filter(entry=>entry.type==='blob').map(entry=>[entry.path,entry.sha]));
+  return new Map(tree.tree.filter(entry=>entry.type==='blob').map(entry=>[entry.path,entry.sha]));
+}
+
+// Fail closed unless the commit is exactly what this publisher would create: one commit on
+// top of destination main whose changes are precisely the planned files and deletions.
+async function verifyPlannedFiles(api, commitSha, files) {
+  const commit=await api('GET',`${destination}/git/commits/${commitSha}`);
+  if(commit.parents?.length!==1)throw Error('Existing publication must be a single commit on top of destination main');
+  const parentSha=commit.parents[0].sha;
+  const comparison=await api('GET',`${destination}/compare/main...${parentSha}`);
+  if(!['behind','identical'].includes(comparison.status))throw Error('Existing publication is not based on destination main');
+  const parent=await api('GET',`${destination}/git/commits/${parentSha}`);
+  const [head,base]=await Promise.all([blobsAt(api,commit.tree.sha),blobsAt(api,parent.tree.sha)]);
   for(const [path,content] of Object.entries(files)){
-    if(content===null){ if(blobs.has(path))throw Error(`Existing publication differs from the plan: ${path} should be deleted`); continue; }
-    if(!blobs.has(path))throw Error(`Existing publication is missing ${path}`);
-    if(blobs.get(path)!==gitBlobSha(content))throw Error(`Existing publication differs from the plan: ${path}`);
+    if(content===null){ if(head.has(path))throw Error(`Existing publication differs from the plan: ${path} should be deleted`); continue; }
+    if(!head.has(path))throw Error(`Existing publication is missing ${path}`);
+    if(head.get(path)!==gitBlobSha(content))throw Error(`Existing publication differs from the plan: ${path}`);
+  }
+  for(const path of new Set([...head.keys(),...base.keys()])){
+    if(head.get(path)!==base.get(path)&&!(path in files))throw Error(`Existing publication contains an unplanned change: ${path}`);
   }
 }
 
