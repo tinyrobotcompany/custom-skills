@@ -4,7 +4,7 @@
 # Sync manually at any time, e.g. right after merging a custom-skills PR:
 #   bash ~/Projects/Applications/skills/scripts/sync-local.sh
 #
-# Run from the main clone that ~/.codex/skills points at (not from a worktree):
+# Run from the main clone that the skill links point at (not from a worktree):
 #   bash scripts/install-local-sync.sh
 # Remove with:
 #   launchctl bootout "gui/$(id -u)/local.custom-skills.sync"

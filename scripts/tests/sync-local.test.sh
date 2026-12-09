@@ -160,28 +160,51 @@ test_fails_and_does_not_claim_success_when_a_link_cannot_be_created() {
   printf '%s\n' "$output" | grep -q "ERROR" || fail "no ERROR line reported for the failed link"
 }
 
-# Codex review finding 2: the sync owns the ~/.codex/skills link and migrates old installs.
-test_links_codex_skills_directory_to_the_clone() {
+# ~/.codex/skills is a real directory holding one link per skill, so Codex never sees
+# the clone root or anything else inside it, such as .worktrees/.
+test_links_each_codex_skill_and_never_the_clone_root() {
+  mkdir -p "$SKILLS_REPO/.worktrees/feature-x/skill-z"
+  echo "---" > "$SKILLS_REPO/.worktrees/feature-x/skill-z/SKILL.md"
   bash "$SYNC" >/dev/null
-  assert_link "$HOME/.codex/skills" "$SKILLS_REPO"
+  [ -d "$HOME/.codex/skills" ] && [ ! -L "$HOME/.codex/skills" ] || fail "~/.codex/skills is not a real directory"
+  assert_link "$HOME/.codex/skills/skill-a" "$SKILLS_REPO/skill-a"
+  assert_link "$HOME/.codex/skills/skill-b" "$SKILLS_REPO/skill-b"
+  [ ! -e "$HOME/.codex/skills/not-a-skill" ] || fail "directory without SKILL.md was linked for Codex"
+  [ ! -e "$HOME/.codex/skills/skill-z" ] || fail "a skill inside .worktrees was linked for Codex"
+  [ -z "$(find "$HOME/.codex/skills" -maxdepth 1 -type l -exec readlink {} \; | grep -E "^$SKILLS_REPO/?$|^$SKILLS_REPO/\.worktrees/")" ] \
+    || fail "a Codex link points at the clone root or into .worktrees"
 }
 
-test_migrates_existing_codex_skills_directory_with_a_backup() {
-  mkdir -p "$HOME/.codex/skills/old-copied-skill"
-  echo "old" > "$HOME/.codex/skills/old-copied-skill/SKILL.md"
+test_migrates_codex_skills_link_to_the_clone_and_keeps_codex_system_skills() {
+  mkdir -p "$HOME/.codex" "$SKILLS_REPO/.system/imagegen"
+  echo "system" > "$SKILLS_REPO/.system/imagegen/SKILL.md"
+  ln -s "$SKILLS_REPO" "$HOME/.codex/skills"
   bash "$SYNC" >/dev/null
-  assert_link "$HOME/.codex/skills" "$SKILLS_REPO"
-  local backup
-  backup="$(find "$HOME/.codex" -maxdepth 1 -name 'skills.backup-*' | head -1)"
-  [ -n "$backup" ] && [ "$(cat "$backup/old-copied-skill/SKILL.md")" = "old" ] \
-    || fail "old ~/.codex/skills directory was not backed up intact"
+  [ -d "$HOME/.codex/skills" ] && [ ! -L "$HOME/.codex/skills" ] || fail "old clone link was not replaced by a directory"
+  [ "$(cat "$HOME/.codex/skills/.system/imagegen/SKILL.md" 2>/dev/null)" = "system" ] || fail "Codex system skills were not moved into ~/.codex/skills"
+  [ ! -e "$SKILLS_REPO/.system" ] || fail "Codex system skills were left inside the clone"
+  assert_link "$HOME/.codex/skills/skill-a" "$SKILLS_REPO/skill-a"
 }
 
 test_replaces_codex_skills_link_pointing_elsewhere() {
   mkdir -p "$HOME/.codex"
   ln -s /somewhere/else "$HOME/.codex/skills"
   bash "$SYNC" >/dev/null
-  assert_link "$HOME/.codex/skills" "$SKILLS_REPO"
+  [ -d "$HOME/.codex/skills" ] && [ ! -L "$HOME/.codex/skills" ] || fail "foreign link was not replaced by a directory"
+  assert_link "$HOME/.codex/skills/skill-a" "$SKILLS_REPO/skill-a"
+}
+
+test_preserves_unmanaged_codex_entries_reports_conflicts_and_prunes_dangling_links() {
+  mkdir -p "$HOME/.codex/skills/my-local-skill" "$HOME/.codex/skills/skill-a"
+  echo "mine" > "$HOME/.codex/skills/skill-a/SKILL.md"
+  ln -s "$SKILLS_REPO/removed-skill" "$HOME/.codex/skills/removed-skill"
+  local output rc=0
+  output="$(bash "$SYNC" 2>&1)" || rc=$?
+  [ -d "$HOME/.codex/skills/my-local-skill" ] || fail "unmanaged Codex directory was removed"
+  [ "$(cat "$HOME/.codex/skills/skill-a/SKILL.md")" = "mine" ] || fail "conflicting Codex directory was changed"
+  [ "$rc" -ne 0 ] && printf '%s\n' "$output" | grep -q "skill-a" || fail "Codex conflict was not reported"
+  [ ! -L "$HOME/.codex/skills/removed-skill" ] || fail "dangling Codex link was not pruned"
+  assert_link "$HOME/.codex/skills/skill-b" "$SKILLS_REPO/skill-b"
 }
 
 # Codex review finding 3: an unmanaged directory with a repo skill's name is left alone and reported.

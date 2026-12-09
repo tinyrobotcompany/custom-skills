@@ -20,9 +20,9 @@ This repository provides a reusable catalog of custom AI assistant skills.
    ```
    Sync manually right after merging a PR: `bash scripts/sync-local.sh`. As a safety net, the `local.custom-skills.sync` LaunchAgent also runs it once a month (day 1, 09:00; a missed run happens on next wake). Each sync:
    - fast-forwards the clone to `origin/main`, but only while it is on `main`;
-   - links `~/.codex/skills` to the clone. An existing `~/.codex/skills` directory, such as an old `rsync` copy, is moved to `~/.codex/skills.backup-<timestamp>` first;
+   - makes `~/.codex/skills` a real directory and links each skill into it, as for Claude. Codex never sees the clone root, so nothing else inside the clone, such as worktrees under `.worktrees/`, is loaded as a skill. An older install where `~/.codex/skills` linked to the whole clone is migrated: the link is replaced and Codex's own `.system` skills are moved from the clone into `~/.codex/skills/.system`. Unmanaged entries are kept, and a real directory with a repo skill's name is reported as a conflict;
    - links `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` to `global-instructions/`, backing up an existing regular file first;
-   - links each skill into `~/.claude/skills/` and prunes links to removed skills. A real directory with the same name as a repo skill is never moved or replaced; it is reported as a conflict.
+   - links each skill into `~/.claude/skills/`, and prunes links to removed skills in both folders. A real directory with the same name as a repo skill is never moved or replaced; it is reported as a conflict.
 
    Failed fetches are retried up to three attempts, with 30 seconds between attempts. Git terminal prompts are disabled so unattended runs do not wait for terminal input. Merge conflicts and link errors are not retried. After a failed sync, the script requests a macOS notification; delivery depends on macOS notification settings and Focus mode. If the notification command fails, a warning is logged and the sync still exits non-zero. The monthly schedule and manual command are unchanged.
 
@@ -31,26 +31,17 @@ This repository provides a reusable catalog of custom AI assistant skills.
 
 Do not edit files on the clone's `main` checkout directly. Make changes on a branch in a worktree under `.worktrees/` inside the clone (`git worktree add .worktrees/<branch-leaf> <branch>`), then open a PR. `.worktrees/` is gitignored. Never create worktrees outside the clone.
 
-### Local pre-commit hook
-
-Run `sh scripts/setup-hooks.sh` once per clone (safe to repeat). It sets the repo-local `core.hooksPath=.githooks`, which all worktrees share. Before every commit, `.githooks/pre-commit` copies the staged snapshot into `.artifacts/` and runs `scripts/test.sh` on it, so unstaged edits cannot hide a broken commit. `scripts/test.sh` is the single validation entry point:
-
-- Node tests (`.github/scripts/` and `tools/`) with an 80% line-coverage gate (`node --test --experimental-test-coverage --test-coverage-lines=80`);
-- every shell test in `scripts/tests/`.
-
-It fails if any test fails, if coverage is below 80% or if no tests are found. Never bypass it with `--no-verify`. Its own behaviour is tested by `scripts/tests/hooks.test.sh`.
-
 ## Keeping each user's installation up to date
 
 Each user runs Quick Start on their own Mac, from their own clone of this repository. Keep that clone on `main`, with `origin` pointing to `https://github.com/tinyrobotcompany/custom-skills.git`, and keep it free of local edits. Git must be able to fetch without an interactive login. A fork follows its own origin unless the user deliberately configures otherwise.
 
-The default folders are **`~/.codex` and `~/.claude`**, including the leading dots. The installer creates links to the clone, so a successful sync updates the skills available to both assistants. It also installs this repository's global engineering instructions; review them before installing. Existing Codex directories/instruction files are backed up as described above; conflicting real Claude skill directories require manual resolution.
+The default folders are **`~/.codex` and `~/.claude`**, including the leading dots. The installer creates links to the clone, so a successful sync updates the skills available to both assistants. It also installs this repository's global engineering instructions; review them before installing. Existing instruction files are backed up as described above; a real directory with a repo skill's name in `~/.codex/skills` or `~/.claude/skills` is reported and needs manual resolution.
 
 Updates merged on GitHub arrive on each Mac at its next monthly scheduled sync, **not immediately on every GitHub push**. To get an update now, run from that user's clone:
 
 ```bash
 bash scripts/sync-local.sh
-readlink "$HOME/.codex/skills"
+readlink "$HOME/.codex/skills/ethical-hacking"
 readlink "$HOME/.claude/skills/ethical-hacking"
 launchctl print "gui/$(id -u)/local.custom-skills.sync"
 ```
@@ -78,7 +69,7 @@ The automatic installer is macOS-specific. On other Unix-like systems, the manua
 - Invoke skills in your assistant by:
   - naming the skill directly (for example `$api-design`), or
   - using a request that clearly matches a skill's described use case.
-- `.system/` (if present locally) holds Codex's own built-in skills, which Codex installs and updates itself. It is not part of this catalog and is ignored by git.
+- Codex keeps its own built-in skills in `~/.codex/skills/.system`, outside this clone. A `.system/` folder left in the clone by an older install is moved there by the sync, and is ignored by git.
 
 ## Assistant Compatibility
 
@@ -93,7 +84,7 @@ The automatic installer is macOS-specific. On other Unix-like systems, the manua
 - `<skill-name>/references/`: supporting standards, templates, and source-backed guidance.
 - `<skill-name>/scripts/`: helper scripts used by some skills.
 - `<skill-name>/assets/`: images or static assets used by some skills.
-- `.system/`: not tracked. Codex writes its built-in skills there in the local clone.
+- `.worktrees/`: not tracked. Branch worktrees live here, inside the clone.
 
 ## Contributing and Authoring
 
