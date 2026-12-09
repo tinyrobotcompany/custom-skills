@@ -115,8 +115,9 @@ Contributions are welcome. If you want to add a new skill or improve an existing
 4. Add or update `references/` content for non-obvious or source-backed guidance.
 5. Keep helper scripts scoped and repeatable.
 6. Update `CATALOG.md` if you add, remove, or repurpose a skill.
-7. Validate your change in local runs for the assistants you support (Codex, Claude, and/or GitHub Copilot).
-8. Open a pull request that includes:
+7. Add a row for every new skill to the §1 routing table in `global-instructions/AGENTS.md`, and remove the row of a deleted skill. `scripts/test.sh` (run by the pre-commit hook and by CI) fails while any skill folder is missing from the table or the table names a skill that does not exist.
+8. Validate your change in local runs for the assistants you support (Codex, Claude, and/or GitHub Copilot).
+9. Open a pull request that includes:
 - what changed
 - why it changed
 - how you validated it
