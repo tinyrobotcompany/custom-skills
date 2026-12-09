@@ -17,6 +17,10 @@ failures=0
 tests=0
 
 fail() { echo "  FAIL: $*"; failures=$((failures + 1)); }
+# LaunchAgent plists are read with the portable plist tool, so these tests run on any OS.
+PLIST_TOOL="$SCRIPT_DIR/tests/plist-tool.mjs"
+plist_get() { node "$PLIST_TOOL" extract "$1" "$2"; }
+plist_has() { node "$PLIST_TOOL" has "$1" "$2" 2>/dev/null; }
 assert_link() { # path expected_target
   if [ ! -L "$1" ]; then fail "$1 is not a symlink"; return; fi
   [ "$(readlink "$1")" = "$2" ] || fail "$1 -> $(readlink "$1"), expected $2"
@@ -449,10 +453,10 @@ test_installer_on_merge_polls_every_15_minutes_and_at_login() {
   export LAUNCH_AGENTS_DIR="$WORK/LaunchAgents" SKIP_LAUNCHCTL=1
   bash "$INSTALL" --on-merge >/dev/null 2>&1 || fail "on-merge install failed"
   local plist="$LAUNCH_AGENTS_DIR/local.custom-skills.sync.plist"
-  [ "$(plutil -extract StartInterval raw "$plist")" = 900 ] || fail "on-merge agent does not run every 900 seconds"
-  [ "$(plutil -extract RunAtLoad raw "$plist")" = true ] || fail "on-merge agent does not run at login"
-  [ "$(plutil -extract EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE raw "$plist")" = poll ] || fail "on-merge agent does not use poll mode"
-  plutil -extract StartCalendarInterval raw "$plist" >/dev/null 2>&1 && fail "on-merge agent still has a monthly calendar"
+  [ "$(plist_get StartInterval "$plist")" = 900 ] || fail "on-merge agent does not run every 900 seconds"
+  [ "$(plist_get RunAtLoad "$plist")" = true ] || fail "on-merge agent does not run at login"
+  [ "$(plist_get EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE "$plist")" = poll ] || fail "on-merge agent does not use poll mode"
+  ! plist_has StartCalendarInterval "$plist" || fail "on-merge agent still has a monthly calendar"
   unset LAUNCH_AGENTS_DIR SKIP_LAUNCHCTL
 }
 
@@ -460,9 +464,9 @@ test_installer_default_stays_monthly_for_remote_users() {
   export LAUNCH_AGENTS_DIR="$WORK/LaunchAgents" SKIP_LAUNCHCTL=1
   bash "$INSTALL" >/dev/null 2>&1 || fail "default install failed"
   local plist="$LAUNCH_AGENTS_DIR/local.custom-skills.sync.plist"
-  [ "$(plutil -extract StartCalendarInterval.Day raw "$plist")" = 1 ] || fail "default agent is not monthly"
-  plutil -extract StartInterval raw "$plist" >/dev/null 2>&1 && fail "default agent polls"
-  plutil -extract EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE raw "$plist" >/dev/null 2>&1 && fail "default agent uses poll mode"
+  [ "$(plist_get StartCalendarInterval.Day "$plist")" = 1 ] || fail "default agent is not monthly"
+  ! plist_has StartInterval "$plist" || fail "default agent polls"
+  ! plist_has EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE "$plist" || fail "default agent uses poll mode"
   local rc=0; bash "$INSTALL" --bogus >/dev/null 2>&1 || rc=$?
   [ "$rc" -ne 0 ] || fail "an unknown installer option was accepted"
   # Codex review (cf87d75): contradictory schedules must not depend on argument order.
