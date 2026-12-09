@@ -1,6 +1,6 @@
 # Skills Catalog
 
-Updated: 2026-12-02
+Updated: 2026-12-09
 
 ## Grouped Skills
 
@@ -45,6 +45,10 @@ Updated: 2026-12-02
 
 - `gdpr-compliance-review` (subdomain: `data-protection`)
 - `eu-ai-act-compliance-review` (subdomain: `artificial-intelligence`)
+
+### design
+
+- `ui-ux-design` (subdomain: `ui-ux`)
 
 ### security
 

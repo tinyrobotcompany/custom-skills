@@ -30,6 +30,7 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | Choosing an architecture style or comparing options | `application-architecture-patterns`, then record it with `architecture-decision-records` |
 | Modelling a business domain, aggregates, invariants | `domain-modeling` |
 | Designing REST/gRPC/event contracts, versioning, errors | `api-design` |
+| Creating or changing a screen, view, page, component, form or user flow; reviewing UI/UX or accessibility | `ui-ux-design` |
 | Defining SLOs, performance, reliability, observability targets | `non-functional-requirements` |
 | Config, secrets, statelessness, logs, build/release/run | `twelve-factor-app` |
 | Creating a repo, hardening one, or verifying its delivery controls | `repository-bootstrap` |
@@ -41,6 +42,9 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | VNets, private endpoints, DNS, firewall, hub-spoke | `azure-networking` |
 | Azure identity/network/data security posture | `azure-security-best-practices` |
 | Workload review against WAF pillars | `azure-well-architected-framework` |
+| Authorised security testing: penetration tests, threat models, abuse cases, security regressions | `ethical-hacking` |
+| Reviewing how an application processes personal data (GDPR) | `gdpr-compliance-review` |
+| Classifying an AI system or reviewing EU AI Act compliance | `eu-ai-act-compliance-review` |
 | Inspecting or operating live Azure resources | `azure-mcp` |
 | Go-live readiness, control gaps, AI guardrails | `assurance-engineering` |
 | Microsoft Agent Framework agents/workflows | `microsoft-agent-framework` (+ `microsoft-agent-framework-mcp` for MCP tools) |
