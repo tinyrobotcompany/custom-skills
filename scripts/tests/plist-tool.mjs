@@ -46,7 +46,7 @@ class Reader{
    case 'real':{const text=open.empty?'':this.textUntil('real').trim();if(text===''||Number.isNaN(Number(text)))throw Error(`invalid real "${text}"`);return Number(text);}
    case 'array':{const items=[];if(open.empty)return items;while(!this.peekClosing('array'))items.push(this.value());this.close('array');return items;}
    case 'dict':{
-    const dict={};if(open.empty)return dict;
+    const dict=Object.create(null);if(open.empty)return dict;
     while(!this.peekClosing('dict')){
      const key=this.tag();
      if(key.name!=='key'||key.closing||key.empty)throw Error(`expected <key> in <dict>, found <${key.closing?'/':''}${key.name}>`);

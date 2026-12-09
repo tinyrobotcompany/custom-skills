@@ -82,3 +82,11 @@ test('command line: lint and extract mirror plutil exit codes and output',()=>{
  assert.equal(main(['frobnicate'],io),2);
  assert.equal(main(['lint',join(dir,'missing.plist')],io),1);
 });
+
+test('keys such as __proto__ are stored as plain keys and duplicates are still rejected',()=>{
+ const value=parsePlist(wrap('<dict><key>__proto__</key><string>x</string><key>constructor</key><true/></dict>'));
+ assert.equal(extract(value,'__proto__'),'x');
+ assert.equal(extract(value,'constructor'),'true');
+ assert.equal(extract(parsePlist(wrap('<dict/>')),'constructor'),undefined);
+ assert.throws(()=>parsePlist(wrap('<dict><key>__proto__</key><true/><key>__proto__</key><false/></dict>')),/duplicate key/);
+});
