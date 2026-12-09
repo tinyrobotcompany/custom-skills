@@ -384,6 +384,73 @@ test_migrates_relative_and_aliased_clone_links() {
   [ -f "$CODEX_HOME/skills/.system/imagegen/SKILL.md" ] || fail "aliased clone target lost system skills"
 }
 
+# --- Sync after merge: --on-merge polls origin/main every 15 minutes -------------------------
+stamp_file() { echo "$SKILLS_REPO/.git/custom-skills-last-fetch"; }
+
+test_poll_mode_links_a_skill_merged_to_main() {
+  bash "$SYNC" >/dev/null 2>&1
+  (cd "$WORK/seed" && mkdir -p skill-new && echo "---" > skill-new/SKILL.md && echo "agents v2" > global-instructions/AGENTS.md && git add -A && git commit -qm merge && git push -q origin main)
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || fail "poll sync failed after a merge"
+  assert_link "$HOME/.codex/skills/skill-new" "$SKILLS_REPO/skill-new"
+  assert_link "$HOME/.claude/skills/skill-new" "$SKILLS_REPO/skill-new"
+  [ "$(cat "$HOME/.codex/AGENTS.md")" = "agents v2" ] || fail "AGENTS.md change on main was not picked up"
+  grep -q "clone updated" "$WORK/output" || fail "the update was not logged"
+}
+
+test_poll_mode_is_silent_when_main_has_not_moved() {
+  bash "$SYNC" >/dev/null 2>&1
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || fail "unchanged poll sync failed"
+  [ ! -s "$WORK/output" ] || { fail "an unchanged poll run wrote to the log:"; cat "$WORK/output"; }
+}
+
+test_poll_mode_fetches_once_and_stays_quiet_when_recently_successful() {
+  bash "$SYNC" >/dev/null 2>&1
+  [ -f "$(stamp_file)" ] || fail "a successful fetch was not recorded"
+  echo 0 > "$FETCH_COUNT"; export FAIL_FETCHES=99
+  local rc=0
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  [ "$(cat "$FETCH_COUNT")" -eq 1 ] || fail "poll mode retried the fetch"
+  [ ! -s "$SLEEP_LOG" ] || fail "poll mode slept between fetches"
+  [ ! -s "$NOTICE_LOG" ] || fail "an offline poll notified although the last fetch was recent"
+  [ "$rc" -eq 0 ] || fail "a recently successful poll reported failure while offline"
+  grep -q "fetch from origin failed" "$WORK/output" || fail "the failed fetch was not logged"
+  assert_link "$HOME/.codex/AGENTS.md" "$SKILLS_REPO/global-instructions/AGENTS.md"
+}
+
+test_poll_mode_notifies_once_no_fetch_has_succeeded_for_a_day() {
+  bash "$SYNC" >/dev/null 2>&1
+  touch -t 202001010000 "$(stamp_file)"
+  export FAIL_FETCHES=99
+  local rc=0
+  CUSTOM_SKILLS_SYNC_MODE=poll bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "a day without a successful fetch was not reported"
+  [ "$(wc -l < "$NOTICE_LOG")" -eq 1 ] || fail "expected one notification after a day without a fetch"
+  grep -q "ERROR.*24 hours" "$WORK/output" || fail "the error does not say how long fetching has failed"
+}
+
+test_installer_on_merge_polls_every_15_minutes_and_at_login() {
+  export LAUNCH_AGENTS_DIR="$WORK/LaunchAgents" SKIP_LAUNCHCTL=1
+  bash "$INSTALL" --on-merge >/dev/null 2>&1 || fail "on-merge install failed"
+  local plist="$LAUNCH_AGENTS_DIR/local.custom-skills.sync.plist"
+  [ "$(plutil -extract StartInterval raw "$plist")" = 900 ] || fail "on-merge agent does not run every 900 seconds"
+  [ "$(plutil -extract RunAtLoad raw "$plist")" = true ] || fail "on-merge agent does not run at login"
+  [ "$(plutil -extract EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE raw "$plist")" = poll ] || fail "on-merge agent does not use poll mode"
+  plutil -extract StartCalendarInterval raw "$plist" >/dev/null 2>&1 && fail "on-merge agent still has a monthly calendar"
+  unset LAUNCH_AGENTS_DIR SKIP_LAUNCHCTL
+}
+
+test_installer_default_stays_monthly_for_remote_users() {
+  export LAUNCH_AGENTS_DIR="$WORK/LaunchAgents" SKIP_LAUNCHCTL=1
+  bash "$INSTALL" >/dev/null 2>&1 || fail "default install failed"
+  local plist="$LAUNCH_AGENTS_DIR/local.custom-skills.sync.plist"
+  [ "$(plutil -extract StartCalendarInterval.Day raw "$plist")" = 1 ] || fail "default agent is not monthly"
+  plutil -extract StartInterval raw "$plist" >/dev/null 2>&1 && fail "default agent polls"
+  plutil -extract EnvironmentVariables.CUSTOM_SKILLS_SYNC_MODE raw "$plist" >/dev/null 2>&1 && fail "default agent uses poll mode"
+  local rc=0; bash "$INSTALL" --bogus >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "an unknown installer option was accepted"
+  unset LAUNCH_AGENTS_DIR SKIP_LAUNCHCTL
+}
+
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do run_test "$t"; done
 
 if [ "$tests" -eq 0 ]; then echo "No tests discovered"; exit 1; fi
