@@ -1,0 +1,126 @@
+import {validateSkills} from './security-plugin-content.mjs';
+import { createHash } from 'node:crypto';
+
+const destination = '/repos/tinyrobotcompany/plugins';
+const packageRoot = 'plugins/security-and-compliance/';
+const allowed = /^(?:plugin\.json|\.(?:claude|codex)-plugin\/plugin\.json|README\.md|LICENSE|skills\/[a-z0-9-]+\/(?:SKILL\.md|references\/[a-z0-9-]+\.md))$/;
+const json = value => JSON.stringify(value, null, 2) + '\n';
+// Git's blob object ID for a file, so destination contents can be verified without downloading them.
+export const gitBlobSha = content => { const body=Buffer.from(content,'utf8'); return createHash('sha1').update(`blob ${body.length}\0`).update(body).digest('hex'); };
+const digest = files => createHash('sha256').update(json(Object.fromEntries(Object.entries(files).sort(([a],[b])=>a.localeCompare(b))))).digest('hex');
+
+function versionParts(version) {
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw Error('Expected a stable semantic version');
+  return version.split('.').map(Number);
+}
+function newer(next, previous) {
+  const a=versionParts(next), b=versionParts(previous);
+  for(let i=0;i<3;i++) if(a[i]!==b[i])return a[i]>b[i];
+  return false;
+}
+
+const requiredFiles=['plugin.json','.claude-plugin/plugin.json','.codex-plugin/plugin.json','README.md','LICENSE'];
+// The package must be installable in both hosts: every required file is present and both
+// host manifests describe the same plugin as the portable manifest.
+function validatePackageContract(packageFiles) {
+  for(const path of requiredFiles)if(!packageFiles[path]?.trim())throw Error(`Package is missing required file: ${path}`);
+  const manifest=JSON.parse(packageFiles['plugin.json']);
+  if(manifest.name!=='security-and-compliance')throw Error('Unexpected plugin identity');
+  for(const host of ['claude','codex']){
+    const native=JSON.parse(packageFiles[`.${host}-plugin/plugin.json`]);
+    for(const field of ['name','version','description'])if(native[field]!==manifest[field])throw Error(`The ${host} manifest ${field} does not match plugin.json`);
+    if(native.skills!=='./skills/')throw Error(`The ${host} manifest must load skills from ./skills/`);
+  }
+  return manifest;
+}
+
+export function prepareUpdate(packageFiles, sourceCommit, existing) {
+  if(!/^[a-f0-9]{40}$/.test(sourceCommit)) throw Error('Invalid source commit');
+  for(const path of Object.keys(packageFiles)) if(!allowed.test(path)) throw Error(`Unmanaged package path: ${path}`);
+  validateSkills(packageFiles);
+  const manifest=validatePackageContract(packageFiles);
+  versionParts(manifest.version);
+  const current=Object.fromEntries(Object.entries(existing).filter(([p])=>p.startsWith(packageRoot)&&!p.endsWith('/provenance.json')).map(([p,c])=>[p.slice(packageRoot.length),c]));
+  const contentHash=digest(packageFiles);
+  const unchanged=Object.keys(current).length>0 && digest(current)===contentHash;
+  if(!unchanged&&current['plugin.json']&&!newer(manifest.version,JSON.parse(current['plugin.json']).version))throw Error('Changed plugin content requires a greater version');
+  const files=unchanged?{}:Object.fromEntries(Object.entries(packageFiles).map(([p,c])=>[packageRoot+p,c]));
+  // Only delete obsolete files owned by this plugin; leave all other packages alone.
+  if(!unchanged)for(const path of Object.keys(existing))if(path.startsWith(packageRoot)&&!(path in files))files[path]=null;
+  let priorProvenance;
+  try { priorProvenance=JSON.parse(existing[packageRoot+'provenance.json']??'null'); } catch { priorProvenance=null; }
+  const validProvenance=priorProvenance?.sourceRepository==='tinyrobotcompany/custom-skills'
+    && priorProvenance?.sourceRepositoryId===1205062519
+    && /^[a-f0-9]{40}$/.test(priorProvenance?.sourceCommit??'')
+    && priorProvenance?.contentSha256===contentHash;
+  if(!unchanged||!validProvenance)files[packageRoot+'provenance.json']=json({sourceRepository:'tinyrobotcompany/custom-skills',sourceRepositoryId:1205062519,sourceCommit,contentSha256:contentHash});
+  const catalogPaths=['.claude-plugin/marketplace.json','.agents/plugins/marketplace.json'];
+  for(const path of catalogPaths){
+    const claude=path.startsWith('.claude-plugin');
+    const catalog=existing[path]?JSON.parse(existing[path]):{name:'tinyrobot-plugins',...(claude?{owner:{name:'Tiny Robot Company'},description:'Tiny Robot Company plugins for Claude Code and Codex'}:{interface:{displayName:'Tiny Robot Company Plugins'}}),plugins:[]};
+    const entry={name:manifest.name,description:manifest.description,...(claude?{source:'./plugins/security-and-compliance'}:{source:{source:'local',path:'./plugins/security-and-compliance'},policy:{installation:'AVAILABLE',authentication:'ON_INSTALL'},category:'Productivity'})};
+    catalog.plugins=[...catalog.plugins.filter(p=>p.name!==manifest.name),entry];
+    if(existing[path]!==json(catalog))files[path]=json(catalog);
+  }
+  if(!Object.keys(files).length)return null;
+  files[`.changeset/security-compliance-${sourceCommit.slice(0,12)}.md`]=`---\n"plugins": patch\n---\n\nPublish Security and Compliance ${manifest.version} from custom-skills commit ${sourceCommit}. Includes ethical hacking, GDPR and EU AI Act review skills.\n`;
+  return {branch:`chore/sync-plugins-${sourceCommit.slice(0,12)}`,version:manifest.version,sourceCommit,files};
+}
+
+async function blobsAt(api, treeSha) {
+  const tree=await api('GET',`${destination}/git/trees/${treeSha}?recursive=1`);
+  if(tree.truncated)throw Error('Existing publication tree is truncated; cannot verify it');
+  return new Map(tree.tree.filter(entry=>entry.type==='blob').map(entry=>[entry.path,entry.sha]));
+}
+
+// Fail closed unless the commit is exactly what this publisher would create now: one commit
+// whose parent is the current destination main and whose changes are precisely the planned
+// files and deletions.
+async function verifyPlannedFiles(api, commitSha, files, mainSha) {
+  const commit=await api('GET',`${destination}/git/commits/${commitSha}`);
+  if(commit.parents?.length!==1)throw Error('Existing publication must be a single commit on top of the current destination main');
+  const parentSha=commit.parents[0].sha;
+  if(parentSha!==mainSha)throw Error('Existing publication is not based on the current destination main; close it and publish again');
+  const parent=await api('GET',`${destination}/git/commits/${parentSha}`);
+  const [head,base]=await Promise.all([blobsAt(api,commit.tree.sha),blobsAt(api,parent.tree.sha)]);
+  for(const [path,content] of Object.entries(files)){
+    if(content===null){ if(head.has(path))throw Error(`Existing publication differs from the plan: ${path} should be deleted`); continue; }
+    if(!head.has(path))throw Error(`Existing publication is missing ${path}`);
+    if(head.get(path)!==gitBlobSha(content))throw Error(`Existing publication differs from the plan: ${path}`);
+  }
+  for(const path of new Set([...head.keys(),...base.keys()])){
+    if(head.get(path)!==base.get(path)&&!(path in files))throw Error(`Existing publication contains an unplanned change: ${path}`);
+  }
+}
+
+export async function publishUpdate(plan, api) {
+  const prs=await api('GET',`${destination}/pulls?state=all&head=tinyrobotcompany:${plan.branch}&base=main`);
+  if(prs.length>1)throw Error('More than one publication PR exists for this source commit; resolve them manually');
+  const base=(await api('GET',`${destination}/git/ref/heads/main`)).object.sha;
+  if(plan.baseSha && base!==plan.baseSha)throw Error('Destination main advanced; rebuild the update');
+  if(prs.length){
+    const [pr]=prs;
+    if(pr.merged_at)throw Error('The publication PR for this source commit was already merged, but destination main no longer matches it; resolve it manually');
+    if(pr.state==='closed')throw Error('The publication PR for this source commit was closed without merging; refusing to republish it');
+    await verifyPlannedFiles(api,pr.head.sha,plan.files,base);
+    return pr.html_url;
+  }
+  const existing=await api('GET',`${destination}/git/ref/heads/${plan.branch}`,undefined,true);
+  let headSha;
+  if(existing){
+    headSha=existing.object.sha;
+    // Reuse a branch from an interrupted run only if it holds exactly the planned files.
+    try { await verifyPlannedFiles(api,existing.object.sha,plan.files,base); }
+    catch(error){ throw Error(`Existing branch differs; refusing to overwrite it. ${error.message}`); }
+  }else{
+    const baseTree=(await api('GET',`${destination}/git/commits/${base}`)).tree.sha;
+    const tree=await api('POST',`${destination}/git/trees`,{base_tree:baseTree,tree:Object.entries(plan.files).map(([path,content])=>({path,mode:'100644',type:'blob',...(content===null?{sha:null}:{content})}))});
+    const commit=await api('POST',`${destination}/git/commits`,{message:`chore: publish security and compliance ${plan.version}`,tree:tree.sha,parents:[base]});
+    await api('POST',`${destination}/git/refs`,{ref:`refs/heads/${plan.branch}`,sha:commit.sha});
+    headSha=commit.sha;
+  }
+  const pr=await api('POST',`${destination}/pulls`,{title:`chore: publish security and compliance ${plan.version}`,head:plan.branch,base:'main',body:`Publish the tested plugin package from tinyrobotcompany/custom-skills@${plan.sourceCommit}.\n\nGenerated files include the complete skills, both host manifests, catalogs and content provenance. Source CI and security checks passed before transfer; destination checks validate this PR. No application services or credentials are bundled.\n\nManual merge approval is required. No linked issue; automated distribution update.`});
+  // The branch could change between verification and PR creation; the PR must show what was checked.
+  if(pr.head?.sha!==headSha)throw Error(`Publication PR head changed after verification; review ${pr.html_url} manually`);
+  return pr.html_url;
+}
