@@ -1,0 +1,77 @@
+name: Security Audit
+on:
+  push:
+    branches: [main, 'feature/**', 'feat/**', 'fix/**', 'chore/**', 'docs/**', 'refactor/**', 'test/**', 'ci/**']
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '21 5 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  security:
+    name: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && 'Branch Security Scan' || 'Security Audit Required' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Check out the trusted security scripts from the base commit
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .artifacts/trusted
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Select the policy scripts
+        id: policy
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          dir=scripts
+          if [ "$EVENT" = pull_request ]; then
+            if [ -f .artifacts/trusted/scripts/security.sh ]; then
+              dir=.artifacts/trusted/scripts
+            else
+              # Only possible while main predates the security scripts (the bootstrap PR).
+              echo '::warning::Base commit has no security scripts; using the PR copy. Human review required.'
+            fi
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+      - name: Secret, dependency and workflow checks
+        env:
+          POLICY_DIR: ${{ steps.policy.outputs.dir }}
+        run: sh "$POLICY_DIR/security.sh" "$GITHUB_WORKSPACE"
+      - name: Initialise CodeQL
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - name: Analyse CodeQL
+        id: codeql
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          output: .artifacts/codeql
+      - name: Fail high-severity code scanning findings
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        env:
+          POLICY_DIR: ${{ steps.policy.outputs.dir }}
+        run: node "$POLICY_DIR/check-sarif.mjs" .artifacts/codeql
+      - name: Report security failure
+        if: failure()
+        run: echo 'Security Audit Required failed. Inspect the scanner, workflow-policy or CodeQL step above.' >> "$GITHUB_STEP_SUMMARY"

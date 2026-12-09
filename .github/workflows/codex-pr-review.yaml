@@ -23,11 +23,11 @@ jobs:
           echo 'External fork: a maintainer must inspect and import this change into a repository branch for Codex review.' >&2
           exit 1
       # Never check out or execute PR-head code with these credentials.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Review exact PR head (fail closed)
