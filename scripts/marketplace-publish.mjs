@@ -73,14 +73,14 @@ async function blobsAt(api, treeSha) {
   return new Map(tree.tree.filter(entry=>entry.type==='blob').map(entry=>[entry.path,entry.sha]));
 }
 
-// Fail closed unless the commit is exactly what this publisher would create: one commit on
-// top of destination main whose changes are precisely the planned files and deletions.
-async function verifyPlannedFiles(api, commitSha, files) {
+// Fail closed unless the commit is exactly what this publisher would create now: one commit
+// whose parent is the current destination main and whose changes are precisely the planned
+// files and deletions.
+async function verifyPlannedFiles(api, commitSha, files, mainSha) {
   const commit=await api('GET',`${destination}/git/commits/${commitSha}`);
-  if(commit.parents?.length!==1)throw Error('Existing publication must be a single commit on top of destination main');
+  if(commit.parents?.length!==1)throw Error('Existing publication must be a single commit on top of the current destination main');
   const parentSha=commit.parents[0].sha;
-  const comparison=await api('GET',`${destination}/compare/main...${parentSha}`);
-  if(!['behind','identical'].includes(comparison.status))throw Error('Existing publication is not based on destination main');
+  if(parentSha!==mainSha)throw Error('Existing publication is not based on the current destination main; close it and publish again');
   const parent=await api('GET',`${destination}/git/commits/${parentSha}`);
   const [head,base]=await Promise.all([blobsAt(api,commit.tree.sha),blobsAt(api,parent.tree.sha)]);
   for(const [path,content] of Object.entries(files)){
@@ -96,25 +96,31 @@ async function verifyPlannedFiles(api, commitSha, files) {
 export async function publishUpdate(plan, api) {
   const prs=await api('GET',`${destination}/pulls?state=all&head=tinyrobotcompany:${plan.branch}&base=main`);
   if(prs.length>1)throw Error('More than one publication PR exists for this source commit; resolve them manually');
-  if(prs.length){
-    const [pr]=prs;
-    if(pr.state==='closed'&&!pr.merged_at)throw Error('The publication PR for this source commit was closed without merging; refusing to republish it');
-    await verifyPlannedFiles(api,pr.head.sha,plan.files);
-    return pr.html_url;
-  }
   const base=(await api('GET',`${destination}/git/ref/heads/main`)).object.sha;
   if(plan.baseSha && base!==plan.baseSha)throw Error('Destination main advanced; rebuild the update');
-  const baseTree=(await api('GET',`${destination}/git/commits/${base}`)).tree.sha;
+  if(prs.length){
+    const [pr]=prs;
+    if(pr.merged_at)throw Error('The publication PR for this source commit was already merged, but destination main no longer matches it; resolve it manually');
+    if(pr.state==='closed')throw Error('The publication PR for this source commit was closed without merging; refusing to republish it');
+    await verifyPlannedFiles(api,pr.head.sha,plan.files,base);
+    return pr.html_url;
+  }
   const existing=await api('GET',`${destination}/git/ref/heads/${plan.branch}`,undefined,true);
+  let headSha;
   if(existing){
+    headSha=existing.object.sha;
     // Reuse a branch from an interrupted run only if it holds exactly the planned files.
-    try { await verifyPlannedFiles(api,existing.object.sha,plan.files); }
+    try { await verifyPlannedFiles(api,existing.object.sha,plan.files,base); }
     catch(error){ throw Error(`Existing branch differs; refusing to overwrite it. ${error.message}`); }
   }else{
+    const baseTree=(await api('GET',`${destination}/git/commits/${base}`)).tree.sha;
     const tree=await api('POST',`${destination}/git/trees`,{base_tree:baseTree,tree:Object.entries(plan.files).map(([path,content])=>({path,mode:'100644',type:'blob',...(content===null?{sha:null}:{content})}))});
     const commit=await api('POST',`${destination}/git/commits`,{message:`chore: publish security and compliance ${plan.version}`,tree:tree.sha,parents:[base]});
     await api('POST',`${destination}/git/refs`,{ref:`refs/heads/${plan.branch}`,sha:commit.sha});
+    headSha=commit.sha;
   }
   const pr=await api('POST',`${destination}/pulls`,{title:`chore: publish security and compliance ${plan.version}`,head:plan.branch,base:'main',body:`Publish the tested plugin package from tinyrobotcompany/custom-skills@${plan.sourceCommit}.\n\nGenerated files include the complete skills, both host manifests, catalogs and content provenance. Source CI and security checks passed before transfer; destination checks validate this PR. No application services or credentials are bundled.\n\nManual merge approval is required. No linked issue; automated distribution update.`});
+  // The branch could change between verification and PR creation; the PR must show what was checked.
+  if(pr.head?.sha!==headSha)throw Error(`Publication PR head changed after verification; review ${pr.html_url} manually`);
   return pr.html_url;
 }

@@ -39,7 +39,7 @@ test('publisher opens a PR without updating main and retries reuse the existing 
     if(path.endsWith('/git/commits/'+ 'b'.repeat(40)))return {tree:{sha:'tree'}};
     if(path.endsWith('/git/trees'))return {sha:'new-tree'};
     if(path.endsWith('/git/commits'))return {sha:'commit'};
-    if(path.endsWith('/pulls'))return {html_url:'https://github.com/tinyrobotcompany/plugins/pull/1'};
+    if(path.endsWith('/pulls'))return {html_url:'https://github.com/tinyrobotcompany/plugins/pull/1',head:{sha:'commit'}};
     return {};
   };
   assert.match(await publishUpdate(plan,api),/pull\/1$/);
@@ -115,33 +115,30 @@ test('repairs missing or invalid provenance for unchanged packages but preserves
 import { gitBlobSha } from '../marketplace-publish.mjs';
 const baseFiles={'README.md':'Marketplace','plugins/other/plugin.json':'{}'};
 const applyPlan=(base,planned)=>{const out={...base};for(const [p,c] of Object.entries(planned)){if(c===null)delete out[p];else out[p]=c;}return out;};
-function destination(plan,{prs=[],branch=null,headFiles=applyPlan(baseFiles,plan.files),parentFiles=baseFiles,parents=['parent'],parentOnMain=true}={}) {
+function destination(plan,{prs=[],branch=null,headFiles=applyPlan(baseFiles,plan.files),parentFiles=baseFiles,parents=['parent'],mainSha='parent'}={}) {
  const calls=[];
  const treeOf=files=>Object.entries(files).map(([path,c])=>({path,type:'blob',sha:gitBlobSha(c)}));
  const api=async(method,path,body)=>{
   calls.push({method,path,body});
   if(path.includes('/pulls?'))return prs;
-  if(path.endsWith('/git/ref/heads/main'))return {object:{sha:'b'.repeat(40)}};
+  if(path.endsWith('/git/ref/heads/main'))return {object:{sha:mainSha}};
   if(path.includes('/git/ref/heads/chore'))return branch;
   if(path.includes('/git/commits/head'))return {tree:{sha:'head-tree'},parents:parents.map(sha=>({sha}))};
   if(path.includes('/git/commits/parent'))return {tree:{sha:'parent-tree'},parents:[]};
   if(path.includes('/git/trees/head-tree'))return {truncated:false,tree:treeOf(headFiles)};
   if(path.includes('/git/trees/parent-tree'))return {truncated:false,tree:treeOf(parentFiles)};
-  if(path.includes('/compare/'))return {status:parentOnMain?'behind':'diverged'};
   if(path.endsWith('/git/commits/'+'b'.repeat(40)))return {tree:{sha:'base-tree'}};
   if(path.endsWith('/git/trees'))return {sha:'new-tree'};
   if(path.endsWith('/git/commits'))return {sha:'commit'};
-  if(path.endsWith('/pulls'))return {html_url:'created'};
+  if(path.endsWith('/pulls'))return {html_url:'created',head:{sha:branch?branch.object.sha:'commit'}};
   return {};
  };
  return {api,calls};
 }
 const pr=(state,merged=false)=>({html_url:'existing',state,merged_at:merged?'2026-12-09T00:00:00Z':null,head:{sha:'head'}});
-test('an existing open or merged publication PR is reused only when its files match the plan',async()=>{
+test('an existing open publication PR is reused only when its files match the plan',async()=>{
  const plan=prepareUpdate(files,sha,{});
- for(const existing of [pr('open'),pr('closed',true)]){
-  assert.equal(await publishUpdate(plan,destination(plan,{prs:[existing]}).api),'existing');
- }
+ assert.equal(await publishUpdate(plan,destination(plan,{prs:[pr('open')]}).api),'existing');
  const planned=applyPlan(baseFiles,plan.files);
  const changed={...planned,'plugins/security-and-compliance/skills/ethical-hacking/SKILL.md':'tampered'};
  const missing={...planned};delete missing['plugins/security-and-compliance/LICENSE'];
@@ -151,15 +148,22 @@ test('an existing open or merged publication PR is reused only when its files ma
   assert.equal(calls.some(c=>c.method==='POST'),false);
  }
 });
-test('a publication PR closed without merging, or several PRs, are refused',async()=>{
+test('a closed or merged publication PR, or several PRs, are refused',async()=>{
  const plan=prepareUpdate(files,sha,{});
  await assert.rejects(publishUpdate(plan,destination(plan,{prs:[pr('closed')]}).api),/closed/i);
+ await assert.rejects(publishUpdate(plan,destination(plan,{prs:[pr('closed',true)]}).api),/merged/i);
  await assert.rejects(publishUpdate(plan,destination(plan,{prs:[pr('open'),pr('open')]}).api),/more than one/i);
 });
-test('an existing branch is reused when its files match, even on an older destination base',async()=>{
+// Codex review (a2611de): reuse requires the existing commit to sit on the current destination main.
+test('an existing branch is reused only when its files match and it sits on the current destination main',async()=>{
  const plan=prepareUpdate(files,sha,{});
  const {api,calls}=destination(plan,{branch:{object:{sha:'head'}}});
  assert.equal(await publishUpdate(plan,api),'created');
+ for(const target of [{branch:{object:{sha:'head'}}},{prs:[pr('open')]}]){
+  const stale=destination(plan,{...target,mainSha:'newer-main'});
+  await assert.rejects(publishUpdate(plan,stale.api),/current destination main/i);
+  assert.equal(stale.calls.some(c=>c.method==='POST'),false);
+ }
  assert.equal(calls.some(c=>c.path.endsWith('/git/refs')),false,'the existing branch must not be recreated');
  const other=destination(plan,{branch:{object:{sha:'head'}},headFiles:{...applyPlan(baseFiles,plan.files),'plugins/security-and-compliance/README.md':'other'}});
  await assert.rejects(publishUpdate(plan,other.api),/differs/i);
@@ -194,7 +198,15 @@ test('an existing publication with extra unplanned changes is refused',async()=>
 });
 test('an existing publication must be one commit on top of destination main',async()=>{
  const plan=prepareUpdate(files,sha,{});
- for(const options of [{parents:['parent','second']},{parentOnMain:false},{parents:[]}]){
+ for(const options of [{parents:['parent','second']},{mainSha:'newer-main'},{parents:[]}]){
   await assert.rejects(publishUpdate(plan,destination(plan,{prs:[pr('open')],...options}).api),/commit|main/i);
+ }
+});
+test('the opened PR must point at the exact commit that was verified or created',async()=>{
+ const plan=prepareUpdate(files,sha,{});
+ for(const target of [{},{branch:{object:{sha:'head'}}}]){
+  const {api}=destination(plan,target);
+  const raced=async(method,path,body)=>method==='POST'&&path.endsWith('/pulls')?{html_url:'created',head:{sha:'someone-else'}}:api(method,path,body);
+  await assert.rejects(publishUpdate(plan,raced),/head/i);
  }
 });
