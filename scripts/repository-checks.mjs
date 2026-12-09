@@ -17,11 +17,11 @@ function parseNote(text, expectedPackage) {
   return {bump:match[2],text:match[3].trim()};
 }
 export function checkChangeset(paths, contents, expectedPackage='custom-skills') {
-  const releasable=paths.some(p=>!/^README\.md$|^LICENSE$|^docs\/|^\.changeset\//.test(p));
-  if(!releasable)return;
+  // Validate every added or edited note first: a malformed one would break the release later.
   const notes=paths.filter(p=>/^\.changeset\/[^/]+\.md$/.test(p)&&p!=='.changeset/README.md'&&contents[p]);
-  if(!notes.length)throw Error('Releasable changes require a changeset');
   notes.forEach(p=>parseNote(contents[p],expectedPackage));
+  const releasable=paths.some(p=>!/^README\.md$|^LICENSE$|^docs\/|^\.changeset\//.test(p));
+  if(releasable&&!notes.length)throw Error('Releasable changes require a changeset');
 }
 export function checkPluginVersion(previous,next,changed) {
   const parse=value=>{if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value))throw Error('Invalid plugin version');return value.split('.').map(Number);};
@@ -44,7 +44,10 @@ export function releasePlan(previousTag, texts, existingTag, expectedPackage='cu
   const parts=(previousTag??'v0.0.0').slice(1).split('.').map(Number);
   if(parts.length!==3||parts.some(n=>!Number.isSafeInteger(n)||n<0))throw Error('Invalid release tag');
   parts[bump]++;for(let i=bump+1;i<3;i++)parts[i]=0;
-  return {tag:existingTag??`v${parts.join('.')}`,notes:['major','minor','patch'].filter(type=>notes.some(n=>n.bump===type)).map(type=>`## ${type}\n\n`+notes.filter(n=>n.bump===type).map(n=>n.text).join('\n\n')).join('\n\n')+'\n'};
+  const next=`v${parts.join('.')}`;
+  // A tag already on the commit is only reused when it is this release (a retried run).
+  if(existingTag&&existingTag!==next)throw Error(`Existing tag ${existingTag} on the release commit does not match the computed next version ${next}`);
+  return {tag:next,notes:['major','minor','patch'].filter(type=>notes.some(n=>n.bump===type)).map(type=>`## ${type}\n\n`+notes.filter(n=>n.bump===type).map(n=>n.text).join('\n\n')).join('\n\n')+'\n'};
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
