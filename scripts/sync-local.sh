@@ -103,18 +103,37 @@ link() {
 
 # Replace a ~/.codex/skills link (to the clone or anywhere else) with a real directory.
 prepare_codex_skills_dir() {
-  local skills_dir="$CODEX_HOME_DIR/skills" target resolved_target repo_target
+  local skills_dir="$CODEX_HOME_DIR/skills" target resolved_target repo_target entries
   if [ -L "$skills_dir" ]; then
     target="$(readlink "$skills_dir")"
     resolved_target="$(cd -P "$skills_dir" 2>/dev/null && pwd -P)" || resolved_target=""
     repo_target="$(cd -P "$SKILLS_REPO" && pwd -P)" || return 1
     # Never disconnect someone's own skills: keep a foreign link whose folder has content.
-    if [ -n "$resolved_target" ] && [ "$resolved_target" != "$repo_target" ] && [ -n "$(ls -A "$resolved_target" 2>/dev/null)" ]; then
-      error "$skills_dir links to $target, which is not empty; left untouched and Codex skills not linked. Move its skills into a real $skills_dir folder (or remove the link), then sync again"
+    if [ -z "$resolved_target" ] && [ -e "$skills_dir" ]; then
+      error "$skills_dir links to $target, which exists but cannot be read; left untouched and Codex skills not linked. Check its permissions, then sync again"
       return 1
     fi
-    if ! rm "$skills_dir" || ! mkdir -p "$skills_dir"; then
-      error "cannot replace the $skills_dir link with a directory"
+    if [ -n "$resolved_target" ] && [ "$resolved_target" != "$repo_target" ]; then
+      if ! entries="$(ls -A "$resolved_target" 2>/dev/null)"; then
+        error "$skills_dir links to $target, which cannot be listed; left untouched and Codex skills not linked. Check its permissions, then sync again"
+        return 1
+      fi
+      if [ -n "$entries" ]; then
+        error "$skills_dir links to $target, which is not empty; left untouched and Codex skills not linked. Move its skills into a real $skills_dir folder (or remove the link), then sync again"
+        return 1
+      fi
+    fi
+    if ! rm "$skills_dir"; then
+      error "cannot remove the $skills_dir link"
+      return 1
+    fi
+    if ! mkdir -p "$skills_dir"; then
+      # Never leave Codex without its skills path: put the old link back.
+      if ln -s "$target" "$skills_dir"; then
+        error "cannot create the $skills_dir directory; restored the previous link to $target"
+      else
+        error "cannot create the $skills_dir directory or restore the previous link; recreate it with: ln -s '$target' '$skills_dir'"
+      fi
       return 1
     fi
     log "replaced $skills_dir link ($target) with a directory of per-skill links"

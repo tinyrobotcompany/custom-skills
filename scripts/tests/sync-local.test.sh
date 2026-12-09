@@ -209,6 +209,29 @@ test_leaves_non_empty_foreign_codex_skills_link_in_place_and_reports_it() {
   assert_link "$HOME/.claude/skills/skill-a" "$SKILLS_REPO/skill-a"
 }
 
+# Codex review (2e0aa03): a failed migration restores the old link; unlistable folders are kept.
+test_restores_old_codex_skills_link_when_directory_creation_fails() {
+  local output rc=0
+  mkdir -p "$HOME/.codex"
+  ln -s "$SKILLS_REPO" "$HOME/.codex/skills"
+  output="$(FAIL_CODEX_MKDIR=1 bash "$SYNC" 2>&1)" || rc=$?
+  assert_link "$HOME/.codex/skills" "$SKILLS_REPO"
+  [ "$rc" -ne 0 ] || fail "a failed migration was not reported through a non-zero exit"
+  printf '%s\n' "$output" | grep -q "ERROR.*restored" || fail "the error does not say the old link was restored"
+}
+
+test_leaves_unlistable_foreign_codex_skills_link_in_place() {
+  local foreign="$WORK/locked-codex-skills" rc=0
+  mkdir -p "$foreign/my-skill" "$HOME/.codex"
+  ln -s "$foreign" "$HOME/.codex/skills"
+  chmod 000 "$foreign"
+  bash "$SYNC" >/dev/null 2>&1 || rc=$?
+  chmod 755 "$foreign"
+  [ -L "$HOME/.codex/skills" ] && [ "$(readlink "$HOME/.codex/skills")" = "$foreign" ] || fail "an unlistable foreign link was replaced"
+  [ -d "$foreign/my-skill" ] || fail "the foreign folder content changed"
+  [ "$rc" -ne 0 ] || fail "an unlistable foreign link was not reported"
+}
+
 test_replaces_empty_foreign_codex_skills_link() {
   local foreign="$WORK/empty-codex-skills"
   mkdir -p "$foreign" "$HOME/.codex"
@@ -274,6 +297,14 @@ case " $* " in
     ;;
 esac
 exec "$REAL_GIT" "$@"
+SH
+  cat > "$WORK/bin/mkdir" <<'SH'
+#!/bin/bash
+# FAIL_CODEX_MKDIR=1 makes only the creation of ~/.codex/skills fail.
+if [ "${FAIL_CODEX_MKDIR:-0}" = 1 ]; then
+  for arg in "$@"; do case "$arg" in */.codex/skills) exit 1;; esac; done
+fi
+exec /bin/mkdir "$@"
 SH
   cat > "$WORK/bin/sleep" <<'SH'
 #!/bin/bash
