@@ -168,7 +168,7 @@ node tools/usage-report/bin/usage-report.mjs --send --force # send now (macOS as
 
 ## Delivery controls (prerequisite for PR #21)
 
-Run `sh scripts/setup-hooks.sh` once per clone. The staged-snapshot hook and CI both run `sh scripts/test.sh`: offline repository and usage-report tests with an 80% line-coverage floor, plus shell tests. Node.js 22 is required. An unstaged correction cannot mask a broken staged file.
+Run `sh scripts/setup-hooks.sh` once per clone. The staged-snapshot hook and CI both run `sh scripts/test.sh`: offline repository and usage-report tests with an 80% line-coverage floor, plus shell tests. Node.js 22 is required. CI runs on `ubuntu-latest`, where GitHub reliably assigns runners; the LaunchAgent plist tests use the portable `scripts/tests/plist-tool.mjs`, and on a Mac the hook also checks them with Apple's `plutil -lint`. An unstaged correction cannot mask a broken staged file.
 
 | Workflow | Trigger | Checks / effect |
 |---|---|---|
