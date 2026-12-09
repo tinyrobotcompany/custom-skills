@@ -71,6 +71,20 @@ The automatic installer is macOS-specific. On other Unix-like systems, the manua
   - using a request that clearly matches a skill's described use case.
 - Codex keeps its own built-in skills in `~/.codex/skills/.system`, outside this clone. A `.system/` folder left in the clone by an older install is moved there by the sync, and is ignored by git.
 
+## Security and Compliance Plugin
+
+Package just the ethical-hacking, GDPR and EU AI Act skills for Claude Code and Codex:
+
+```sh
+node scripts/build-security-plugin.mjs
+```
+
+This produces a self-contained plugin and local marketplace under ignored `.artifacts/`, preserving the existing skills as the source of truth. See [build, installation and validation instructions](plugins/security-and-compliance/README.md). The build does not install plugins or change assistant settings.
+
+Package tests: `node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-include=scripts/build-security-plugin.mjs scripts/tests/build-security-plugin.test.mjs`.
+
+On approved merges to main, the publishing workflow waits for CI and security, then opens a generated update PR in [tinyrobotcompany/plugins](https://github.com/tinyrobotcompany/plugins). It never merges that PR. Activation requires the credentials and merge order in [publishing operations](docs/plugin-publishing.md).
+
 ## Assistant Compatibility
 
 - Skills in this repository are designed to be interchangeable across Codex, Claude, and GitHub Copilot agent workflows.
