@@ -16,15 +16,20 @@ This repository provides a reusable catalog of custom AI assistant skills.
    ```
 2. Link the clone into Codex and Claude (macOS, once per machine):
    ```bash
-   bash scripts/install-local-sync.sh    # first sync, plus the monthly LaunchAgent
+   bash scripts/install-local-sync.sh              # first sync, plus the monthly LaunchAgent
+   bash scripts/install-local-sync.sh --on-merge   # maintainers: sync within 15 minutes of each merge
    ```
-   Sync manually right after merging a PR: `bash scripts/sync-local.sh`. As a safety net, the `local.custom-skills.sync` LaunchAgent also runs it once a month (day 1, 09:00; a missed run happens on next wake). Each sync:
+   The `local.custom-skills.sync` LaunchAgent runs the sync on one of two schedules. Re-running the installer switches between them.
+   - **Monthly** (default, for users of the catalog): day 1, 09:00; a missed run happens on next wake. Failed fetches are retried as described below.
+   - **On merge** (`--on-merge`): at login and every 15 minutes, so a merge to `main` (skills, `AGENTS.md`, `CLAUDE.md`) reaches this Mac within 15 minutes. Each run is one `git fetch`; it logs nothing when `main` has not moved. An offline fetch is logged and retried by the next run; it fails the sync and notifies only once no fetch has succeeded for 24 hours, and then at most once a day until a fetch succeeds.
+
+   Sync manually at any time: `bash scripts/sync-local.sh`. Each sync:
    - fast-forwards the clone to `origin/main`, but only while it is on `main`;
    - makes `~/.codex/skills` a real directory and links each skill into it, as for Claude. Codex never sees the clone root, so nothing else inside the clone, such as worktrees under `.worktrees/`, is loaded as a skill. An older install where `~/.codex/skills` linked to the whole clone is migrated: the link is replaced and Codex's own `.system` skills are moved from the clone into `~/.codex/skills/.system`. If creating the folder fails, the old link is put back. A link to any other folder is replaced only if that folder is missing or confirmed empty; if it holds anything or cannot be read, the link is left untouched, Codex skills are not linked, and the sync fails with an error naming the folder. Unmanaged entries are kept, and a real directory with a repo skill's name is reported as a conflict;
    - links `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` to `global-instructions/`, backing up an existing regular file first;
    - links each skill into `~/.claude/skills/`, and prunes links to removed skills in both folders. A real directory with the same name as a repo skill is never moved or replaced; it is reported as a conflict.
 
-   Failed fetches are retried up to three attempts, with 30 seconds between attempts. Git terminal prompts are disabled so unattended runs do not wait for terminal input. Merge conflicts and link errors are not retried. If Codex directory migration fails, Codex linking and pruning stop for that run while Claude sync continues. Correct the reported filesystem error, then rerun sync. If moving `.system` failed after the old link was removed, move the retained clone `.system` directory into the real Codex skills directory before rerunning sync. After a failed sync, the script requests a macOS notification; delivery depends on macOS notification settings and Focus mode. If the notification command fails, a warning is logged and the sync still exits non-zero. The monthly schedule and manual command are unchanged.
+   Failed fetches are retried up to three attempts, with 30 seconds between attempts. Git terminal prompts are disabled so unattended runs do not wait for terminal input. Merge conflicts and link errors are not retried. If Codex directory migration fails, Codex linking and pruning stop for that run while Claude sync continues. Correct the reported filesystem error, then rerun sync. If moving `.system` failed after the old link was removed, move the retained clone `.system` directory into the real Codex skills directory before rerunning sync. After a failed sync, the script requests a macOS notification; delivery depends on macOS notification settings and Focus mode. If the notification command fails, a warning is logged and the sync still exits non-zero. Fetch retries apply to monthly and manual runs; on-merge runs make one attempt each.
 
    The sync exits non-zero and logs an `ERROR` line if any step fails, including a link that could not be created. The LaunchAgent log is at `~/Library/Logs/custom-skills-sync.log`.
 3. Start your assistant runtime and use skills from this catalog.
@@ -37,7 +42,7 @@ Each user runs Quick Start on their own Mac, from their own clone of this reposi
 
 The default folders are **`~/.codex` and `~/.claude`**, including the leading dots. The installer creates links to the clone, so a successful sync updates the skills available to both assistants. It also installs this repository's global engineering instructions; review them before installing. Existing instruction files are backed up as described above; a real directory with a repo skill's name in `~/.codex/skills` or `~/.claude/skills` is reported and needs manual resolution.
 
-Updates merged on GitHub arrive on each Mac at its next monthly scheduled sync, **not immediately on every GitHub push**. To get an update now, run from that user's clone:
+Updates merged on GitHub arrive on each Mac at its next scheduled sync: within 15 minutes with `--on-merge`, otherwise at the next monthly run. To get an update now, run from that user's clone:
 
 ```bash
 bash scripts/sync-local.sh
