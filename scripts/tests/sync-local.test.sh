@@ -344,6 +344,7 @@ st="$PLUGIN_STATE"
 case "$*" in *"$FAKE_FAIL"*) exit 1;; esac
 case "$1 $2" in "plugin list")
   [ "$FAKE_LIST_FAILS_AFTER_UPDATE" = 1 ] && [ -f "$st/claude-updated" ] && exit 1
+  [ "$FAKE_BAD_JSON" = 2 ] && { echo "Plugins: see claude.ai"; exit 0; }
   [ "$FAKE_BAD_JSON" = 1 ] && { printf "Plugins:\n  %s@tinyrobot-plugins %s\n" "$FAKE_PLUGIN" "$(cat "$st/claude-installed")"; exit 0; };;
 esac
 case "$1 $2 $3" in
@@ -646,6 +647,13 @@ test_unreadable_claude_plugin_list_is_an_error() {
   export FAKE_BAD_JSON=1
   local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
   assert_plugin_error "$rc" "Claude plugin"
+}
+
+test_unreadable_claude_plugin_list_that_names_no_plugin_is_an_error() {
+  merge_plugin_version 0.2.0; echo 0.2.0 > "$PLUGIN_STATE/offered"; echo 0.1.0 > "$PLUGIN_STATE/claude-installed"
+  export FAKE_BAD_JSON=2
+  local rc=0; bash "$SYNC" > "$WORK/output" 2>&1 || rc=$?
+  assert_plugin_error "$rc" "Claude"
 }
 
 test_failed_claude_check_after_update_is_an_error() {

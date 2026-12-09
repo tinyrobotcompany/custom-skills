@@ -291,16 +291,28 @@ refresh_claude_plugin() { # name version list
 
 # Brings every plugin this machine already has to the version main declares. Plugins that
 # are not installed are never touched, and without any installed plugin jq is not needed.
+# With jq, Claude's whole plugin list is validated, so unreadable output is an error even
+# when it does not mention a plugin; without jq, only a plugin it names is noticed.
 refresh_installed_plugins() {
   local manifest plugin markets claude_list="" in_claude name want
   if command -v claude >/dev/null 2>&1; then
-    claude_list="$(claude plugin list --json 2>/dev/null)" || { error "cannot list Claude plugins; Claude plugins not refreshed"; claude_list=""; }
+    if ! claude_list="$(claude plugin list --json 2>/dev/null)"; then
+      error "cannot list Claude plugins; Claude plugins not refreshed"; claude_list=""
+    elif command -v jq >/dev/null 2>&1 && ! printf '%s' "$claude_list" | jq -e 'type == "array" and all(.[]; type == "object" and (.id | type) == "string")' >/dev/null 2>&1; then
+      error "cannot read Claude's plugin list; Claude plugins not refreshed"; claude_list=""
+    fi
   fi
   for manifest in "$SKILLS_REPO"/plugins/*/plugin.json; do
     [ -f "$manifest" ] || continue
     plugin="$(basename "$(dirname "$manifest")")"
     markets="$(codex_plugin_markets "$plugin")"
-    case "$claude_list" in *"$plugin@"*) in_claude=yes ;; *) in_claude= ;; esac
+    in_claude=
+    if [ -z "$claude_list" ]; then :
+    elif command -v jq >/dev/null 2>&1; then
+      printf '%s' "$claude_list" | jq -e --arg n "$plugin@" 'any(.[]; .id | startswith($n))' >/dev/null 2>&1 && in_claude=yes
+    else
+      case "$claude_list" in *"$plugin@"*) in_claude=yes ;; esac
+    fi
     [ -n "$markets" ] || [ -n "$in_claude" ] || continue
     if ! command -v jq >/dev/null 2>&1; then error "jq is required to refresh installed plugin $plugin; not refreshed"; continue; fi
     if ! name="$(jq -er .name "$manifest" 2>/dev/null)" || ! want="$(jq -er .version "$manifest" 2>/dev/null)"; then
