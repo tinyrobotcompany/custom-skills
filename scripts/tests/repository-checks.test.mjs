@@ -88,3 +88,36 @@ test('an existing tag on the release commit is reused only when it is the comput
  assert.throws(()=>releasePlan('v1.2.3',notes,'v9.9.9'),/tag/i);
  assert.throws(()=>releasePlan('v1.2.3',notes,'v1.2.4'),/tag/i);
 });
+
+// Pure action-pin updates (e.g. Dependabot) are exempt from changesets, as the standard defines.
+test('a PR that only changes pinned action versions needs no changeset',async()=>{
+ const {isActionPinOnly}=await import('../repository-checks.mjs');
+ const pin=(from,to)=>`diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml\n--- a/.github/workflows/ci.yaml\n+++ b/.github/workflows/ci.yaml\n@@ -14 +14 @@ jobs:\n-      - uses: actions/checkout@${from} # v6\n+      - uses: actions/checkout@${to} # v7.0.1\n`;
+ const a='a'.repeat(40),b='b'.repeat(40);
+ assert.equal(isActionPinOnly(['.github/workflows/ci.yaml'],pin(a,b)),true);
+ assert.equal(isActionPinOnly(['.github/workflows/ci.yaml'],pin(a,b).replace('+      - uses','+        uses')),true,'uses under a named step');
+ assert.equal(isActionPinOnly(['.github/workflows/ci.yaml','scripts/x.mjs'],pin(a,b)),false,'other files changed');
+ assert.equal(isActionPinOnly(['.github/workflows/ci.yaml'],pin(a,b)+'+        run: curl evil\n'),false,'a non-uses line changed');
+ assert.equal(isActionPinOnly(['.github/workflows/ci.yaml'],pin(a,'v7')),false,'the new reference must still be a full SHA');
+ assert.equal(isActionPinOnly([],''),false);
+ checkChangeset(['.github/workflows/ci.yaml'],{},'custom-skills',true);
+ assert.throws(()=>checkChangeset(['.github/workflows/ci.yaml'],{},'custom-skills',false),/changeset/);
+});
+
+test('CLI exempts a real action-pin-only commit from the changeset requirement',async t=>{
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs');
+ const {resolve,join}=await import('node:path');
+ const {execFileSync,spawnSync}=await import('node:child_process');
+ mkdirSync('.artifacts',{recursive:true});const root=mkdtempSync(resolve('.artifacts/pins-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const env={...process.env};for(const key of ['GIT_DIR','GIT_INDEX_FILE','GIT_WORK_TREE','GIT_PREFIX'])delete env[key];
+ const git=(...args)=>execFileSync('git',args,{cwd:root,env,encoding:'utf8'}).trim();
+ git('init','-q','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');
+ mkdirSync(join(root,'.github/workflows'),{recursive:true});
+ const workflow=sha=>`permissions:\n  contents: read\njobs:\n  ci:\n    steps:\n      - uses: actions/checkout@${sha} # pinned\n      - run: echo ok\n`;
+ writeFileSync(join(root,'.github/workflows/ci.yaml'),workflow('a'.repeat(40)));git('add','.');git('commit','-qm','ci: init');const base=git('rev-parse','HEAD');
+ writeFileSync(join(root,'.github/workflows/ci.yaml'),workflow('b'.repeat(40)));git('commit','-qam','ci: bump');
+ const run=()=>spawnSync(process.execPath,[new URL('../repository-checks.mjs',import.meta.url).pathname,'changeset'],{cwd:root,env:{...env,BASE_SHA:base},encoding:'utf8'});
+ assert.equal(run().status,0,run().stderr);
+ writeFileSync(join(root,'.github/workflows/ci.yaml'),workflow('b'.repeat(40)).replace('echo ok','echo changed'));git('commit','-qam','ci: change step');
+ assert.notEqual(run().status,0,'a behaviour change in a workflow still needs a changeset');
+});
