@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export function checkBranch(branch) {
+export function checkBranch(branch, author) {
+  if(author==='dependabot[bot]'&&/^dependabot\/[a-z0-9_.-]+(\/[a-z0-9_.-]+)*$/i.test(branch))return;
   if(!/^(feature|feat|fix|chore|docs|refactor|test|ci)\/[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)?$/.test(branch))throw Error('Invalid branch name');
 }
 export function checkTitle(title) {
@@ -47,7 +48,7 @@ export function releasePlan(previousTag, texts, existingTag) {
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const mode=process.argv[2];
-  if(mode==='branch')checkBranch(process.env.BRANCH??'');
+  if(mode==='branch')checkBranch(process.env.BRANCH??'',process.env.AUTHOR);
   else if(mode==='title')checkTitle(process.env.PR_TITLE??'');
   else if(mode==='workflows') {
     for(const name of readdirSync('.github/workflows'))if(/\.ya?ml$/.test(name))checkWorkflow(readFileSync(`.github/workflows/${name}`,'utf8'));

@@ -1,6 +1,9 @@
 name: PR Checks
+# pull_request_target runs this workflow and the policy script from the base branch, so a
+# PR cannot change the checks that gate it. The PR head is never checked out or executed:
+# only its branch name, title and author are passed in, as environment data.
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, edited, synchronize, reopened]
 permissions:
@@ -18,6 +21,7 @@ jobs:
           node-version: 22
       - env:
           BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: node scripts/repository-checks.mjs branch
   title:
     name: PR Title (Conventional Commits)
