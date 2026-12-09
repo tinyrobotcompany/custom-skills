@@ -167,3 +167,5 @@ Every releasable PR adds `.changeset/<name>.md` with frontmatter `"custom-skills
 Secrets: OPENAI_API_KEY powers the single Codex review; REPO_ADMIN_TOKEN (repository Administration write) applies main protection. GitHub-provided GITHUB_TOKEN handles validation/release. Missing credentials fail visibly. CODEX_REVIEW_MODEL optionally overrides the review model. Inspect the failed named step, fix the cause offline and push a real change; manual workflow reruns still require owner permission.
 
 This prerequisite extracts delivery controls and their tests from PR #21 to keep both diffs below the review limit. Plugin packaging and cross-repository publication remain in #21 and are not activated here.
+
+Metadata checks use the unprivileged `pull_request` event so the bootstrap PR can emit both required checks. They check out the base SHA and use its policy script; only while that file is absent do they fetch the PR policy, emit a human-review warning and run with read-only permissions and no secrets.
