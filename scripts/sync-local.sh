@@ -57,6 +57,8 @@ notify_failure() {
 fetch_stamp() { echo "$(git -C "$SKILLS_REPO" rev-parse --path-format=absolute --git-common-dir)/custom-skills-last-fetch"; }
 
 # Poll mode: one attempt; the next run, 15 minutes later, is the retry.
+# Returns 0 after a fetch, 2 when offline but a fetch succeeded within 24 hours (not a
+# failure: links still refresh from the current clone), and 1 after 24 hours offline.
 fetch_once_for_poll() {
   if GIT_TERMINAL_PROMPT=0 git -C "$SKILLS_REPO" fetch --quiet --prune origin; then
     return 0
@@ -65,6 +67,7 @@ fetch_once_for_poll() {
   stamp="$(fetch_stamp)"
   if [ -f "$stamp" ] && [ -n "$(find "$stamp" -mmin -1440 2>/dev/null)" ]; then
     log "fetch from origin failed (offline?); will try again on the next run"
+    return 2
   else
     error "fetch from origin has failed for more than 24 hours; check the network and GitHub access, then run sync-local.sh"
   fi
@@ -79,7 +82,11 @@ update_clone() {
     return 0
   fi
   if [ "$SYNC_MODE" = poll ]; then
-    fetch_once_for_poll || return 1
+    local fetch_rc=0
+    fetch_once_for_poll || fetch_rc=$?
+    # Recently offline: skip the merge and succeed; the next run retries the fetch.
+    [ "$fetch_rc" -eq 2 ] && return 0
+    [ "$fetch_rc" -eq 0 ] || return 1
   else
     fetch_with_retries || return 1
   fi
