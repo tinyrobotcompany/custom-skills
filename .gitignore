@@ -1,5 +1,6 @@
-# Codex manages its built-in skills here itself (~/.codex/skills is a link to this clone).
-# They are not part of this catalog and must not be tracked.
+# Left here by installs where ~/.codex/skills linked to this clone; the sync moves it to
+# ~/.codex/skills/.system. Never tracked.
 .system/
 
 .artifacts/
+.worktrees/

@@ -2,15 +2,17 @@
 # Keep this machine's Codex and Claude configuration in step with this repository.
 #
 # 1. Fast-forwards the local clone to origin/main (only when it is on main).
-# 2. Links ~/.codex/skills to this clone, so Codex reads every skill from it. An existing
-#    ~/.codex/skills directory (e.g. an old rsync copy) is backed up first.
+# 2. Makes ~/.codex/skills a real directory. An older install that linked it to the whole
+#    clone (or elsewhere) is migrated, and Codex's own .system skills are moved out of the
+#    clone into it. Codex never sees the clone root, so nothing else in the clone, such as
+#    worktrees under .worktrees/, can be loaded as a skill.
 # 3. Links ~/.codex/AGENTS.md and ~/.claude/CLAUDE.md to global-instructions/. An existing
 #    regular file is backed up first.
-# 4. Links every skill (top-level directory containing SKILL.md) into ~/.claude/skills/
-#    and prunes links to skills that no longer exist. A real directory with the same name
+# 4. Links every skill (top-level directory containing SKILL.md) into ~/.codex/skills/ and
+#    ~/.claude/skills/, and prunes links to skills that no longer exist. A real directory with the same name
 #    as a repo skill is never moved or replaced; it is reported as a conflict.
 #
-# Safe to run repeatedly. Every step runs even if an earlier one failed, so the machine
+# Safe to run repeatedly. Independent steps run even if an earlier one failed, so the machine
 # stays as usable as possible. Exits non-zero if any step failed; each failure is logged
 # with "ERROR".
 set -uo pipefail
@@ -99,10 +101,62 @@ link() {
   log "linked $path -> $target"
 }
 
-link_claude_skills() {
-  local skills_dir="$CLAUDE_HOME_DIR/skills" dir name entry target
+# Replace a ~/.codex/skills link (to the clone or anywhere else) with a real directory.
+prepare_codex_skills_dir() {
+  local skills_dir="$CODEX_HOME_DIR/skills" target resolved_target repo_target entries
+  if [ -L "$skills_dir" ]; then
+    target="$(readlink "$skills_dir")"
+    resolved_target="$(cd -P "$skills_dir" 2>/dev/null && pwd -P)" || resolved_target=""
+    repo_target="$(cd -P "$SKILLS_REPO" && pwd -P)" || return 1
+    # Never disconnect someone's own skills: keep a foreign link whose folder has content.
+    if [ -z "$resolved_target" ] && [ -e "$skills_dir" ]; then
+      error "$skills_dir links to $target, which exists but cannot be read; left untouched and Codex skills not linked. Check its permissions, then sync again"
+      return 1
+    fi
+    if [ -n "$resolved_target" ] && [ "$resolved_target" != "$repo_target" ]; then
+      if ! entries="$(ls -A "$resolved_target" 2>/dev/null)"; then
+        error "$skills_dir links to $target, which cannot be listed; left untouched and Codex skills not linked. Check its permissions, then sync again"
+        return 1
+      fi
+      if [ -n "$entries" ]; then
+        error "$skills_dir links to $target, which is not empty; left untouched and Codex skills not linked. Move its skills into a real $skills_dir folder (or remove the link), then sync again"
+        return 1
+      fi
+    fi
+    if ! rm "$skills_dir"; then
+      error "cannot remove the $skills_dir link"
+      return 1
+    fi
+    if ! mkdir -p "$skills_dir"; then
+      # Never leave Codex without its skills path: put the old link back.
+      if ln -s "$target" "$skills_dir"; then
+        error "cannot create the $skills_dir directory; restored the previous link to $target"
+      else
+        error "cannot create the $skills_dir directory or restore the previous link; recreate it with: ln -s '$target' '$skills_dir'"
+      fi
+      return 1
+    fi
+    log "replaced $skills_dir link ($target) with a directory of per-skill links"
+    if [ "$resolved_target" = "$repo_target" ] && [ -d "$SKILLS_REPO/.system" ]; then
+      if mv "$SKILLS_REPO/.system" "$skills_dir/.system"; then
+        log "moved Codex system skills from the clone to $skills_dir/.system"
+      else
+        error "cannot move Codex system skills to $skills_dir/.system"
+        return 1
+      fi
+    fi
+  fi
+}
+
+# link_skills <skills_dir>: link every top-level skill of the clone, prune dangling links.
+link_skills() {
+  local skills_dir="$1" dir name entry target
+  if [ "$skills_dir" = "$CODEX_HOME_DIR/skills" ] && [ -L "$skills_dir" ]; then
+    error "Codex skills directory is still a symlink; skills not linked"
+    return 1
+  fi
   if ! mkdir -p "$skills_dir"; then
-    error "cannot create $skills_dir; Claude skills not linked"
+    error "cannot create $skills_dir; skills not linked"
     return 1
   fi
   for dir in "$SKILLS_REPO"/*/; do
@@ -125,9 +179,11 @@ link_claude_skills() {
 }
 
 update_clone
-link "$SKILLS_REPO" "$CODEX_HOME_DIR/skills" backup-any
 link "$SKILLS_REPO/global-instructions/AGENTS.md" "$CODEX_HOME_DIR/AGENTS.md" backup-file
 link "$SKILLS_REPO/global-instructions/CLAUDE.md" "$CLAUDE_HOME_DIR/CLAUDE.md" backup-file
-link_claude_skills
+if prepare_codex_skills_dir; then
+  link_skills "$CODEX_HOME_DIR/skills"
+fi
+link_skills "$CLAUDE_HOME_DIR/skills"
 if [ "$status" -ne 0 ]; then notify_failure; fi
 exit "$status"
