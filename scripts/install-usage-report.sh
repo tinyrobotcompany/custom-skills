@@ -62,7 +62,8 @@ else
   echo "Keeping existing $CONFIG (permissions set to 600)"
 fi
 
-xml() { local s="$1"; s="${s//&/&amp;}"; s="${s//</&lt;}"; s="${s//>/&gt;}"; printf '%s' "$s"; }
+# sed, not ${s//x/y}: bash 5.2 reads & in a replacement as the matched text, bash 3.2 does not.
+xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 
 mkdir -p "$LAUNCH_AGENTS_DIR" "$(dirname "$LOG")"
 cat > "$PLIST" <<EOF

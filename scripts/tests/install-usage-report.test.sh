@@ -6,6 +6,10 @@ INSTALL="$(cd "$(dirname "$0")/.." && pwd)/install-usage-report.sh"
 failures=0
 tests=0
 fail() { echo "  FAIL: $*"; failures=$((failures + 1)); }
+# Portable checks: the plist tool runs everywhere; Apple's plutil also checks it where macOS has it.
+PLIST_TOOL="$(cd "$(dirname "$0")" && pwd)/plist-tool.mjs"
+plist_lint() { node "$PLIST_TOOL" lint "$1" >/dev/null || return 1; if command -v plutil >/dev/null 2>&1; then plutil -lint "$1" >/dev/null; fi; }
+mode() { ls -ld "$1" | cut -c1-10; }
 
 run_test() {
   tests=$((tests + 1))
@@ -25,7 +29,7 @@ test_writes_private_config_with_recipient_and_default_repos() {
   [ -f "$(config)" ] || { fail "config not written"; return; }
   node -e 'const c=require(process.argv[1]); if(c.to!=="me@example.invalid") process.exit(1); if(!c.repos.includes("simonholmes001/voxa")) process.exit(2)' "$(config)" \
     || fail "config does not hold the recipient and default repos"
-  [ "$(stat -f '%Lp' "$(config)")" = "600" ] || fail "config is not private (600)"
+  [ "$(mode "$(config)")" = "-rw-------" ] || fail "config is not private (600)"
 }
 
 test_custom_repos_replace_the_defaults() {
@@ -46,7 +50,7 @@ test_existing_config_is_made_private_again() {
   echo '{"to":"kept@example.invalid","repos":[]}' > "$(config)"
   chmod 644 "$(config)"
   bash "$INSTALL" >/dev/null
-  [ "$(stat -f '%Lp' "$(config)")" = "600" ] || fail "existing config left readable by others"
+  [ "$(mode "$(config)")" = "-rw-------" ] || fail "existing config left readable by others"
 }
 
 test_refuses_an_existing_config_that_cannot_send() {
@@ -67,7 +71,7 @@ test_refuses_to_install_without_any_recipient() {
 test_launch_agent_runs_weekly_on_monday_at_eight() {
   bash "$INSTALL" --to me@example.invalid >/dev/null
   [ -f "$(plist)" ] || { fail "plist not written"; return; }
-  plutil -lint "$(plist)" >/dev/null || fail "plist is not valid"
+  plist_lint "$(plist)" || fail "plist is not valid"
   grep -A1 '<key>Weekday</key>' "$(plist)" | grep -q '<integer>1</integer>' || fail "not on Monday"
   grep -A1 '<key>Hour</key>' "$(plist)" | grep -q '<integer>8</integer>' || fail "not at 08:00"
   grep -q 'tools/usage-report/bin/usage-report.mjs' "$(plist)" || fail "does not run the report"
@@ -79,7 +83,7 @@ test_paths_with_xml_special_characters_produce_a_valid_plist() {
   export HOME="$WORK/R&D <home>"
   mkdir -p "$HOME"
   bash "$INSTALL" --to me@example.invalid >/dev/null
-  plutil -lint "$(plist)" >/dev/null || fail "plist invalid for a path containing & and <"
+  plist_lint "$(plist)" || fail "plist invalid for a path containing & and <"
   grep -q 'R&amp;D &lt;home&gt;' "$(plist)" || fail "path not XML-escaped"
 }
 
