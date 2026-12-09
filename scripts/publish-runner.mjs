@@ -37,7 +37,8 @@ export async function runPublication(sha,api,deps={}) {
   const validateSource=()=>requireValidatedMain(deps.sourceApi,sha);
   await validateSource();
   const guardedApi=async(method,path,...args)=>{
-    if(method==='POST'&&(path.endsWith('/git/refs')||path.endsWith('/pulls')))await validateSource();
+    // Every write that could publish (branch, PR, auto-merge, merge) needs a still-current source.
+    if((method==='POST'&&(path.endsWith('/git/refs')||path.endsWith('/pulls')||path==='/graphql'))||(method==='PUT'&&path.endsWith('/merge')))await validateSource();
     return api(method,path,...args);
   };
   return (deps.publish??publishUpdate)({...plan,baseSha},guardedApi);

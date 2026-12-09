@@ -88,7 +88,7 @@ This produces a self-contained plugin and local marketplace under ignored `.arti
 
 Package tests: `node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-include=scripts/build-security-plugin.mjs scripts/tests/build-security-plugin.test.mjs`.
 
-On approved merges to main, the publishing workflow waits for CI and security, then opens a generated update PR in [tinyrobotcompany/plugins](https://github.com/tinyrobotcompany/plugins). It never merges that PR. Activation requires the credentials and merge order in [publishing operations](docs/plugin-publishing.md).
+On approved merges to main, the publishing workflow waits for CI and security, then opens a generated update PR in [tinyrobotcompany/plugins](https://github.com/tinyrobotcompany/plugins) and enables GitHub auto-merge on it, so it merges itself once every required check in plugins passes. A failing check leaves it open for a human. The plugins repository must allow auto-merge. Activation requires the credentials and merge order in [publishing operations](docs/plugin-publishing.md).
 
 ## Assistant Compatibility
 

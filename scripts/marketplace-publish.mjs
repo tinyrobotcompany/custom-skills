@@ -1,5 +1,6 @@
 import {validateSkills} from './security-plugin-content.mjs';
 import { createHash } from 'node:crypto';
+import { AUTO_MERGE_MUTATION, PLUGINS_PR_QUERY } from './github-api.mjs';
 
 const destination = '/repos/tinyrobotcompany/plugins';
 const packageRoot = 'plugins/security-and-compliance/';
@@ -93,6 +94,27 @@ async function verifyPlannedFiles(api, commitSha, files, mainSha) {
   }
 }
 
+// The publication merges itself once every required check of the plugins repository passes.
+// Auto-merge is pinned to the verified commit, so a later push to the branch cannot ride along.
+async function enableAutoMerge(api, pr, headSha) {
+  if(pr.auto_merge){
+    // Only an auto-merge that matches what this publisher would set is accepted.
+    if(pr.auto_merge.merge_method!=='squash')throw Error(`The existing auto-merge on ${pr.html_url} uses ${pr.auto_merge.merge_method}, not squash; resolve it manually`);
+    return;
+  }
+  // Resolve the ID inside tinyrobotcompany/plugins rather than trusting the PR object's node ID.
+  const found=await api('POST','/graphql',{query:PLUGINS_PR_QUERY,variables:{number:pr.number}});
+  const id=found?.data?.repository?.pullRequest?.id;
+  if(typeof id!=='string')throw Error(`Pull request ${pr.html_url} was not found in tinyrobotcompany/plugins; auto-merge not enabled`);
+  const result=await api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id,head:headSha}});
+  if(result?.data?.enablePullRequestAutoMerge?.pullRequest?.autoMergeRequest)return;
+  const message=(result?.errors??[]).map(error=>error.message).join('; ')||'no auto-merge request was created';
+  // GitHub refuses auto-merge when the PR can already merge: merge it now, at the verified commit.
+  if(/clean status/i.test(message)){ await api('PUT',`${destination}/pulls/${pr.number}/merge`,{sha:headSha,merge_method:'squash'}); return; }
+  const hint=/not allowed/i.test(message)?' Turn on "Allow auto-merge" in the tinyrobotcompany/plugins settings.':'';
+  throw Error(`Could not enable auto-merge on ${pr.html_url}: ${message}.${hint} Until then the PR waits for a manual merge.`);
+}
+
 export async function publishUpdate(plan, api) {
   const prs=await api('GET',`${destination}/pulls?state=all&head=tinyrobotcompany:${plan.branch}&base=main`);
   if(prs.length>1)throw Error('More than one publication PR exists for this source commit; resolve them manually');
@@ -103,6 +125,7 @@ export async function publishUpdate(plan, api) {
     if(pr.merged_at)throw Error('The publication PR for this source commit was already merged, but destination main no longer matches it; resolve it manually');
     if(pr.state==='closed')throw Error('The publication PR for this source commit was closed without merging; refusing to republish it');
     await verifyPlannedFiles(api,pr.head.sha,plan.files,base);
+    await enableAutoMerge(api,pr,pr.head.sha);
     return pr.html_url;
   }
   const existing=await api('GET',`${destination}/git/ref/heads/${plan.branch}`,undefined,true);
@@ -119,8 +142,9 @@ export async function publishUpdate(plan, api) {
     await api('POST',`${destination}/git/refs`,{ref:`refs/heads/${plan.branch}`,sha:commit.sha});
     headSha=commit.sha;
   }
-  const pr=await api('POST',`${destination}/pulls`,{title:`chore: publish security and compliance ${plan.version}`,head:plan.branch,base:'main',body:`Publish the tested plugin package from tinyrobotcompany/custom-skills@${plan.sourceCommit}.\n\nGenerated files include the complete skills, both host manifests, catalogs and content provenance. Source CI and security checks passed before transfer; destination checks validate this PR. No application services or credentials are bundled.\n\nManual merge approval is required. No linked issue; automated distribution update.`});
+  const pr=await api('POST',`${destination}/pulls`,{title:`chore: publish security and compliance ${plan.version}`,head:plan.branch,base:'main',body:`Publish the tested plugin package from tinyrobotcompany/custom-skills@${plan.sourceCommit}.\n\nGenerated files include the complete skills, both host manifests, catalogs and content provenance. Source CI and security checks passed before transfer; destination checks validate this PR. No application services or credentials are bundled.\n\nGitHub auto-merge is enabled: this PR merges itself (squash) once every required check passes. A failing check leaves it open for a human to resolve. No linked issue; automated distribution update.`});
   // The branch could change between verification and PR creation; the PR must show what was checked.
   if(pr.head?.sha!==headSha)throw Error(`Publication PR head changed after verification; review ${pr.html_url} manually`);
+  await enableAutoMerge(api,pr,headSha);
   return pr.html_url;
 }

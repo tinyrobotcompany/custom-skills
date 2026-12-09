@@ -33,3 +33,35 @@ test('default polling permits checks completing after twenty minutes',async()=>{
  assert.equal(await waitForChecks(api,sha,async ms=>{elapsed+=ms;}),true);
  assert.equal(elapsed,21*60*1000);
 });
+test('the API client also reaches the GraphQL endpoint, needed to enable auto-merge',async()=>{
+ const {AUTO_MERGE_MUTATION}=await import('../github-api.mjs');
+ let url;const api=githubApi('fixture-token',async(u)=>{url=u;return Response.json({data:{}});});
+ assert.deepEqual(await api('POST','/graphql',{query:(await import('../github-api.mjs')).PLUGINS_PR_QUERY,variables:{number:1}}),{data:{}});
+ assert.equal(url,'https://api.github.com/graphql');
+});
+// Codex review (e18f6ca): GraphQL is one endpoint, so only the auto-merge mutation may pass.
+test('the API client refuses every GraphQL operation except the auto-merge mutation',async()=>{
+ const {AUTO_MERGE_MUTATION}=await import('../github-api.mjs');
+ let sent=0;const api=githubApi('fixture-token',async()=>{sent++;return Response.json({data:{}});});
+ for(const body of [{query:'{viewer{login}}'},{query:'mutation{deleteRepository(input:{repositoryId:"x"}){clientMutationId}}'},undefined,{query:AUTO_MERGE_MUTATION+' '}])
+  await assert.rejects(api('POST','/graphql',body),/GraphQL/);
+ await assert.rejects(api('GET','/graphql'),/GraphQL/);
+ assert.equal(sent,0);
+});
+// Codex review (fb98396): PR node IDs are global, so auto-merge is allowed only for an ID this
+// client itself resolved inside tinyrobotcompany/plugins.
+test('auto-merge is allowed only for a pull request this client found in the plugins repository',async()=>{
+ const {AUTO_MERGE_MUTATION,PLUGINS_PR_QUERY}=await import('../github-api.mjs');
+ assert.match(PLUGINS_PR_QUERY,/repository\(owner:"tinyrobotcompany",name:"plugins"\)/);
+ const sent=[];const api=githubApi('fixture-token',async(url,init)=>{const body=JSON.parse(init.body);sent.push(body);
+  return Response.json(body.query===PLUGINS_PR_QUERY?{data:{repository:{pullRequest:{id:'PR_plugins_7'}}}}:{data:{}});});
+ const head='a'.repeat(40);
+ await assert.rejects(api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id:'PR_elsewhere',head}}),/GraphQL/);
+ for(const number of [0,-1,'7',1.5])await assert.rejects(api('POST','/graphql',{query:PLUGINS_PR_QUERY,variables:{number}}),/GraphQL/);
+ await api('POST','/graphql',{query:PLUGINS_PR_QUERY,variables:{number:7}});
+ await api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id:'PR_plugins_7',head}});
+ await assert.rejects(api('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id:'PR_elsewhere',head}}),/GraphQL/);
+ assert.equal(sent.length,2);
+ // Another client instance has not resolved the ID.
+ await assert.rejects(githubApi('fixture-token',async()=>Response.json({}))('POST','/graphql',{query:AUTO_MERGE_MUTATION,variables:{id:'PR_plugins_7',head}}),/GraphQL/);
+});

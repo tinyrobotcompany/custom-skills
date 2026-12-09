@@ -43,3 +43,13 @@ test('loadExisting resolves the destination commit to its tree before reading fi
  assert.deepEqual(await loadExisting(api,'main-commit'),{'plugins/security-and-compliance/plugin.json':'{}'});
  assert.equal(calls.some(p=>p.includes('/git/trees/main-commit')),false,'the commit SHA must not be used as a tree SHA');
 });
+test('the source commit is revalidated before auto-merge is enabled or a PR is merged',async()=>{
+ const {runPublication}=await import('../publish-runner.mjs');
+ for(const [method,path] of [['POST','/graphql'],['PUT','/repos/tinyrobotcompany/plugins/pulls/1/merge']]){
+  let mainSha='a'.repeat(40);const sent=[];
+  const sourceApi=async(m,p)=>p.endsWith('/git/ref/heads/main')?{object:{sha:mainSha}}:{check_runs:['CI Required','Security Audit Required'].map(name=>({name,app:{id:15368},status:'completed',conclusion:'success'}))};
+  const deps={sourceApi,build:()=>securityPackage(),load:async()=>({}),publish:async(plan,api)=>{mainSha='c'.repeat(40);return api(method,path,{});}};
+  await assert.rejects(runPublication('a'.repeat(40),async(m,p,b)=>{sent.push(p);return p.endsWith('/git/ref/heads/main')?{object:{sha:'b'.repeat(40)}}:{};},deps),/Superseded/);
+  assert.equal(sent.includes(path),false);
+ }
+});
