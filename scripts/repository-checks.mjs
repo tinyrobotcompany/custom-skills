@@ -43,6 +43,18 @@ export function checkWorkflow(text) {
   }
   if(/^\s*environment:/m.test(text))throw Error('GitHub Environments require an approved exception');
 }
+// Every skill folder must have a row in the §1 routing table of the shared AGENTS.md, so
+// agents know when to load it, and every row must name a skill that exists.
+export function checkSkillRouting(skills, agentsText) {
+  const section=agentsText.split(/^## /m).find(part=>/^1\. /.test(part))??'';
+  const rows=section.split('\n').filter(line=>/^\|/.test(line)&&!/^\|[\s|:-]+\|$/.test(line)).slice(1);
+  if(!rows.length)throw Error('global-instructions/AGENTS.md §1 has no skill routing table');
+  const routed=new Set(rows.flatMap(row=>[...row.split('|').at(-2).matchAll(/`([a-z0-9-]+)`/g)].map(m=>m[1])));
+  const missing=skills.filter(name=>!routed.has(name)).sort();
+  const stale=[...routed].filter(name=>!skills.includes(name)).sort();
+  if(missing.length)throw Error(`Skills not routed in global-instructions/AGENTS.md: ${missing.join(', ')}. Add a row to the §1 table.`);
+  if(stale.length)throw Error(`global-instructions/AGENTS.md routes skills that do not exist: ${stale.join(', ')}`);
+}
 export function releasePlan(previousTag, texts, existingTag, expectedPackage='custom-skills') {
   if(!texts.length)return null;
   const notes=texts.map(text=>parseNote(text,expectedPackage));
@@ -63,6 +75,9 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   else if(mode==='title')checkTitle(process.env.PR_TITLE??'');
   else if(mode==='workflows') {
     for(const name of readdirSync('.github/workflows'))if(/\.ya?ml$/.test(name))checkWorkflow(readFileSync(`.github/workflows/${name}`,'utf8'));
+  } else if(mode==='skills') {
+    const skills=readdirSync('.',{withFileTypes:true}).filter(e=>e.isDirectory()&&!e.name.startsWith('.')&&existsSync(`${e.name}/SKILL.md`)).map(e=>e.name);
+    checkSkillRouting(skills,readFileSync('global-instructions/AGENTS.md','utf8'));
   } else if(mode==='changeset') {
     const base=process.env.BASE_SHA;
     if(!/^[a-f0-9]{40}$/.test(base??''))throw Error('BASE_SHA must identify the target commit');
@@ -77,5 +92,5 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
       const next=JSON.parse(readFileSync(manifestPath,'utf8')).version;
       checkPluginVersion(previous,next,paths.some(path=>/^(ethical-hacking\/|eu-ai-act-compliance-review\/|gdpr-compliance-review\/|plugins\/security-and-compliance\/|scripts\/build-security-plugin\.mjs$|LICENSE$)/.test(path)));
     }
-  } else throw Error('Expected branch, title, workflows or changeset');
+  } else throw Error('Expected branch, title, workflows, skills or changeset');
 }

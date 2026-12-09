@@ -121,3 +121,28 @@ test('CLI exempts a real action-pin-only commit from the changeset requirement',
  writeFileSync(join(root,'.github/workflows/ci.yaml'),workflow('b'.repeat(40)).replace('echo ok','echo changed'));git('commit','-qam','ci: change step');
  assert.notEqual(run().status,0,'a behaviour change in a workflow still needs a changeset');
 });
+
+test('every skill folder has a row in the AGENTS.md routing table, and every row names a real skill',async()=>{
+ const {checkSkillRouting}=await import('../repository-checks.mjs');
+ const agents=['# Title','','## 1. Use the skills','','| When you are… | Load |','|---|---|','| Changing files | `branch-discipline` (always first) |','| Writing code | `clean-code`, `test-driven-development` |','','## 2. Next','Mentions `not-a-skill` outside the table.'].join('\n');
+ checkSkillRouting(['branch-discipline','clean-code','test-driven-development'],agents);
+ assert.throws(()=>checkSkillRouting(['branch-discipline','clean-code','test-driven-development','ui-ux-design'],agents),/not routed in global-instructions\/AGENTS\.md: ui-ux-design/);
+ assert.throws(()=>checkSkillRouting(['branch-discipline','clean-code'],agents),/routes skills that do not exist: test-driven-development/);
+ assert.throws(()=>checkSkillRouting(['clean-code'],'## 1. Use the skills\n\nno table here\n'),/routing table/);
+});
+
+test('CLI checks the real skill folders against the real routing table',async t=>{
+ const {spawnSync}=await import('node:child_process');
+ const {mkdtempSync,mkdirSync,writeFileSync}=await import('node:fs');
+ const {join}=await import('node:path');
+ const script=new URL('../repository-checks.mjs',import.meta.url).pathname;
+ const root=mkdtempSync(join(process.env.TMPDIR??'.artifacts','routing-'));
+ mkdirSync(join(root,'global-instructions'));mkdirSync(join(root,'clean-code'));mkdirSync(join(root,'docs'));mkdirSync(join(root,'.system/hidden'),{recursive:true});
+ writeFileSync(join(root,'clean-code/SKILL.md'),'---\nname: clean-code\n---\n');
+ writeFileSync(join(root,'.system/hidden/SKILL.md'),'x');
+ writeFileSync(join(root,'global-instructions/AGENTS.md'),'## 1. Use the skills\n\n| When | Load |\n|---|---|\n| Coding | `clean-code` |\n');
+ assert.equal(spawnSync(process.execPath,[script,'skills'],{cwd:root,encoding:'utf8'}).status,0);
+ mkdirSync(join(root,'new-skill'));writeFileSync(join(root,'new-skill/SKILL.md'),'---\nname: new-skill\n---\n');
+ const result=spawnSync(process.execPath,[script,'skills'],{cwd:root,encoding:'utf8'});
+ assert.equal(result.status,1);assert.match(result.stderr,/not routed in global-instructions\/AGENTS\.md: new-skill/);
+});
