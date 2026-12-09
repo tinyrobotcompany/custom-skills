@@ -108,6 +108,11 @@ prepare_codex_skills_dir() {
     target="$(readlink "$skills_dir")"
     resolved_target="$(cd -P "$skills_dir" 2>/dev/null && pwd -P)" || resolved_target=""
     repo_target="$(cd -P "$SKILLS_REPO" && pwd -P)" || return 1
+    # Never disconnect someone's own skills: keep a foreign link whose folder has content.
+    if [ -n "$resolved_target" ] && [ "$resolved_target" != "$repo_target" ] && [ -n "$(ls -A "$resolved_target" 2>/dev/null)" ]; then
+      error "$skills_dir links to $target, which is not empty; left untouched and Codex skills not linked. Move its skills into a real $skills_dir folder (or remove the link), then sync again"
+      return 1
+    fi
     if ! rm "$skills_dir" || ! mkdir -p "$skills_dir"; then
       error "cannot replace the $skills_dir link with a directory"
       return 1

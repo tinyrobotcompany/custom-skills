@@ -194,6 +194,31 @@ test_replaces_codex_skills_link_pointing_elsewhere() {
   assert_link "$HOME/.codex/skills/skill-a" "$SKILLS_REPO/skill-a"
 }
 
+# Codex review (4011612): a foreign ~/.codex/skills link with content is never replaced.
+test_leaves_non_empty_foreign_codex_skills_link_in_place_and_reports_it() {
+  local foreign="$WORK/my-codex-skills" output rc=0
+  mkdir -p "$foreign/my-skill" "$HOME/.codex"
+  echo "mine" > "$foreign/my-skill/SKILL.md"
+  ln -s "$foreign" "$HOME/.codex/skills"
+  output="$(bash "$SYNC" 2>&1)" || rc=$?
+  [ -L "$HOME/.codex/skills" ] && [ "$(readlink "$HOME/.codex/skills")" = "$foreign" ] || fail "foreign link with content was replaced"
+  [ "$(cat "$foreign/my-skill/SKILL.md")" = "mine" ] || fail "foreign skill content changed"
+  [ -z "$(find "$foreign" -maxdepth 1 -type l)" ] || fail "repo skills were linked into the foreign folder"
+  [ "$rc" -ne 0 ] || fail "a kept foreign link was not reported through a non-zero exit"
+  printf '%s\n' "$output" | grep -q "ERROR.*$foreign" || fail "the error does not name the foreign folder"
+  assert_link "$HOME/.claude/skills/skill-a" "$SKILLS_REPO/skill-a"
+}
+
+test_replaces_empty_foreign_codex_skills_link() {
+  local foreign="$WORK/empty-codex-skills"
+  mkdir -p "$foreign" "$HOME/.codex"
+  ln -s "$foreign" "$HOME/.codex/skills"
+  bash "$SYNC" >/dev/null || fail "replacing an empty foreign link failed"
+  [ -d "$HOME/.codex/skills" ] && [ ! -L "$HOME/.codex/skills" ] || fail "empty foreign link was not replaced by a directory"
+  [ -d "$foreign" ] || fail "the empty foreign folder was removed"
+  assert_link "$HOME/.codex/skills/skill-a" "$SKILLS_REPO/skill-a"
+}
+
 test_preserves_unmanaged_codex_entries_reports_conflicts_and_prunes_dangling_links() {
   mkdir -p "$HOME/.codex/skills/my-local-skill" "$HOME/.codex/skills/skill-a"
   echo "mine" > "$HOME/.codex/skills/skill-a/SKILL.md"
