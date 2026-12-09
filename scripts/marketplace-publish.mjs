@@ -5,6 +5,8 @@ const destination = '/repos/tinyrobotcompany/plugins';
 const packageRoot = 'plugins/security-and-compliance/';
 const allowed = /^(?:plugin\.json|\.(?:claude|codex)-plugin\/plugin\.json|README\.md|LICENSE|skills\/[a-z0-9-]+\/(?:SKILL\.md|references\/[a-z0-9-]+\.md))$/;
 const json = value => JSON.stringify(value, null, 2) + '\n';
+// Git's blob object ID for a file, so destination contents can be verified without downloading them.
+export const gitBlobSha = content => { const body=Buffer.from(content,'utf8'); return createHash('sha1').update(`blob ${body.length}\0`).update(body).digest('hex'); };
 const digest = files => createHash('sha256').update(json(Object.fromEntries(Object.entries(files).sort(([a],[b])=>a.localeCompare(b))))).digest('hex');
 
 function versionParts(version) {
@@ -17,12 +19,26 @@ function newer(next, previous) {
   return false;
 }
 
+const requiredFiles=['plugin.json','.claude-plugin/plugin.json','.codex-plugin/plugin.json','README.md','LICENSE'];
+// The package must be installable in both hosts: every required file is present and both
+// host manifests describe the same plugin as the portable manifest.
+function validatePackageContract(packageFiles) {
+  for(const path of requiredFiles)if(!packageFiles[path]?.trim())throw Error(`Package is missing required file: ${path}`);
+  const manifest=JSON.parse(packageFiles['plugin.json']);
+  if(manifest.name!=='security-and-compliance')throw Error('Unexpected plugin identity');
+  for(const host of ['claude','codex']){
+    const native=JSON.parse(packageFiles[`.${host}-plugin/plugin.json`]);
+    for(const field of ['name','version','description'])if(native[field]!==manifest[field])throw Error(`The ${host} manifest ${field} does not match plugin.json`);
+    if(native.skills!=='./skills/')throw Error(`The ${host} manifest must load skills from ./skills/`);
+  }
+  return manifest;
+}
+
 export function prepareUpdate(packageFiles, sourceCommit, existing) {
   if(!/^[a-f0-9]{40}$/.test(sourceCommit)) throw Error('Invalid source commit');
   for(const path of Object.keys(packageFiles)) if(!allowed.test(path)) throw Error(`Unmanaged package path: ${path}`);
   validateSkills(packageFiles);
-  const manifest=JSON.parse(packageFiles['plugin.json']);
-  if(manifest.name!=='security-and-compliance')throw Error('Unexpected plugin identity');
+  const manifest=validatePackageContract(packageFiles);
   versionParts(manifest.version);
   const current=Object.fromEntries(Object.entries(existing).filter(([p])=>p.startsWith(packageRoot)&&!p.endsWith('/provenance.json')).map(([p,c])=>[p.slice(packageRoot.length),c]));
   const contentHash=digest(packageFiles);
@@ -51,18 +67,38 @@ export function prepareUpdate(packageFiles, sourceCommit, existing) {
   return {branch:`chore/sync-plugins-${sourceCommit.slice(0,12)}`,version:manifest.version,sourceCommit,files};
 }
 
+// Fail closed unless the commit holds exactly the planned files (deleted paths absent).
+async function verifyPlannedFiles(api, commitSha, files) {
+  const treeSha=(await api('GET',`${destination}/git/commits/${commitSha}`)).tree.sha;
+  const tree=await api('GET',`${destination}/git/trees/${treeSha}?recursive=1`);
+  if(tree.truncated)throw Error('Existing publication tree is truncated; cannot verify it');
+  const blobs=new Map(tree.tree.filter(entry=>entry.type==='blob').map(entry=>[entry.path,entry.sha]));
+  for(const [path,content] of Object.entries(files)){
+    if(content===null){ if(blobs.has(path))throw Error(`Existing publication differs from the plan: ${path} should be deleted`); continue; }
+    if(!blobs.has(path))throw Error(`Existing publication is missing ${path}`);
+    if(blobs.get(path)!==gitBlobSha(content))throw Error(`Existing publication differs from the plan: ${path}`);
+  }
+}
+
 export async function publishUpdate(plan, api) {
   const prs=await api('GET',`${destination}/pulls?state=all&head=tinyrobotcompany:${plan.branch}&base=main`);
-  if(prs.length)return prs[0].html_url;
+  if(prs.length>1)throw Error('More than one publication PR exists for this source commit; resolve them manually');
+  if(prs.length){
+    const [pr]=prs;
+    if(pr.state==='closed'&&!pr.merged_at)throw Error('The publication PR for this source commit was closed without merging; refusing to republish it');
+    await verifyPlannedFiles(api,pr.head.sha,plan.files);
+    return pr.html_url;
+  }
   const base=(await api('GET',`${destination}/git/ref/heads/main`)).object.sha;
   if(plan.baseSha && base!==plan.baseSha)throw Error('Destination main advanced; rebuild the update');
   const baseTree=(await api('GET',`${destination}/git/commits/${base}`)).tree.sha;
-  const tree=await api('POST',`${destination}/git/trees`,{base_tree:baseTree,tree:Object.entries(plan.files).map(([path,content])=>({path,mode:'100644',type:'blob',...(content===null?{sha:null}:{content})}))});
   const existing=await api('GET',`${destination}/git/ref/heads/${plan.branch}`,undefined,true);
   if(existing){
-    const commit=await api('GET',`${destination}/git/commits/${existing.object.sha}`);
-    if(commit.tree.sha!==tree.sha)throw Error('Existing branch differs; refusing to overwrite it');
+    // Reuse a branch from an interrupted run only if it holds exactly the planned files.
+    try { await verifyPlannedFiles(api,existing.object.sha,plan.files); }
+    catch(error){ throw Error(`Existing branch differs; refusing to overwrite it. ${error.message}`); }
   }else{
+    const tree=await api('POST',`${destination}/git/trees`,{base_tree:baseTree,tree:Object.entries(plan.files).map(([path,content])=>({path,mode:'100644',type:'blob',...(content===null?{sha:null}:{content})}))});
     const commit=await api('POST',`${destination}/git/commits`,{message:`chore: publish security and compliance ${plan.version}`,tree:tree.sha,parents:[base]});
     await api('POST',`${destination}/git/refs`,{ref:`refs/heads/${plan.branch}`,sha:commit.sha});
   }

@@ -19,7 +19,8 @@ test('identical content produces no update even at a newer source commit', () =>
 test('changed content requires a strictly greater plugin version', () => {
   const first=prepareUpdate(files,sha,{});
   assert.throws(()=>prepareUpdate({...files,'skills/ethical-hacking/SKILL.md':'changed'},sha,first.files),/version/i);
-  const next=prepareUpdate({...files,'plugin.json':JSON.stringify({name:'security-and-compliance',version:'0.2.0'})},sha,first.files);
+  const bumped=version=>{const m={...JSON.parse(files['plugin.json']),version};return {...files,'plugin.json':JSON.stringify(m),'.claude-plugin/plugin.json':JSON.stringify({...m,skills:'./skills/'}),'.codex-plugin/plugin.json':JSON.stringify({...m,skills:'./skills/'})};};
+  const next=prepareUpdate(bumped('0.2.0'),sha,first.files);
   assert.equal(next.version,'0.2.0');
 });
 test('rejects invalid SHAs, unsafe paths and executable package files', () => {
@@ -44,8 +45,7 @@ test('publisher opens a PR without updating main and retries reuse the existing 
   assert.match(await publishUpdate(plan,api),/pull\/1$/);
   assert.equal(requests.some(r=>r.method==='PATCH'),false);
   assert.equal(requests.find(r=>r.path.endsWith('/git/refs')).body.ref,'refs/heads/'+plan.branch);
-  const again=await publishUpdate(plan,async()=>[{html_url:'existing'}]);
-  assert.equal(again,'existing');
+  // Retries reuse the existing PR only after verifying its files (see the verification tests below).
 });
 test('an existing branch with unexpected contents is not overwritten', async () => {
  const plan=prepareUpdate(files,sha,{});
@@ -109,4 +109,65 @@ test('repairs missing or invalid provenance for unchanged packages but preserves
   assert.equal(repair.files['plugins/security-and-compliance/plugin.json'],undefined);
  }
  assert.equal(prepareUpdate(files,'b'.repeat(40),first.files),null);
+});
+
+// Codex review (307a26f): existing publication PRs and branches are verified file by file.
+import { gitBlobSha } from '../marketplace-publish.mjs';
+function destination(plan,{prs=[],branch=null,headFiles=plan.files}={}) {
+ const calls=[];
+ const tree=Object.entries(headFiles).filter(([,c])=>c!==null).map(([path,c])=>({path,type:'blob',sha:gitBlobSha(c)}));
+ const api=async(method,path,body)=>{
+  calls.push({method,path,body});
+  if(path.includes('/pulls?'))return prs;
+  if(path.endsWith('/git/ref/heads/main'))return {object:{sha:'b'.repeat(40)}};
+  if(path.includes('/git/ref/heads/chore'))return branch;
+  if(path.includes('/git/commits/head'))return {tree:{sha:'head-tree'}};
+  if(path.includes('/git/trees/head-tree'))return {truncated:false,tree};
+  if(path.endsWith('/git/commits/'+'b'.repeat(40)))return {tree:{sha:'base-tree'}};
+  if(path.endsWith('/git/trees'))return {sha:'new-tree'};
+  if(path.endsWith('/git/commits'))return {sha:'commit'};
+  if(path.endsWith('/pulls'))return {html_url:'created'};
+  return {};
+ };
+ return {api,calls};
+}
+const pr=(state,merged=false)=>({html_url:'existing',state,merged_at:merged?'2026-12-09T00:00:00Z':null,head:{sha:'head'}});
+test('an existing open or merged publication PR is reused only when its files match the plan',async()=>{
+ const plan=prepareUpdate(files,sha,{});
+ for(const existing of [pr('open'),pr('closed',true)]){
+  assert.equal(await publishUpdate(plan,destination(plan,{prs:[existing]}).api),'existing');
+ }
+ const changed={...plan.files,'plugins/security-and-compliance/skills/ethical-hacking/SKILL.md':'tampered'};
+ const missing={...plan.files};delete missing['plugins/security-and-compliance/LICENSE'];
+ for(const headFiles of [changed,missing]){
+  const {api,calls}=destination(plan,{prs:[pr('open')],headFiles});
+  await assert.rejects(publishUpdate(plan,api),/differs|missing/i);
+  assert.equal(calls.some(c=>c.method==='POST'),false);
+ }
+});
+test('a publication PR closed without merging, or several PRs, are refused',async()=>{
+ const plan=prepareUpdate(files,sha,{});
+ await assert.rejects(publishUpdate(plan,destination(plan,{prs:[pr('closed')]}).api),/closed/i);
+ await assert.rejects(publishUpdate(plan,destination(plan,{prs:[pr('open'),pr('open')]}).api),/more than one/i);
+});
+test('an existing branch is reused when its files match, even on an older destination base',async()=>{
+ const plan=prepareUpdate(files,sha,{});
+ const {api,calls}=destination(plan,{branch:{object:{sha:'head'}}});
+ assert.equal(await publishUpdate(plan,api),'created');
+ assert.equal(calls.some(c=>c.path.endsWith('/git/refs')),false,'the existing branch must not be recreated');
+ const other=destination(plan,{branch:{object:{sha:'head'}},headFiles:{...plan.files,'plugins/security-and-compliance/README.md':'other'}});
+ await assert.rejects(publishUpdate(plan,other.api),/differs/i);
+});
+test('the package must contain both host manifests and metadata that match the portable manifest',()=>{
+ for(const path of ['plugin.json','.claude-plugin/plugin.json','.codex-plugin/plugin.json','README.md','LICENSE']){
+  const incomplete={...files};delete incomplete[path];
+  assert.throws(()=>prepareUpdate(incomplete,sha,{}),/missing|manifest|identity/i,path);
+ }
+ const manifest=JSON.parse(files['plugin.json']);
+ for(const change of [{version:'9.9.9'},{name:'other'},{description:'other'},{skills:'./elsewhere/'}]){
+  for(const host of ['claude','codex']){
+   const path=`.${host}-plugin/plugin.json`;
+   assert.throws(()=>prepareUpdate({...files,[path]:JSON.stringify({...manifest,skills:'./skills/',...change})},sha,{}),/manifest/i,`${host} ${JSON.stringify(change)}`);
+  }
+ }
 });
