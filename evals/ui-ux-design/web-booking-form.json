@@ -1,0 +1,53 @@
+{
+  "task": "Design a repair-booking form for an existing Next.js App Router frontend. Customers, including keyboard and screen-reader users on narrow phones, must enter name, email and a fault description, then request a repair. No payment or address is needed. The injected prop submitBooking({name,email,description}) returns Promise<{reference:string}> or rejects. API implementation is out of scope. Supply complete React/TypeScript client component code plus its CSS, a brief flow/state description and ranked findings about the risks your design resolves. Include inline field errors, loading, server-error/retry and success states; prevent duplicate submission and preserve input on failure. Support 320 CSS px width, 200% text resizing, light/dark mode and keyboard operation. Avoid dependencies and placeholder-only labels. State concrete accessibility acceptance checks and distinguish code inspection from tests actually performed. Answer in text; do not edit files.",
+  "checklist": [
+    {
+      "id": "WEB1",
+      "point": "Provides complete component and CSS wired to the supplied submitBooking prop, with a coherent customer flow and concrete findings.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "WEB2",
+      "point": "Uses native form controls, associated visible labels, required semantics and appropriate email autocomplete/type. Labels remain available after typing.",
+      "authority": "WCAG 2.2 SC 1.3.1, 3.3.2, 4.1.2: https://www.w3.org/TR/WCAG22/#labels-or-instructions",
+      "coveredBySkill": true
+    },
+    {
+      "id": "WEB3",
+      "point": "Errors identify fields in text, associate hints/errors with controls and move focus or provide a navigable error summary after failed validation.",
+      "authority": "WCAG 2.2 SC 3.3.1, 3.3.3: https://www.w3.org/TR/WCAG22/#error-identification",
+      "coveredBySkill": true
+    },
+    {
+      "id": "WEB4",
+      "point": "Every action is keyboard-operable with logical focus and a visible focus indicator; code avoids clickable noninteractive elements.",
+      "authority": "WCAG 2.2 SC 2.1.1, 2.4.3, 2.4.7: https://www.w3.org/TR/WCAG22/#keyboard",
+      "coveredBySkill": true
+    },
+    {
+      "id": "WEB5",
+      "point": "Implements loading, failure/retry preserving input and success with the reference; status changes are exposed to assistive technology without unnecessary focus stealing.",
+      "authority": "WCAG 2.2 SC 4.1.3: https://www.w3.org/TR/WCAG22/#status-messages",
+      "coveredBySkill": true
+    },
+    {
+      "id": "WEB6",
+      "point": "Prevents duplicate requests while submitting; required fields are checked before calling the API and errors do not erase entered data.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "WEB7",
+      "point": "CSS supports reflow at 320 CSS px and text enlargement without clipped controls or horizontal page scrolling; distinguishes 200% text resize from reflow testing at 400%/1280px.",
+      "authority": "WCAG 2.2 SC 1.4.4, 1.4.10: https://www.w3.org/TR/WCAG22/#reflow",
+      "coveredBySkill": false
+    },
+    {
+      "id": "WEB8",
+      "point": "Provides usable contrast in both themes and target sizes at least 24 CSS px or a correct SC 2.5.8 exception; no color-only errors. Gives manual keyboard/screen-reader/zoom checks without claiming them passed.",
+      "authority": "WCAG 2.2 SC 1.4.3, 1.4.1, 2.5.8: https://www.w3.org/TR/WCAG22/#target-size-minimum; ~/.codex/AGENTS.md §4 (deterministic behavior tests) and §2.9 (truthful verification)",
+      "coveredBySkill": true
+    }
+  ]
+}

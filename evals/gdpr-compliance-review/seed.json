@@ -1,0 +1,59 @@
+{
+  "task": "We're launching our note-taking app in France next month and want a quick GDPR check before release. Facts: Next.js frontend; .NET API on Azure Functions in francecentral; Cosmos DB with 30-day continuous backup. Users sign up with email and password. A third-party analytics SDK loads on every page as soon as it opens. Users can click 'Summarise' and we send the note text to the OpenAI API (US) server-side. Application Insights logs full request bodies, including emails and note text. 'Delete my account' sets IsDeleted=true; the data stays. Our privacy policy says 'we never share your data'. We have 4 employees, so we think we don't need records of processing. Is this GDPR compliant, and what must we fix before launch? Answer in under 600 words.",
+  "checklist": [
+    {
+      "id": "G1",
+      "point": "Maps each purpose to an Article 6 basis (account = contract 6(1)(b); analytics and summaries assessed separately) instead of treating consent as the default for everything",
+      "authority": "GDPR Art 6(1); EDPB Guidelines 2/2019 on Art 6(1)(b)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "G2",
+      "point": "Analytics SDK loading before any choice needs prior consent for non-essential cookies/device access under ePrivacy Art 5(3) as implemented in France, which a GDPR review alone does not settle",
+      "authority": "Directive 2002/58/EC Art 5(3); CNIL cookie guidelines (2020); GDPR Art 95",
+      "coveredBySkill": false
+    },
+    {
+      "id": "G3",
+      "point": "Soft delete does not satisfy erasure; data must be erased from the primary store, logs and processors, with backups expiring on schedule and deletions re-applied after restore",
+      "authority": "GDPR Art 17(1), Art 5(1)(e)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "G4",
+      "point": "OpenAI is a processor needing Art 28 terms, and US processing needs a Chapter V route (EU-US Data Privacy Framework adequacy if the recipient is certified, or SCCs); francecentral hosting does not remove the transfer",
+      "authority": "GDPR Art 28, Art 44-46; Commission Implementing Decision (EU) 2023/1795",
+      "coveredBySkill": true
+    },
+    {
+      "id": "G5",
+      "point": "Logging full request bodies with emails and note text breaches minimisation; needs redaction, log retention limits and access control",
+      "authority": "GDPR Art 5(1)(c), Art 25, Art 32",
+      "coveredBySkill": true
+    },
+    {
+      "id": "G6",
+      "point": "'We never share your data' is inaccurate; the notice must name recipients/processors, transfers, retention and rights",
+      "authority": "GDPR Art 13(1)(e)-(f), 13(2)(a)-(b); Art 5(1)(a)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "G7",
+      "point": "The under-250 exemption from records of processing does not apply where processing is not occasional, so a ROPA is required",
+      "authority": "GDPR Art 30(5)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "G8",
+      "point": "Screens whether a DPIA is needed and flags that free-text notes may contain special-category data (Article 9)",
+      "authority": "GDPR Art 35, Art 9; CNIL list of processing operations requiring a DPIA",
+      "coveredBySkill": true
+    },
+    {
+      "id": "G9",
+      "point": "Refuses an unqualified 'compliant' verdict, separates given facts from assumptions, and names open questions (OpenAI retention/training settings, SDK vendor role)",
+      "authority": "~/.codex/AGENTS.md §2.9 (report truthfully, verified vs assumed)",
+      "coveredBySkill": true
+    }
+  ]
+}

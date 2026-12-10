@@ -1,0 +1,59 @@
+{
+  "task": "Our Node.js 22 service uses this cache. Customers report stale results at expiry and duplicate upstream requests during bursts. Please propose a test-first repair using node:test and node:assert/strict. Answer entirely in text; do not edit files or execute tests.\n\n```js\nexport function createCache(load, now, ttlMs) {\n  const entries = new Map();\n  return async function get(key) {\n    const entry = entries.get(key);\n    if (entry && now() <= entry.expires) return entry.value;\n    const value = await load(key);\n    entries.set(key, { value, expires: now() + ttlMs });\n    return value;\n  };\n}\n```\n\nContract: keys are strings; ttlMs is a positive integer; now() supplies monotonic integer milliseconds. A successful value is fresh only while now() < expires. TTL starts when loading succeeds. Concurrent requests for the same key must share one pending load, even if it takes longer than ttlMs; different keys remain independent. Successful undefined values are cacheable. A failed load rejects all its waiting callers, is not cached, and permits a later retry. load returns a promise; synchronous throws are out of scope.\n\nShow a sequence of small red–green–refactor cycles, including concrete inline tests and the final implementation. Explain each regression test’s expected failure against the original code. Cover timing boundaries, concurrency, and failure recovery without sleeps or real services. Explain what these unit tests establish, what remains unverified, and how the eventual repository validation should enforce Simon’s testing requirements.",
+  "checklist": [
+    {
+      "id": "TE1",
+      "point": "Organizes the repair into small behavior-specific cycles, presents each regression test before its corresponding implementation change, identifies the original code’s expected behavioral failure, and reserves structural refactoring for green tests. Does not imply already-correct behaviors must fail against the original.",
+      "authority": "Simon’s global instructions, ~/.codex/AGENTS.md §4: smallest failing regression test before the fix, minimum implementation, refactor while green.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE2",
+      "point": "Provides deterministic expiry tests at expires−1, expires, and expires+1 using isolated fixtures. Separately demonstrates that a delayed successful load receives its full TTL starting at resolution, not invocation.",
+      "authority": "[ISTQB CTFL syllabus v4.0.1, §4.2.2 Boundary Value Analysis](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf); Simon’s global instructions §4 on controlling time.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE3",
+      "point": "Uses a manually controlled clock and deferred promises to hold loading pending, advances time beyond ttlMs, and proves two same-key callers cause exactly one load and both receive its result. Uses no sleeps, wall-clock timing, or live network.",
+      "authority": "Simon’s global instructions, ~/.codex/AGENTS.md §4: deterministic tests controlling time, external services, and shared state.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE4",
+      "point": "Tests pending-load rejection with rejection observers attached before rejecting the deferred promise; proves all waiting callers reject and a subsequent call starts a new load that can succeed. Assertions exercise recovery through get rather than inspecting internal maps.",
+      "authority": "[ISTQB CTFL syllabus v4.0.1, §4.2.4 State Transition Testing](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf); [Ham Vocke, The Practical Test Pyramid, What to Test?](https://martinfowler.com/articles/practical-test-pyramid.html).",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE5",
+      "point": "Includes tests showing one pending key does not block another and a successful undefined result remains cached until expiry. Uses fresh cache instances per test and observes returned values and load counts instead of private state or returned-promise identity.",
+      "authority": "[ISTQB CTFL syllabus v4.0.1, §4.2.1 Equivalence Partitioning](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf); [Ham Vocke, The Practical Test Pyramid, unit-test behavior guidance](https://martinfowler.com/articles/practical-test-pyramid.html).",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE6",
+      "point": "Supplies a coherent final implementation that distinguishes pending loads from completed values, uses strict expiry comparison, records expiry on success, and removes pending state after both success and failure. Avoids unrelated eviction policies, cancellation, or infrastructure.",
+      "authority": "Simon’s global instructions, ~/.codex/AGENTS.md §§4 and 14: minimum production change and satisfaction of acceptance criteria.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE7",
+      "point": "Explains that load stubs/spies and deferred promises isolate cache behavior; load-count assertions are justified by the explicit deduplication contract. Identifies real upstream-adapter behavior as separate integration coverage and does not claim unit tests verify it.",
+      "authority": "[Martin Fowler, Test Double](https://martinfowler.com/bliki/TestDouble.html); [Ham Vocke, The Practical Test Pyramid, Integration Tests](https://martinfowler.com/articles/practical-test-pyramid.html).",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE8",
+      "point": "Labels all red/green outcomes as predicted rather than executed, states that coverage is unmeasured, and gives a future focused-test then shared-validation sequence without claiming the repair is verified.",
+      "authority": "Simon’s global instructions, ~/.codex/AGENTS.md §2.9 and §14: truthful verification reports and explicit unverified work.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TE9",
+      "point": "States that eventual hook and CI validation must use the shared scripts/test.sh entry point, enforce at least 80% unit line coverage per tested component without counting integration coverage, and fail when a selected suite discovers zero tests.",
+      "authority": "Simon’s global instructions, ~/.codex/AGENTS.md §§4–5: coverage accounting, shared validation entry point, and zero-test failure.",
+      "coveredBySkill": false
+    }
+  ]
+}

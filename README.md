@@ -114,6 +114,40 @@ The publisher preflights every package, measures each complete Git diff, then pu
 - Trigger phrases and exact behavior can vary by runtime, but the skill structure (`SKILL.md`, `references/`, `scripts/`, `assets/`) remains portable.
 - For best results, validate new or changed skills in each assistant environment where you plan to use them.
 
+## Measuring whether a skill helps
+
+`scripts/skill-eval.mjs` measures **Codex answers with an explicitly loaded skill versus Codex answers without that skill**, using an independent Codex invocation as a blind judge. It does not evaluate Claude's performance. The cases in `evals/<skill>/<case-id>.json` and [authoring rubric](docs/skill-rubric.md) are shared resources for improving skills consumed by both Claude and Codex; repeat evaluation in each intended runtime before claiming cross-agent benefit.
+
+Use Node.js 22 and an authenticated Codex CLI. No npm dependencies are required. From the repository or its worktree:
+
+```sh
+node scripts/skill-eval.mjs --validate
+node scripts/skill-eval.mjs --skills-root /absolute/path/to/custom-skills --skill branch-discipline --runs 1 --out .artifacts/skill-eval/smoke
+node scripts/skill-eval.mjs --skills-root /absolute/path/to/custom-skills --skill ui-ux-design --runs 3 --out .artifacts/skill-eval/ui-ux-design
+node scripts/skill-eval.mjs --compare .artifacts/skill-eval/before .artifacts/skill-eval/after
+```
+
+`--skills-root` selects the skill version, including a branch worktree. Cases always come from this harness's `evals/` directory. `--runs` defaults to 3 repetitions **per case**; concurrency defaults to 4 (`--concurrency N` overrides it). Each repetition consumes Codex quota: about **two answer runs plus one judge run**. Three cases × three repetitions normally means 27 invocations. Failed or invalid pairs consume quota too. Live evaluation is never run by CI or hooks; they validate case shapes and run fake-runner tests only. The CLI rejects live execution when `CI` or `GIT_INDEX_FILE` is set.
+
+Both conditions use `codex exec --ephemeral --skip-git-repo-check -s read-only --json` in separate empty folders under `--out`. Both disable the installed skill by name and its `security-and-compliance:<skill>` alias using `skills.config`. A shared developer instruction prohibits skill loading unless the task prompt explicitly requests it, while retaining other global instructions. This is necessary because disabling discovery alone does not prevent global instructions from causing a manual file read. The baseline prompt is the task only; the treatment asks Codex to read the selected `SKILL.md` and relevant references before answering. No installed files or settings are changed. See the [Codex non-interactive guide](https://developers.openai.com/codex/noninteractive) and [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).
+
+The harness requires a completed, successful standalone `cat` of the exact selected `SKILL.md`, with its full content present in the command event. Unsupported or truncated read evidence invalidates the pair. A baseline command accessing the evaluated skill's named directory, including an installed alias, also invalidates it. This conservative evidence check is not an OS-level read-denial mechanism and cannot detect every possible indirect read. References are requested but their relevance is not automatically judged. Other enabled skills, global instructions, model defaults and available tools remain environmental confounders. Keep the environment stable between experiments.
+
+The judge receives the task, checklist (including outside authorities), and answers X/Y. Order alternates each repetition; `key.json` is separate and never sent to the judge. `coveredBySkill` is author metadata, not a scoring weight, and is omitted from the judge prompt. The schema requires every property and rejects extra properties at every object level. A judge that uses tools, omits/duplicates checklist IDs, returns invalid ratings, or scores outside 1–5 invalidates the pair. The labels are blind; answer content may still reveal its origin. Codex judging Codex is not an independent quality assessment. Generated code is judged, not compiled or executed by this tool.
+
+Artifacts are private local evidence, never committed:
+
+- `manifest.json`: exact cases, source-skill digest, global-instruction hashes and experiment protocol.
+- `<case>/<repetition>/baseline.json`, `skill.json`, `judge.json`: the prompt, request hash, answer, raw `--json` event stream, stderr and exit code for each invocation.
+- `<case>/<repetition>/key.json`: X/Y condition mapping.
+- `summary.json` and `report.md`: valid-only averages, won/tied/lost counts, overall scores, per-point differences, judge-reported harms, invalid counts and reasons.
+
+Every completed step is written atomically once and skipped on resume, including failed steps. Repeating the same command resumes only missing work. Changed cases, skill contents, instruction hashes or protocol require a fresh output folder; changed answer prompts cannot reuse a cached judge. Do not edit checkpoints or selectively delete unfavorable results. Use a fresh `--out` for a new experiment or to retry failed measurements. A `.running` lock prevents concurrent writers to one output folder; after an interrupted process, remove that lock only after confirming no evaluation is still running. Raw records may contain sensitive task data: keep them under ignored `.artifacts/` and review them before sharing.
+
+Scoring is met = 1, partial = 0.5, missed = 0. A run is a case/repetition pair; averages weight valid pairs equally (checklist lengths can differ). Thresholds live once in `THRESHOLDS` in `scripts/skill-eval/scoring.mjs`: **clear** needs at least +1 point on average, at least three valid pairs and wins in at least two thirds of them (2/3 for three runs); **marginal** is above +0.25; **none** is within ±0.25; **negative** is below −0.25. No valid data, or an entire case with no valid pair, yields **not measured**. These are descriptive thresholds, not statistical significance. Small samples and ceiling effects can hide real differences. `--compare` requires matching cases; runtime or instruction changes can still confound a before/after comparison.
+
+**Every new or changed skill must come with at least three cases in `evals/<skill>/`.** Each case contains only `task` and `checklist`; every checklist point has `id`, `point`, `authority`, and boolean `coveredBySkill`. Cite an outside authority (official documentation, standards or global instructions), never the skill's own wording. Prefer observable deliverables over advice or style preferences, and make preservation versus intentional behavior changes explicit. Shape validation checks citation syntax; reviewers must verify that sources support their points. This initial library has three cases each for clean-code and UI/UX, plus one imported seed each for five other skills; those skills are unchanged in this PR. `evals/` has no `SKILL.md` and is not linked into either Codex or Claude as a skill.
+
 ## Repository Layout
 
 - `CATALOG.md`: high-level skill catalog/index.

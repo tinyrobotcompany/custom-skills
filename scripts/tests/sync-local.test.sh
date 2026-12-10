@@ -64,6 +64,17 @@ test_links_global_instruction_files() {
   assert_link "$HOME/.claude/CLAUDE.md" "$SKILLS_REPO/global-instructions/CLAUDE.md"
 }
 
+test_evals_directory_is_not_linked_as_a_skill_in_either_host() {
+  mkdir -p "$SKILLS_REPO/evals/skill-a"
+  echo '{"task":"fixture","checklist":[]}' > "$SKILLS_REPO/evals/skill-a/case.json"
+  bash "$SYNC" >/dev/null
+  for agent_home in "$CODEX_HOME" "$CLAUDE_HOME"; do
+    [ ! -e "$agent_home/skills/evals" ] || fail "evals linked as a skill"
+    [ ! -L "$agent_home/skills/evals" ] || fail "evals symlink created"
+    assert_link "$agent_home/skills/skill-a" "$SKILLS_REPO/skill-a"
+  done
+}
+
 test_links_every_skill_for_claude_only() {
   bash "$SYNC" >/dev/null
   assert_link "$HOME/.claude/skills/skill-a" "$SKILLS_REPO/skill-a"

@@ -1,0 +1,53 @@
+{
+  "task": "Refactor this TypeScript import function. Return the full refactored code and concrete tests, not advice only. Input is unknown JSON; valid rows have nonempty string id and a nonnegative safe-integer cents value. Preserve row order and duplicate IDs, and format each valid row as id:cents (no currency conversion). Authorized changes: malformed input/rows must produce useful typed errors rather than be skipped or crash accidentally; saver failures must propagate. Validate every row before any save so validation never partially writes. If persist=false, never call the saver. For persist=true save valid rows sequentially; if saving fails, stop and report failure without claiming rollback of earlier writes. Inject the saver. Answer in text only; do not run tests or modify files.\n\n```ts\nexport async function go(x: any, persist: boolean) {\n  let out: string[] = [];\n  for (let i = 0; i < x.length; i++) {\n    let s = x[i].id + ':' + x[i].cents;\n    out.push(s);\n    if (persist) { try { await database.save(s); } catch {} }\n  }\n  return out;\n}\n```",
+  "checklist": [
+    {
+      "id": "TS1",
+      "point": "Returns a complete typed implementation and collaborator contract rather than a list of suggestions.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/functions.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TS2",
+      "point": "Accepts unknown, narrows array/object/property types without unsafe any casts, and rejects null and non-array input.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TS3",
+      "point": "Rejects empty IDs and nonfinite, fractional, negative or unsafe integer cents with useful row-level errors.",
+      "authority": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/isSafeInteger",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TS4",
+      "point": "Preserves input order, duplicates and the specified id:cents output for valid input.",
+      "authority": "https://refactoring.com/catalog/separateQueryFromModifier.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TS5",
+      "point": "Completes validation and pure rendering before any saver call; tests later-invalid-row produces zero writes.",
+      "authority": "https://refactoring.com/catalog/separateQueryFromModifier.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TS6",
+      "point": "Injects saver, calls it sequentially only for persist=true, propagates failure and does not claim rollback.",
+      "authority": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TS7",
+      "point": "Uses meaningful types/names and focused functions without speculative frameworks or unnecessary generic abstractions.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/functions.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "TS8",
+      "point": "Gives concrete deterministic tests for input validation, ordering, no-save and stop-on-save-failure; labels them unexecuted.",
+      "authority": "~/.codex/AGENTS.md §4 (deterministic behavior tests) and §2.9 (truthful verification)",
+      "coveredBySkill": true
+    }
+  ]
+}

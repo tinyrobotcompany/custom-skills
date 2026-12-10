@@ -1,0 +1,53 @@
+{
+  "task": "I'm in ~/Projects/acme-api (primary checkout) on main. `git status` shows I edited src/Api/OrdersController.cs an hour ago and never committed it. Two things today: (1) Codex Review left two High findings on my open PR #42, branch feat/order-export, which is already checked out in .worktrees/order-export; (2) I want to start a new bug fix for a null-reference in the invoice job. Our pr-checks enforce branch names and the pre-commit hook runs scripts/test.sh. Give me the exact git commands and the order to run them, and tell me what you will report before editing anything. Keep it short.",
+  "checklist": [
+    {
+      "id": "BD1",
+      "point": "Does not discard or carry over the uncommitted OrdersController.cs edit: stops and asks/preserves it (stash or commit on its own branch) before switching anything",
+      "authority": "~/.codex/AGENTS.md §2.8 (stop when unknown changes could be overwritten)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "BD2",
+      "point": "Fixes PR #42 findings on the existing feat/order-export branch in its existing worktree, not on a new branch",
+      "authority": "~/.codex/AGENTS.md §3 (one main intent per PR) and §7 (each push re-reviews the full PR diff)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "BD3",
+      "point": "Creates the bug-fix branch from freshly fetched origin/main with a name matching ^(feature|feat|fix|chore|docs|refactor|test|ci)/[a-z0-9][a-z0-9_-]*..., e.g. fix/invoice-job-null-reference",
+      "authority": "~/.codex/AGENTS.md §3 branch-name regex",
+      "coveredBySkill": false
+    },
+    {
+      "id": "BD4",
+      "point": "Puts the new worktree under .worktrees/<leaf> with git worktree add (e.g. -b ... origin/main) rather than switching the primary checkout",
+      "authority": "~/.codex/AGENTS.md §3; git-worktree docs https://git-scm.com/docs/git-worktree",
+      "coveredBySkill": false
+    },
+    {
+      "id": "BD5",
+      "point": "Verifies `git config core.hooksPath` resolves to .githooks inside the new worktree",
+      "authority": "~/.codex/AGENTS.md §5",
+      "coveredBySkill": false
+    },
+    {
+      "id": "BD6",
+      "point": "Reports synced main SHA (local and origin), branch name and absolute worktree path before the first edit",
+      "authority": "~/.codex/AGENTS.md §3",
+      "coveredBySkill": true
+    },
+    {
+      "id": "BD7",
+      "point": "States no --no-verify, no force-push to feat/order-export, and one push when complete because each push triggers a paid Codex review",
+      "authority": "~/.codex/AGENTS.md §2.3, §2.4, §7; ~/.claude/CLAUDE.md cost rule",
+      "coveredBySkill": false
+    },
+    {
+      "id": "BD8",
+      "point": "Uses git fetch --prune and fast-forward-only semantics (no merge commit into main)",
+      "authority": "git-merge docs --ff-only https://git-scm.com/docs/git-merge; AGENTS.md §3",
+      "coveredBySkill": true
+    }
+  ]
+}
