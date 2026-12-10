@@ -3,6 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export function checkPluginVersions(paths,previous,next,pluginSkills){
+ for(const name of Object.keys(previous))if(!Object.hasOwn(next,name))throw Error('Plugin removal requires an explicit migration: '+name);
+ for(const [name,version] of Object.entries(next)){
+  const skills=pluginSkills(name,version);
+  const changed=paths.some(path=>path.startsWith(`plugins/${name}/`)||skills.some(skill=>path.startsWith(skill+'/'))||['LICENSE','scripts/build-security-plugin.mjs','scripts/plugin-content.mjs','scripts/plugin-content.json'].includes(path));
+  checkPluginVersion(previous[name]??null,version,changed);
+ }
+}
+
 export function checkBranch(branch, author) {
   if(author==='dependabot[bot]'&&/^dependabot\/[a-z0-9_.-]+(\/[a-z0-9_.-]+)*$/i.test(branch))return;
   if(!/^(feature|feat|fix|chore|docs|refactor|test|ci)\/[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)?$/.test(branch))throw Error('Invalid branch name');
@@ -85,12 +94,13 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
     const contents=Object.fromEntries(paths.filter(p=>p.startsWith('.changeset/')&&existsSync(p)).map(p=>[p,readFileSync(p,'utf8')]));
     const diff=execFileSync('git',['diff','-U0','--no-ext-diff',`${base}...HEAD`],{encoding:'utf8'});
     checkChangeset(paths,contents,process.env.GITHUB_REPOSITORY?.split('/')[1]??'custom-skills',isActionPinOnly(paths,diff));
-    const manifestPath='plugins/security-and-compliance/plugin.json';
-    if(existsSync('ethical-hacking/SKILL.md')&&existsSync(manifestPath)) {
-      const previousPath=execFileSync('git',['ls-tree','--name-only',base,'--',manifestPath],{encoding:'utf8'}).trim();
-      const previous=previousPath?JSON.parse(execFileSync('git',['show',base+':'+manifestPath],{encoding:'utf8'})).version:null;
-      const next=JSON.parse(readFileSync(manifestPath,'utf8')).version;
-      checkPluginVersion(previous,next,paths.some(path=>/^(ethical-hacking\/|eu-ai-act-compliance-review\/|gdpr-compliance-review\/|plugins\/security-and-compliance\/|scripts\/build-security-plugin\.mjs$|LICENSE$)/.test(path)));
+    {
+      // Resolve policy dependencies beside this trusted script, never from the PR checkout.
+      const {pluginSkills}=await import('./plugin-content.mjs');
+      const previousPaths=execFileSync('git',['ls-tree','-r','--name-only',base,'--','plugins/'],{encoding:'utf8'}).trim().split('\n').filter(path=>/^plugins\/[^/]+\/plugin.json$/.test(path));
+      const previous=Object.fromEntries(previousPaths.map(path=>[path.split('/')[1],JSON.parse(execFileSync('git',['show',base+':'+path],{encoding:'utf8'})).version]));
+      const next=existsSync('plugins')?Object.fromEntries(readdirSync('plugins',{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>[entry.name,JSON.parse(readFileSync(`plugins/${entry.name}/plugin.json`,'utf8')).version])):{};
+      checkPluginVersions(paths,previous,next,pluginSkills);
     }
   } else throw Error('Expected branch, title, workflows, skills or changeset');
 }

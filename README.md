@@ -93,6 +93,21 @@ Package tests: `node --test --experimental-test-coverage --test-coverage-lines=8
 
 On approved merges to main, the publishing workflow waits for CI and security, then opens a generated update PR in [tinyrobotcompany/plugins](https://github.com/tinyrobotcompany/plugins) and enables GitHub auto-merge on it, so it merges itself once every required check in plugins passes. A failing check leaves it open for a human. The plugins repository must allow auto-merge. Activation requires the credentials and merge order in [publishing operations](docs/plugin-publishing.md).
 
+## Grouped plugins
+
+The same builder, publisher, provenance and host manifests support these additional bundles. Source metadata is prepared here; availability requires the generated publication PRs to merge in the marketplace.
+
+| Plugin | Initial version and scope | Instructions |
+| --- | --- | --- |
+| Azure Architecture and Assurance | 0.1.0: Azure architecture, landing zones, networking and MCP; 0.2.0 adds security, Well-Architected and assurance | [Build and install](plugins/azure-architecture-and-assurance/README.md) |
+| Software Architecture | 0.1.0: all eight agreed architecture skills | [Build and install](plugins/software-architecture/README.md) |
+| Engineering Delivery | 0.1.0: branch discipline, review, repository setup, GitHub operations and incident diagnosis; 0.2.0 adds clean-code and TDD | [Build and install](plugins/engineering-delivery/README.md) |
+| Agent Development and MCP | 0.1.0: Microsoft Agent Framework, its MCP integration and MCP servers | [Build and install](plugins/agent-development-and-mcp/README.md) |
+
+Build any bundle with `node scripts/build-security-plugin.mjs <plugin-name>`; omitting the name preserves the existing Security and Compliance command. All skill files are copied unchanged. UI/UX remains standalone. Existing AGENTS.md routing and CLAUDE.md's import continue to cover the same skills; packaging does not replace those instructions.
+
+The publisher preflights every package, measures each complete Git diff, then publishes one PR at a time and waits for auto-merge before reading the next destination baseline. It refuses diffs above 110,000 characters, leaving room below the 120,000-character review limit. Azure and Engineering Delivery therefore use two normal source releases. All required checks remain enforced. The sync script already discovers every `plugins/*/plugin.json` and updates only plugins that are installed.
+
 ## Assistant Compatibility
 
 - Skills in this repository are designed to be interchangeable across Codex, Claude, and GitHub Copilot agent workflows.

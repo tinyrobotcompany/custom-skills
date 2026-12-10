@@ -1,6 +1,6 @@
 # Plugin publishing operations
 
-The source of truth is custom-skills. Distribution is https://github.com/tinyrobotcompany/plugins. The first package is security-and-compliance; it contains the three complete security/privacy/AI Act skill directories. Generated native manifests make the same content installable in Claude Code and Codex.
+The source of truth is custom-skills. Distribution is https://github.com/tinyrobotcompany/plugins. Packages are security-and-compliance, azure-architecture-and-assurance, software-architecture, engineering-delivery and agent-development-and-mcp. Generated native manifests make the same content installable in Claude Code and Codex. Each plugin's README lists its complete skill membership and current version scope.
 
 ## Activation order
 
@@ -15,7 +15,20 @@ An owner or administrator must supply credentials. The agent must not read an ex
 
 ## Routine changes
 
-Edit the authoritative skill or plugin metadata in a custom-skills branch/worktree. Increase plugins/security-and-compliance/plugin.json version for any packaged content change; CI enforces this. Add a custom-skills changeset. Run sh scripts/test.sh and sh scripts/security.sh; open a PR. After its approved merge, the publisher builds from that exact main checkout and creates the destination PR with a plugins changeset, catalogs and provenance.json.
+Edit the authoritative skill or plugin metadata in a custom-skills branch/worktree. Increase the affected plugins/<name>/plugin.json versions for any packaged content change; CI enforces this for every bundle. Shared build inputs require increases for all existing packages. Add a custom-skills changeset. Run sh scripts/test.sh and sh scripts/security.sh; open a PR. After its approved merge, the publisher builds from that exact main checkout and creates each destination PR with a plugins changeset, catalogs and provenance.json.
+
+The accepted assets are listed in scripts/plugin-content.json in both repositories. Review a destination contract update before approving a source release that changes those paths. The builder requires every listed skill/reference/agent metadata file, rejects symlinks and unlisted skill files, and preserves their source contents. Only reviewed skill assets and package metadata are published; no executable hooks or MCP servers are added.
+
+All packages and complete Git diff sizes are checked before the first publication. Each proposed diff must be at most 110,000 characters, below the default 120,000-character review limit. The publisher then opens one package PR, enables auto-merge at its verified head, waits for its merge, and reads destination main again before preparing the next. This preserves catalog entries from earlier publications. The batch has an eight-minute merge-wait budget, within the 35-minute job including the existing up-to-25-minute source validation wait. A timeout or closed PR stops further publication; it never triggers another review or overrides a failed check. Successful earlier publications remain published. Do not merge unrelated source changes while a publication batch is active: source-current checks will stop the older batch.
+
+## Initial grouped release sequence
+
+1. Approve and merge the marketplace validator PR in plugins first. It permits the exact asset sets and both staged release scopes; it does not publish packages.
+2. Approve the source bundle PR. Its normal main push publishes Security and Compliance 0.1.1 and the four new 0.1.0 bundles, with one checked publication PR per package. Security and Compliance's patch version records migration to the shared builder; its skills are unchanged.
+3. After those publication PRs merge, approve the separate source expansion PR: Azure 0.2.0 adds azure-security-best-practices, azure-well-architected-framework and assurance-engineering; Engineering Delivery 0.2.0 adds clean-code and test-driven-development. Their 0.1.x READMEs explicitly identify the foundation scope. The split is required because the initial full bundle diffs exceed the review limit; each skill remains complete in both releases. Standalone skills remain available throughout.
+4. Verify live catalogs, provenance, all required checks and discovery/reference loading in both clients. Offline builds alone are not a client installation claim. Existing local sync updates an already installed plugin to the declared version; it never installs a missing one.
+
+The generated-publication auto-merge exception was confirmed by Simon on 2026-12-10 and recorded in plugins PR #8. Source and other PRs still need individual merge approval. No manual workflow trigger or rerun is part of this sequence.
 
 The destination validates the content digest, full skill set, both host manifests and catalog agreement. Strict up-to-date main checks prevent an older prepared package passing against a newer merged version. The generated PR merges itself (squash) once every required check of the plugins repository passes, including its Codex Review. Auto-merge is pinned to the verified commit (`expectedHeadOid`), so any later push to the branch cancels it. The GitHub client allows only two GraphQL operations: a lookup of the PR by number in tinyrobotcompany/plugins (owner and name fixed in the query) and the auto-merge mutation for an ID that lookup returned, so auto-merge cannot be applied to a PR in any other repository. If the checks have already passed when the publisher asks, it merges the PR directly at that commit. A failing check leaves the PR open for a human; nothing is overridden. This repository marketplace is independently distributed; it is not an official OpenAI or Anthropic directory listing.
 

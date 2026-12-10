@@ -35,3 +35,7 @@ test('the configuration check accepts the client ID as a variable or a secret',(
  assert.ok(step,'configuration check step must exist');
  assert.match(step[1],/CLIENT_ID: \$\{\{ vars\.PLUGIN_PUBLISH_CLIENT_ID \|\| secrets\.PLUGIN_PUBLISH_CLIENT_ID \}\}/);
 });
+test('every bundled skill change triggers the normal publication workflow',()=>{
+ const content=JSON.parse(readFileSync(new URL('../plugin-content.json',import.meta.url),'utf8'));
+ for(const skill of Object.keys(content.assets))assert.ok(workflow.includes(`- '${skill}/**'`),skill);
+});

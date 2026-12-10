@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "software-architecture",
+  "version": "0.1.0",
+  "description": "Architecture patterns, domain modeling, APIs, quality attributes and decision records.",
+  "author": {
+    "name": "Tiny Robot Company"
+  },
+  "repository": "https://github.com/tinyrobotcompany/custom-skills",
+  "license": "MIT",
+  "keywords": [
+    "software",
+    "architecture"
+  ]
+}

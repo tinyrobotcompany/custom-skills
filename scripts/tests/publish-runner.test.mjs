@@ -10,6 +10,17 @@ test('loads only managed destination files and refuses a truncated tree',async()
  const files=await loadExisting(api);assert.equal(Object.keys(files).length,2);
  await assert.rejects(loadExisting(async(method,path)=>path.includes('/git/commits/')?{tree:{sha:'tree'}}:{truncated:true}),/truncated/i);
 });
+test('a single-package refresh reads its files and shared catalogs, not other bundles',async()=>{
+ const paths=['plugins/security-and-compliance/plugin.json','plugins/software-architecture/plugin.json','.claude-plugin/marketplace.json'];
+ const reads=[];
+ const api=async(method,path)=>{
+  if(path.includes('/git/commits/'))return {tree:{sha:'tree'}};
+  if(path.includes('/git/trees/'))return {tree:paths.map(path=>({path,type:'blob',sha:path}))};
+  reads.push(path);return {content:Buffer.from('{}').toString('base64')};
+ };
+ const files=await loadExisting(api,'main','software-architecture');
+ assert.deepEqual(Object.keys(files),paths.slice(1));assert.equal(reads.length,2);
+});
 test('runner publishes a built package and can skip an unchanged one',async()=>{
  const files=securityPackage();
  let published=false;

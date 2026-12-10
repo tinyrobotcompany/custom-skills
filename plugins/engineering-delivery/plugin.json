@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "engineering-delivery",
+  "version": "0.1.0",
+  "description": "Branch discipline, reviews, repository setup, GitHub operations and incident diagnosis.",
+  "author": {
+    "name": "Tiny Robot Company"
+  },
+  "repository": "https://github.com/tinyrobotcompany/custom-skills",
+  "license": "MIT",
+  "keywords": [
+    "engineering",
+    "delivery"
+  ]
+}
