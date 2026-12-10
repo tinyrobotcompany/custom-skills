@@ -12,7 +12,7 @@ Azure architecture, landing zones, networking, MCP, security, Well-Architected a
 - `azure-well-architected-framework`
 - `assurance-engineering`
 
-Version 0.2.0 completes the bundle by adding security, Well-Architected and assurance to the four foundation skills published in 0.1.x. Each skill includes its full reference material. The two normal releases keep each complete publication review diff below the limit.
+The 0.2.x release line completes the bundle by adding security, Well-Architected and assurance to the four foundation skills published in 0.1.x. Each skill includes its full reference material. Separating foundation and completion publications keeps each complete review diff below the limit. The bundled plugin.json records the exact patch version.
 
 Each skill retains its complete references and available agent metadata. Top-level skill directories in custom-skills remain authoritative. This directory contains source metadata, not an installable package.
 
