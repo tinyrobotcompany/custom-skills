@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "azure-architecture-and-assurance",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Azure architecture, landing zones, networking, MCP, security, Well-Architected and assurance skills.",
   "author": {
     "name": "Tiny Robot Company"

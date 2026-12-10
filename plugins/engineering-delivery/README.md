@@ -13,7 +13,7 @@ Branch discipline, clean code, TDD, reviews, repository setup, GitHub operations
 - `pull-request-review`
 - `repository-bootstrap`
 
-Version 0.2.0 completes the bundle by adding clean-code and test-driven-development to the six workflow skills published in 0.1.x. Both releases use the same publishing procedure; splitting keeps each complete review diff below the limit. The standalone skills remain supported and all existing engineering requirements still apply.
+The 0.2.x release line completes the bundle by adding clean-code and test-driven-development to the six workflow skills published in 0.1.x. Foundation and completion publications use the same publishing procedure; splitting keeps each complete review diff below the limit. The bundled plugin.json records the exact patch version. The standalone skills remain supported and all existing engineering requirements still apply.
 
 Each skill retains its complete references and available agent metadata. Top-level skill directories in custom-skills remain authoritative. This directory contains source metadata, not an installable package.
 

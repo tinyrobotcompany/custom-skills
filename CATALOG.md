@@ -66,7 +66,7 @@ The same standalone skills are also prepared as generated plugins for Claude Cod
 | Engineering Delivery | [Package instructions](plugins/engineering-delivery/README.md) |
 | Agent Development and MCP | [Package instructions](plugins/agent-development-and-mcp/README.md) |
 
-Azure and Engineering Delivery now declare their full 0.2.0 bundles after the foundation releases. Marketplace availability follows publication; this source catalog does not claim installation. UI/UX remains standalone. AGENTS.md routing and CLAUDE.md's import continue to cover the same skill names.
+Azure and Engineering Delivery now declare their full 0.2.x bundles after the foundation releases. Marketplace availability follows publication; this source catalog does not claim installation. UI/UX remains standalone. AGENTS.md routing and CLAUDE.md's import continue to cover the same skill names.
 
 ## Notes
 

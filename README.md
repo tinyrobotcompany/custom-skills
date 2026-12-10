@@ -97,12 +97,12 @@ On approved merges to main, the publishing workflow waits for CI and security, t
 
 The same builder, publisher, provenance and host manifests support these additional bundles. Source metadata is prepared here; availability requires the generated publication PRs to merge in the marketplace.
 
-| Plugin | Declared version and scope | Instructions |
+| Plugin | Scope | Instructions |
 | --- | --- | --- |
-| Azure Architecture and Assurance | 0.2.0: all seven Azure architecture, networking, security and assurance skills | [Build and install](plugins/azure-architecture-and-assurance/README.md) |
-| Software Architecture | 0.1.1: all eight architecture skills, with owner defaults explicitly scoped | [Build and install](plugins/software-architecture/README.md) |
-| Engineering Delivery | 0.2.0: all eight delivery skills, including clean-code and TDD | [Build and install](plugins/engineering-delivery/README.md) |
-| Agent Development and MCP | 0.1.1: Microsoft Agent Framework (.NET), its MCP integration and MCP servers | [Build and install](plugins/agent-development-and-mcp/README.md) |
+| Azure Architecture and Assurance | all seven Azure architecture, networking, security and assurance skills | [Build and install](plugins/azure-architecture-and-assurance/README.md) |
+| Software Architecture | all eight architecture skills, with owner defaults explicitly scoped | [Build and install](plugins/software-architecture/README.md) |
+| Engineering Delivery | all eight delivery skills, including clean-code and TDD | [Build and install](plugins/engineering-delivery/README.md) |
+| Agent Development and MCP | Microsoft Agent Framework (.NET), its MCP integration and MCP servers | [Build and install](plugins/agent-development-and-mcp/README.md) |
 
 Build any bundle with `node scripts/build-security-plugin.mjs <plugin-name>`; omitting the name preserves the existing Security and Compliance command. All skill files are copied unchanged. UI/UX remains standalone. Existing AGENTS.md routing and CLAUDE.md's import continue to cover the same skills; packaging does not replace those instructions.
 
