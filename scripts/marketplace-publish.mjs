@@ -55,7 +55,6 @@ export function prepareUpdate(packageFiles, sourceCommit, existing) {
     && priorProvenance?.sourceRepositoryId===1205062519
     && /^[a-f0-9]{40}$/.test(priorProvenance?.sourceCommit??'')
     && priorProvenance?.contentSha256===contentHash;
-  if(!unchanged||!validProvenance)files[packageRoot+'provenance.json']=json({sourceRepository:'tinyrobotcompany/custom-skills',sourceRepositoryId:1205062519,sourceCommit,contentSha256:contentHash});
   const catalogPaths=['.claude-plugin/marketplace.json','.agents/plugins/marketplace.json'];
   for(const path of catalogPaths){
     const claude=path.startsWith('.claude-plugin');
@@ -65,7 +64,10 @@ export function prepareUpdate(packageFiles, sourceCommit, existing) {
     if(index<0)catalog.plugins.push(entry);else catalog.plugins[index]=entry;
     if(existing[path]!==json(catalog))files[path]=json(catalog);
   }
-  if(!Object.keys(files).length)return null;
+  // A newer source SHA alone must never create a PR or replace valid historical provenance.
+  // Catalog/provenance repairs remain explicit reasons to update otherwise unchanged content.
+  if(unchanged&&validProvenance&&Object.keys(files).length===0)return null;
+  if(!unchanged||!validProvenance)files[packageRoot+'provenance.json']=json({sourceRepository:'tinyrobotcompany/custom-skills',sourceRepositoryId:1205062519,sourceCommit,contentSha256:contentHash});
   const legacy=manifest.name==='security-and-compliance';
   const label=legacy?'Security and Compliance':manifest.name;
   files[`.changeset/${legacy?'security-compliance':manifest.name}-${sourceCommit.slice(0,12)}.md`]=`---\n"plugins": patch\n---\n\nPublish ${label} ${manifest.version} from custom-skills commit ${sourceCommit}. ${manifest.description}\n`;

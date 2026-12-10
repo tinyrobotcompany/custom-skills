@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import * as runner from '../publish-runner.mjs';
 import {securityPackage} from './fixtures/security-package.mjs';
+import {prepareUpdate} from '../marketplace-publish.mjs';
+import {contentContract,pluginSkills} from '../plugin-content.mjs';
 const sha='a'.repeat(40);
 const sourceApi=async(method,path)=>path.endsWith('/git/ref/heads/main')?{object:{sha}}:{check_runs:['CI Required','Security Audit Required'].map(name=>({name,app:{id:15368},status:'completed',conclusion:'success'}))};
 
@@ -61,4 +63,28 @@ test('five sequential two-minute reviews fit within the publication batch budget
   waitForMerge:async()=>{now+=2*60_000;},
  });
  assert.equal(results.length,5);
+});
+test('a newer source commit publishes only changed bundles and preserves unchanged provenance',async()=>{
+ const packages=Object.keys(contentContract.bundles).map(name=>{
+  const manifest={name,version:'0.1.0',description:'Fixture bundle'};
+  const files={'plugin.json':JSON.stringify(manifest),'README.md':'README','LICENSE':'MIT'};
+  for(const host of ['claude','codex'])files[`.${host}-plugin/plugin.json`]=JSON.stringify({...manifest,skills:'./skills/'});
+  for(const skill of pluginSkills(name,manifest.version))for(const path of contentContract.assets[skill])files[`skills/${skill}/${path}`]='# Content';
+  return files;
+ });
+ const current={};
+ for(const files of packages)Object.assign(current,prepareUpdate(files,'b'.repeat(40),current).files);
+ const before=JSON.stringify(current),published=[];
+ const deps={packages:()=>packages,sourceApi,load:async()=>current,
+  publish:async plan=>{published.push(plan);return 'https://github.com/tinyrobotcompany/plugins/pull/42';},waitForMerge:async()=>{}};
+ assert.deepEqual(await runner.runPublications(sha,async()=>({object:{sha:'base'}}),deps),[]);
+ assert.equal(JSON.stringify(current),before);assert.equal(published.length,0);
+ const changed=packages.find(files=>JSON.parse(files['plugin.json']).name==='software-architecture');
+ changed['README.md']='Updated README';
+ for(const path of ['plugin.json','.claude-plugin/plugin.json','.codex-plugin/plugin.json']){
+  const manifest=JSON.parse(changed[path]);manifest.version='0.1.1';changed[path]=JSON.stringify(manifest);
+ }
+ await runner.runPublications(sha,async()=>({object:{sha:'base'}}),deps);
+ assert.deepEqual(published.map(plan=>plan.name),['software-architecture']);
+ for(const path of Object.keys(published[0].files))assert.ok(!path.startsWith('plugins/')||path.startsWith('plugins/software-architecture/'),path);
 });
