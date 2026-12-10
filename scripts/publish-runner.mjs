@@ -6,6 +6,7 @@ import {readPackage,contentContract} from './plugin-content.mjs';
 export {readPackage} from './plugin-content.mjs';
 import { prepareUpdate,publishUpdate } from './marketplace-publish.mjs';
 import { githubApi, requireValidatedMain } from './github-api.mjs';
+const publicationWaitMs=25*60_000;
 
 export async function loadExisting(api,baseSha='main',packageName) {
   // The Trees API takes a tree SHA: resolve destination main's commit to its tree first.
@@ -43,7 +44,7 @@ export async function runPublication(sha,api,deps={}) {
 export async function waitForPublicationMerge(url,api,options={}){
  const match=/^https:\/\/github\.com\/tinyrobotcompany\/plugins\/pull\/([1-9]\d*)$/.exec(url);
  if(!match)throw Error('Unexpected publication URL');
- const deadline=options.deadline??Date.now()+8*60_000;
+ const deadline=options.deadline??Date.now()+publicationWaitMs;
  const sleep=options.sleep??(ms=>new Promise(resolve=>setTimeout(resolve,ms)));
  while(Date.now()<deadline){
   if(options.validateSource)await options.validateSource();
@@ -64,7 +65,7 @@ export async function runPublications(sha,api,deps={}){
  // Validate all packages and review sizes before publishing any of them.
  const changed=packages.filter(files=>prepareUpdate(files,sha,current)!==null);
  const results=[];
- const deadline=Date.now()+8*60_000;
+ const deadline=Date.now()+publicationWaitMs;
  for(const files of changed){
   if(Date.now()>=deadline)throw Error('Publication batch timed out before opening the next PR');
   // Re-read destination main after each merge so catalog updates cannot overwrite one another.

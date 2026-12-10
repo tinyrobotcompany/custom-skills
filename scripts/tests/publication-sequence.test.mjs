@@ -46,3 +46,19 @@ test('merge polling refuses other repositories, closed PRs and timeouts',async()
  await runner.waitForPublicationMerge(url,async()=>({merged:++polls===2,state:'open'}),{sleep:async()=>{}});
  assert.equal(polls,2);
 });
+test('five sequential two-minute reviews fit within the publication batch budget',async t=>{
+ let now=Date.now(),current={};t.mock.method(Date,'now',()=>now);
+ const packages=Array.from({length:5},(_,index)=>{
+  const files=securityPackage();
+  for(const path of ['plugin.json','.claude-plugin/plugin.json','.codex-plugin/plugin.json']){
+   const manifest=JSON.parse(files[path]);manifest.version=`0.${index+1}.0`;files[path]=JSON.stringify(manifest);
+  }
+  return files;
+ });
+ const results=await runner.runPublications(sha,async()=>({object:{sha:'base'}}),{
+  packages:()=>packages,sourceApi,load:async()=>current,
+  publish:async plan=>{current={...current,...plan.files};return 'https://github.com/tinyrobotcompany/plugins/pull/42';},
+  waitForMerge:async()=>{now+=2*60_000;},
+ });
+ assert.equal(results.length,5);
+});
