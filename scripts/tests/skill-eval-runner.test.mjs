@@ -38,7 +38,7 @@ test('harness resumes all steps, keeps a separate key and never puts condition k
  assert.equal(calls.length,9);assert.equal(result.validRuns,3);assert.equal(result.invalidRuns,0);
  const answerCalls=calls.filter(c=>!c.schema);assert.equal(answerCalls.filter(c=>c.prompt==='TASK').length,3);
  for(const c of calls){assert.ok(c.cwd.startsWith(options.out));assert.ok(existsSync(c.cwd));}
- for(const c of calls.filter(c=>c.schema)){assert.ok(c.prompt.includes('https://example.org/standard'));assert.ok(!c.prompt.includes('coveredBySkill'));assert.ok(!c.prompt.includes('baseline'));assert.ok(!c.prompt.includes('key.json'));}
+ for(const c of calls.filter(c=>c.schema)){assert.equal(JSON.parse(c.prompt.slice(c.prompt.indexOf('{'))).checklist[0].authority,'https://example.org/standard');assert.ok(!c.prompt.includes('coveredBySkill'));assert.ok(!c.prompt.includes('baseline'));assert.ok(!c.prompt.includes('key.json'));}
  assert.ok(existsSync(join(options.out,'a/1/key.json')));assert.ok(existsSync(join(options.out,'report.md')));
  await evaluate(options,{runner:async()=>{throw Error('resume called runner');}});
  assert.equal(calls.length,9);
@@ -98,7 +98,7 @@ test('both conditions share an explicit-load-only isolation policy in addition t
 });
 test('baseline alias reads invalidate the pair before judging',async t=>{
  const {options}=fixture(t);options.runs=1;const calls=[];const fake=fakeRunner(calls);
- const summary=await evaluate(options,{runner:async request=>{const result=await fake(request);if(request.condition==='baseline')result.events=JSON.stringify({type:'item.completed',item:{type:'command_execution',exit_code:0,command:'cat /home/test/.codex/skills/demo/SKILL.md'}})+'\n'+complete;return result;}});
+ const summary=await evaluate(options,{runner:async request=>{const result=await fake(request);if(request.condition==='baseline')result.events=JSON.stringify({type:'item.completed',item:{type:'command_execution',exit_code:0,command:'cat /home/test/.codex/skills/security-and-compliance:demo/SKILL.md'}})+'\n'+complete;return result;}});
  assert.equal(summary.invalidRuns,1);assert.equal(calls.length,2);assert.match(summary.invalid[0].reason,/Baseline/);
 });
 test('changing a reference during measurement refuses a final mixed-source report',async t=>{

@@ -14,15 +14,15 @@ export function readEvidence(raw, file, content) {
     if (event.type !== 'item.completed' || item?.type !== 'command_execution' || item.exit_code !== 0 || item.status !== 'completed') return false;
     // Conservative evidence: the requested standalone cat and the complete file in its output.
     // Unsupported reading tools are invalid, not silently counted as a successful treatment.
-    const command = item.command ?? '';
-    if (/\b(echo|printf)\b|[<>]|&&|\|\||;/.test(command)) return false;
-    const quoted = [JSON.stringify(file), `'${file}'`, file];
-    const matched = quoted.some(path => ['cat -- ','cat '].some(prefix=>{
-      const start=command.indexOf(prefix+path);
-      if(start<0)return false;
-      const rest=command.slice(start+prefix.length+path.length);
-      return rest==='' || /^[\s'\"]/.test(rest);
-    }));
+    const command = (item.command ?? '').trim();
+    if (/[\n\r'"`$\\]/.test(file)) return false;
+    const quoted = [JSON.stringify(file), `'${file}'`];
+    if (/^[\w/.:_-]+$/.test(file)) quoted.push(file);
+    const commands = quoted.flatMap(path => ['cat -- '+path,'cat '+path]);
+    // Whitelist the whole command, including the CLI's observed shell wrappers.
+    const accepted = commands.flatMap(cat => [cat,...['/bin/zsh','/bin/bash','/bin/sh','zsh','bash','sh'].flatMap(shell =>
+      ['-lc','-c'].flatMap(flag => [`${shell} ${flag} '${cat}'`,`${shell} ${flag} ${JSON.stringify(cat)}`]))]);
+    const matched = accepted.includes(command);
     return matched && (item.aggregated_output ?? '').includes(content.trim());
   });
 }
@@ -34,6 +34,6 @@ export function loadedSkill(raw, skill) {
   return parseEvents(raw).some(event => {
     const item=event.item;
     return event.type==='item.completed' && item?.type==='command_execution' && item.exit_code===0 &&
-      (item.command ?? '').includes(`/${skill}/`);
+      [skill,'security-and-compliance:'+skill].some(name => (item.command ?? '').includes(`/${name}/`));
   });
 }

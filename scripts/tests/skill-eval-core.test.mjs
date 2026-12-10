@@ -55,4 +55,9 @@ test('baseline contamination catches installed aliases and reference reads, not 
  assert.equal(loadedSkill(event('cat /home/user/.codex/skills/clean-code/SKILL.md'),'clean-code'),true);
  assert.equal(loadedSkill(event('sed -n 1,80p /cache/engineering-delivery/skills/clean-code/references/testing.md'),'clean-code'),true);
  assert.equal(loadedSkill(event('cat /tmp/other/SKILL.md'),'clean-code'),false);
+ assert.equal(loadedSkill(event('cat /home/user/.codex/skills/security-and-compliance:clean-code/SKILL.md'),'clean-code'),true);
+});
+test('read evidence rejects pipelines, extra operands and shell expansions',()=>{
+ const file='/tmp/root/clean-code/SKILL.md';
+ for(const command of [`cat -- "${file}" | tee /tmp/out`,`cat -- "${file}" /other/SKILL.md`,`cat -- "${file}"\nls`,`env cat -- "${file}"`,`cat -- "${file}" &`]) assert.equal(readEvidence(event(command),file,'skill content'),false,command);
 });
