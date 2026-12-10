@@ -12,6 +12,8 @@ test('public bundles scope owner defaults explicitly and link to a versioned ext
   assert.match(text,/user and repository instructions take precedence/i,skill);
   assert.match(text,/https:\/\/github.com\/tinyrobotcompany\/custom-skills\/blob\/[a-f0-9]{40}\/global-instructions\/AGENTS.md/,skill);
   assert.doesNotMatch(text,/`global-instructions\/AGENTS.md` in this catalog/,skill);
+  assert.match(text,/intentionally pinned.*policy revision/i,skill);
+  assert.match(text,/package provenance.*source revision/i,skill);
  }
 });
 test('Microsoft Agent Framework discovery promises the .NET implementation scope',()=>{
