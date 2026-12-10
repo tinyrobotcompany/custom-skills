@@ -165,4 +165,4 @@ await githubRequest(`/repos/${owner}/${repo}/pulls/${pr.number}/reviews`, {
 
 console.log('Codex review posted.');
 
-if (/Severity:\s*(Critical|High)\b/i.test(reviewBody)) throw new Error('Codex found blocking Critical/High findings.');
+if (/Severity:\s*(Critical|High|Medium|Low)\b/i.test(reviewBody)) throw new Error('Codex findings must be resolved before merge (all severities block).');

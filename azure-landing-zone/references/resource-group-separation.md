@@ -221,6 +221,6 @@ If legitimate reason exists to deviate (document why):
 
 ## Cross-References
 
-- `landing-zone-blueprint.md` for subscription-level organization
-- `governance-security-baseline.md` for RBAC and policy enforcement
-- `decision-patterns.md` for when to further subdivide resource groups
+- `design-areas-checklist.md` for resource organization, governance, identity and security
+- `design-principles.md` for policy-driven governance and subscription boundaries
+- `alz-implementation-guidance.md` for landing-zone implementation decisions
