@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {mkdirSync,mkdtempSync,writeFileSync,cpSync,rmSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,writeFileSync,readFileSync,cpSync,rmSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {execFileSync,spawnSync} from 'node:child_process';
 
@@ -12,7 +12,11 @@ test('trusted changeset CLI enumerates plugin manifests and enforces versions wi
  for(const name of ['GIT_DIR','GIT_INDEX_FILE','GIT_WORK_TREE','GIT_PREFIX'])delete env[name];
  const git=(...args)=>execFileSync('git',args,{cwd:root,env,encoding:'utf8'}).trim();
  const trusted=join(root,'.artifacts/trusted/scripts');mkdirSync(trusted,{recursive:true});
- for(const name of ['repository-checks.mjs','plugin-content.mjs','plugin-content.json'])cpSync(resolve('scripts',name),join(trusted,name));
+ const workflow=readFileSync(resolve('.github/workflows/ci.yaml'),'utf8');
+ const checkout=workflow.match(/          sparse-checkout: (.*)\n((?:            .*\n)*)/);
+ assert.ok(checkout,'Trusted checkout must declare its files');
+ const paths=checkout[1]==='|'?checkout[2].trim().split(/\s+/):[checkout[1]];
+ for(const path of paths)cpSync(resolve(path),join(root,'.artifacts/trusted',path));
  for(const path of ['plugins/software-architecture','api-design','.changeset','scripts'])mkdirSync(join(root,path),{recursive:true});
  writeFileSync(join(root,'.gitignore'),'.artifacts/\n');
  const manifest=version=>writeFileSync(join(root,'plugins/software-architecture/plugin.json'),JSON.stringify({name:'software-architecture',version}));
