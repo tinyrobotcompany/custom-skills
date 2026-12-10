@@ -97,12 +97,12 @@ On approved merges to main, the publishing workflow waits for CI and security, t
 
 The same builder, publisher, provenance and host manifests support these additional bundles. Source metadata is prepared here; availability requires the generated publication PRs to merge in the marketplace.
 
-| Plugin | Initial version and scope | Instructions |
+| Plugin | Declared version and scope | Instructions |
 | --- | --- | --- |
-| Azure Architecture and Assurance | 0.1.0: Azure architecture, landing zones, networking and MCP; 0.2.0 adds security, Well-Architected and assurance | [Build and install](plugins/azure-architecture-and-assurance/README.md) |
-| Software Architecture | 0.1.0: all eight agreed architecture skills | [Build and install](plugins/software-architecture/README.md) |
-| Engineering Delivery | 0.1.0: branch discipline, review, repository setup, GitHub operations and incident diagnosis; 0.2.0 adds clean-code and TDD | [Build and install](plugins/engineering-delivery/README.md) |
-| Agent Development and MCP | 0.1.0: Microsoft Agent Framework, its MCP integration and MCP servers | [Build and install](plugins/agent-development-and-mcp/README.md) |
+| Azure Architecture and Assurance | 0.2.0: all seven Azure architecture, networking, security and assurance skills | [Build and install](plugins/azure-architecture-and-assurance/README.md) |
+| Software Architecture | 0.1.1: all eight architecture skills, with owner defaults explicitly scoped | [Build and install](plugins/software-architecture/README.md) |
+| Engineering Delivery | 0.2.0: all eight delivery skills, including clean-code and TDD | [Build and install](plugins/engineering-delivery/README.md) |
+| Agent Development and MCP | 0.1.1: Microsoft Agent Framework (.NET), its MCP integration and MCP servers | [Build and install](plugins/agent-development-and-mcp/README.md) |
 
 Build any bundle with `node scripts/build-security-plugin.mjs <plugin-name>`; omitting the name preserves the existing Security and Compliance command. All skill files are copied unchanged. UI/UX remains standalone. Existing AGENTS.md routing and CLAUDE.md's import continue to cover the same skills; packaging does not replace those instructions.
 
@@ -209,3 +209,5 @@ This prerequisite extracts delivery controls and their tests from PR #21 to keep
 Metadata checks use the unprivileged `pull_request` event so the bootstrap PR can emit both required checks. They check out the base SHA and use its policy script; only while that file is absent do they fetch the PR policy, emit a human-review warning and run with read-only permissions and no secrets.
 
 Release creation sends the validated commit SHA as `target_commitish` to the [GitHub release API](https://docs.github.com/en/rest/releases/releases#create-a-release), which creates a missing tag. The runner does not create a tag in a separate request; existing tags must still identify the validated commit.
+
+Every Codex finding, including Medium and Low, now fails the review check. The matching marketplace gate must be merged before this corrective source release. Published versions remain unchanged until the generated correction PRs pass all checks and have no findings.

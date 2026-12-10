@@ -52,7 +52,9 @@ Non-trivial responses must include:
 
 ## 6) Owner Defaults
 
-Apply these defaults unless the target repository's accepted guidelines record a different, approved decision. The full operating model is `global-instructions/AGENTS.md` in this catalog.
+These defaults apply only to Simon or Tiny Robot-owned repositories, or when the user explicitly adopts Simon's operating model. They are not general constraints of this skill. For other users and repositories, use their accepted stack and policies; do not apply the owner-specific language, cloud, region or delivery restrictions below. Explicit user and repository instructions take precedence.
+
+The owner-specific [Engineering Operating Model](https://github.com/tinyrobotcompany/custom-skills/blob/a46e153d5548069d3682489fa6520307791bd89c/global-instructions/AGENTS.md) is an external, versioned reference, not a file bundled with this plugin.
 
 - **Stack:** Swift/SwiftUI (iOS/iPadOS), .NET 10 backend on Azure Functions, Bicep + GitHub Actions OIDC for Azure, Node.js 22 standard library and POSIX shell for repository automation, ESP-IDF C/C++ for firmware. Microsoft Agent Framework uses the .NET SDK.
 - **No Python.** Do not recommend or write Python for application code, agents, hooks, workflows, validation or tooling, and treat Python examples in references as background only. The only exception is C/C++ firmware projects *invoking* the vendor's Python-based toolchain (e.g. `idf.py`, `esptool.py`) to build and flash.

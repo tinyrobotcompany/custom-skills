@@ -9,7 +9,7 @@ metadata:
 
 # gh-project-ops
 
-Use this skill for any GitHub Project board manipulation.
+Use this skill for GitHub Project inspection and authorized board changes.
 
 ## Mandatory preflight (always run first)
 
@@ -19,23 +19,25 @@ Use this skill for any GitHub Project board manipulation.
 2) If not logged in / token invalid:
 `gh auth login -h github.com`
 
-3) Check project access:
-`gh project list --owner @me`
+3) Identify the requested project owner and whether the operation is read-only or a write. Use `--owner @me` only for the authenticated user's projects; use the requested organization or account otherwise.
 
-4) If error says missing scopes like `[read:project]` or `[project]`:
-`gh auth refresh -h github.com -s read:project -s project`
+## Read-only operations
 
-5) Re-run:
-`gh project list --owner @me`
+For list/view/inspection, check access with `gh project list --owner <owner>`. If it reports a missing read scope, request only:
 
-Only proceed with `gh project ...` commands after step 5 succeeds.
+`gh auth refresh -h github.com -s read:project`
 
-## Rule
+Re-run the read operation and proceed only when it succeeds. Do not request write access for inspection. If authentication is supplied through an environment token that cannot be refreshed, ask the owner for a suitably scoped credential; never print its value.
 
-Do not guess alternate auth commands.
-Preferred commands are exactly:
-- `gh auth login -h github.com`
-- `gh auth refresh -h github.com -s read:project -s project`
+## Write operations
+
+Request write scope only when the user has explicitly requested a write operation and the target project/item and intended mutation are confirmed. If the existing credential lacks the necessary scope, request:
+
+`gh auth refresh -h github.com -s project`
+
+Recheck authentication and project access, then perform only the authorized mutation. Read access alone does not establish write access. Having a write-capable credential does not authorize unrelated changes.
+
+GitHub documents `read:project` as read-only and `project` as read/write in its [OAuth scope reference](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps), checked 2026-12-10.
 
 ## Cross-Skill Standards
 

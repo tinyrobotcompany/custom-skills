@@ -28,7 +28,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .artifacts/trusted
-          sparse-checkout: scripts/repository-checks.mjs
+          sparse-checkout: |
+            scripts/repository-checks.mjs
+            scripts/plugin-content.mjs
+            scripts/plugin-content.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Require release notes for releasable changes

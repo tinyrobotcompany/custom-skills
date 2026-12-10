@@ -1,6 +1,6 @@
 ---
 name: microsoft-agent-framework
-description: Build, review, and troubleshoot agentic applications with Microsoft Agent Framework across .NET and Python. Use when Codex needs to design agent/workflow architecture, choose orchestration patterns, implement or migrate Microsoft Agent Framework code, configure providers/tools/middleware/memory, or apply production readiness practices (observability, approvals, security, durability).
+description: Build, review, and troubleshoot agentic applications with Microsoft Agent Framework with the .NET SDK. Use when Codex needs to design agent/workflow architecture, choose orchestration patterns, implement or migrate Microsoft Agent Framework code, configure providers/tools/middleware/memory, or apply production readiness practices (observability, approvals, security, durability).
 metadata:
   category: agents-mcp
   subdomain: agent-framework

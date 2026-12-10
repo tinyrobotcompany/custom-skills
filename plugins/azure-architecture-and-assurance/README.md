@@ -1,6 +1,6 @@
 # Azure Architecture and Assurance
 
-Azure platform, landing zone, networking and MCP foundation skills.
+Azure architecture, landing zones, networking, MCP, security, Well-Architected and assurance skills.
 
 ## Included skills
 
@@ -8,8 +8,11 @@ Azure platform, landing zone, networking and MCP foundation skills.
 - `azure-landing-zone`
 - `azure-mcp`
 - `azure-networking`
+- `azure-security-best-practices`
+- `azure-well-architected-framework`
+- `assurance-engineering`
 
-Version 0.1.x is the foundation release. Version 0.2.0 will add azure-security-best-practices, azure-well-architected-framework and assurance-engineering after the foundation publication merges. The two releases keep each complete review diff below the limit.
+Version 0.2.0 completes the bundle by adding security, Well-Architected and assurance to the four foundation skills published in 0.1.x. Each skill includes its full reference material. The two normal releases keep each complete publication review diff below the limit.
 
 Each skill retains its complete references and available agent metadata. Top-level skill directories in custom-skills remain authoritative. This directory contains source metadata, not an installable package.
 
