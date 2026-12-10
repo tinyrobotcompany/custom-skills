@@ -14,6 +14,7 @@ test('hook rejects a broken staged test even when the working copy is corrected'
  git('init','-q','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');
  for(const path of ['scripts/tests','.github/scripts','.github/workflows','.githooks','global-instructions'])mkdirSync(join(fixture,path),{recursive:true});
  for(const path of ['scripts/test.sh','scripts/setup-hooks.sh','scripts/repository-checks.mjs','scripts/plugin-content.mjs','scripts/plugin-content.json','scripts/tests/repository-checks.test.mjs','.githooks/pre-commit'])cpSync(join(root,path),join(fixture,path));
+ for(const path of ['scripts/skill-eval.mjs','scripts/skill-eval','evals'])cpSync(join(root,path),join(fixture,path),{recursive:true});
  writeFileSync(join(fixture,'.github/workflows/ci.yaml'),'permissions:\n  contents: read\njobs: {}\n');
  writeFileSync(join(fixture,'.gitignore'),'.artifacts/\n');
  writeFileSync(join(fixture,'global-instructions/AGENTS.md'),'## 1. Use the skills\n\n| When | Load |\n|---|---|\n| Never, no skills in this fixture | none |\n');
