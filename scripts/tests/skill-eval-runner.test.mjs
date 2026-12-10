@@ -124,3 +124,13 @@ test('CLI live path remains injectable and refuses CI execution',async t=>{
   assert.match(messages.join(''),/Invalid runs: 1/);
  } finally {if(prior===undefined)delete process.env.CI;else process.env.CI=prior;}
 });
+test('an integrity error waits for already-started workers before releasing the output lock',async t=>{
+ const {options}=fixture(t);options.runs=2;
+ const fake=fakeRunner([]);let active=0;
+ mkdirSync(join(options.out,'a/1'),{recursive:true});writeFileSync(join(options.out,'a/1/key.json'),JSON.stringify({X:'wrong',Y:'wrong'}));
+ await assert.rejects(evaluate(options,{runner:async request=>{
+  if(request.condition!=='judge')return fake(request);
+  active++;await new Promise(r=>setImmediate(r));const result=await fake(request);active--;return result;
+ }}),/key mismatch/);
+ assert.equal(active,0,'must not leave workers writing after output unlock');
+});

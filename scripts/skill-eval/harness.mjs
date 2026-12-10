@@ -33,10 +33,15 @@ export function parseArgs(args) {
   return options;
 }
 async function pool(jobs, concurrency) {
-  let next=0;
+  let next=0, failure;
   await Promise.all(Array.from({length:Math.min(concurrency,jobs.length)},async()=>{
-    while(next<jobs.length)await jobs[next++]();
+    while(!failure && next<jobs.length){
+      try { await jobs[next++](); }
+      catch(error){ failure=error; }
+    }
   }));
+  // Keep the output lock until every in-flight child has finished, even on a cache error.
+  if(failure)throw failure;
 }
 function invalidAnswer(result) {
   return result.exitCode!==0 || !result.answer?.trim() || !validEvents(result.events);
