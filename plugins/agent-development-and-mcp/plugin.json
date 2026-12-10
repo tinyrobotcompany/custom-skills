@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agent-development-and-mcp",
+  "version": "0.1.0",
+  "description": "Microsoft Agent Framework design and MCP integration and operations.",
+  "author": {
+    "name": "Tiny Robot Company"
+  },
+  "repository": "https://github.com/tinyrobotcompany/custom-skills",
+  "license": "MIT",
+  "keywords": [
+    "agent",
+    "development",
+    "and",
+    "mcp"
+  ]
+}

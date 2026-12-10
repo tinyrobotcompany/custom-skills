@@ -54,6 +54,20 @@ Updated: 2026-12-09
 
 - `ethical-hacking` (subdomain: `application-security`)
 
+## Plugin bundles
+
+The same standalone skills are also prepared as generated plugins for Claude Code and Codex:
+
+| Bundle | Source metadata and membership |
+| --- | --- |
+| Security and Compliance | [Package instructions](plugins/security-and-compliance/README.md) |
+| Azure Architecture and Assurance | [Package instructions](plugins/azure-architecture-and-assurance/README.md) |
+| Software Architecture | [Package instructions](plugins/software-architecture/README.md) |
+| Engineering Delivery | [Package instructions](plugins/engineering-delivery/README.md) |
+| Agent Development and MCP | [Package instructions](plugins/agent-development-and-mcp/README.md) |
+
+Azure and Engineering Delivery use staged foundation releases before their full 0.2.0 bundles. Marketplace availability follows publication; this source catalog does not claim installation. UI/UX remains standalone. AGENTS.md routing and CLAUDE.md's import continue to cover the same skill names.
+
 ## Notes
 
 - Metadata is stored in each skill frontmatter under `metadata.category`, `metadata.subdomain`, and `metadata.owner`.

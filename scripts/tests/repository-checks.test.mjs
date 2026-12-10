@@ -58,6 +58,18 @@ test('source plugin edits require a version increase before publication',async()
  assert.throws(()=>checkPluginVersion('0.1.0','0.0.9',true),/greater version/);
  assert.throws(()=>checkPluginVersion('0.1.0','invalid',true),/version/);
 });
+test('every affected bundle needs a version bump, including shared build inputs',async()=>{
+ const {checkPluginVersions:check}=await import('../repository-checks.mjs');
+ const {pluginSkills}=await import('../plugin-content.mjs');
+ const checkPluginVersions=(paths,previous,next)=>check(paths,previous,next,pluginSkills);
+ const previous={'software-architecture':'0.1.0','engineering-delivery':'0.1.0'};
+ assert.throws(()=>checkPluginVersions(['api-design/SKILL.md'],previous,previous),/greater version/);
+ checkPluginVersions(['api-design/SKILL.md'],previous,{...previous,'software-architecture':'0.1.1'});
+ checkPluginVersions(['clean-code/SKILL.md'],previous,previous); // Not in the 0.1.x delivery release.
+ assert.throws(()=>checkPluginVersions(['LICENSE'],previous,previous),/greater version/);
+ assert.throws(()=>checkPluginVersions([],previous,{'software-architecture':'0.1.0'}),/removal/i);
+ checkPluginVersions([],{},previous);
+});
 
 test('changeset and release gates reject wrong-package and malformed frontmatter',()=>{
  const paths=['scripts/example.mjs','.changeset/example.md'];

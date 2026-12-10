@@ -41,4 +41,5 @@ test('publisher and release job timeouts leave room for polling and mutations',(
  }
  const workflow=readFileSync(new URL('../../.github/workflows/publish-plugins.yaml',import.meta.url),'utf8');
  assert.match(workflow.slice(workflow.indexOf('- name: Build package')),/GITHUB_TOKEN: /);
+ assert.ok(Number(workflow.match(/timeout-minutes: (\d+)/)[1])>=55,'publisher needs room for 25-minute source and publication waits plus API work');
 });

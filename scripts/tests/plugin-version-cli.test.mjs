@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {mkdirSync,mkdtempSync,writeFileSync,cpSync,rmSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {execFileSync,spawnSync} from 'node:child_process';
+
+test('trusted changeset CLI enumerates plugin manifests and enforces versions without loading head policy',t=>{
+ mkdirSync('.artifacts',{recursive:true});
+ const root=mkdtempSync(resolve('.artifacts/plugin-version-cli-'));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const env={...process.env};
+ for(const name of ['GIT_DIR','GIT_INDEX_FILE','GIT_WORK_TREE','GIT_PREFIX'])delete env[name];
+ const git=(...args)=>execFileSync('git',args,{cwd:root,env,encoding:'utf8'}).trim();
+ const trusted=join(root,'.artifacts/trusted/scripts');mkdirSync(trusted,{recursive:true});
+ for(const name of ['repository-checks.mjs','plugin-content.mjs','plugin-content.json'])cpSync(resolve('scripts',name),join(trusted,name));
+ for(const path of ['plugins/software-architecture','api-design','.changeset','scripts'])mkdirSync(join(root,path),{recursive:true});
+ writeFileSync(join(root,'.gitignore'),'.artifacts/\n');
+ const manifest=version=>writeFileSync(join(root,'plugins/software-architecture/plugin.json'),JSON.stringify({name:'software-architecture',version}));
+ manifest('0.1.0');writeFileSync(join(root,'api-design/SKILL.md'),'Original');
+ git('init','-q','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');git('add','.');git('commit','-qm','test: baseline');
+ const base=git('rev-parse','HEAD');
+ writeFileSync(join(root,'api-design/SKILL.md'),'Changed');
+ writeFileSync(join(root,'.changeset/change.md'),'---\n"custom-skills": patch\n---\nUpdate API guidance.\n');
+ writeFileSync(join(root,'scripts/plugin-content.mjs'),"throw Error('Untrusted head policy executed');\n");
+ git('add','.');git('commit','-qm','test: changed content');
+ const run=()=>spawnSync(process.execPath,[join(trusted,'repository-checks.mjs'),'changeset'],{cwd:root,env:{...env,BASE_SHA:base,GITHUB_REPOSITORY:'tinyrobotcompany/custom-skills'},encoding:'utf8'});
+ const rejected=run();assert.equal(rejected.status,1);assert.match(rejected.stderr,/greater version/);
+ assert.doesNotMatch(rejected.stderr,/ReferenceError|Untrusted head policy/);
+ manifest('0.1.1');git('add','.');git('commit','-qm','test: bump version');
+ const accepted=run();assert.equal(accepted.status,0,accepted.stderr);
+});
