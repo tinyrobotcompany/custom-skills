@@ -18,7 +18,7 @@ export function claudeArgs(request) {
     '--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--no-chrome',
     '--append-system-prompt',ISOLATION_POLICY];
   if(request.condition!=='judge')args.push('--allowedTools','Read');
-  if(request.skillsRoot&&request.condition!=='judge')args.push('--add-dir',join(request.skillsRoot,request.skill));
+  if(request.skillsRoot&&request.condition==='skill')args.push('--add-dir',join(request.skillsRoot,request.skill));
   if(request.model)args.push('--model',request.model);
   if(request.effort)args.push('--effort',request.effort);
   if(request.schema)args.push('--json-schema',readFileSync(request.schema,'utf8'));

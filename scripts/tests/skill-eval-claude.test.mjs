@@ -76,3 +76,10 @@ test('Claude runner is injectable, returns raw events and handles process errors
  const failed=await runClaude({prompt:'Task',cwd:'/empty',skill:'demo',skillsRoot:'/source'},{spawnCommand:()=>{throw Error('missing CLI');}});
  assert.equal(failed.exitCode,-1);assert.match(failed.stderr,/missing CLI/);
 });
+
+test('Claude grants the evaluated skill directory only to the treatment condition',()=>{
+ const base={skill:'demo',skillsRoot:'/source'};
+ for(const condition of ['baseline','judge'])assert.equal(claudeArgs({...base,condition}).includes('--add-dir'),false);
+ const treatment=claudeArgs({...base,condition:'skill'});
+ assert.equal(treatment[treatment.indexOf('--add-dir')+1],'/source/demo');
+});
