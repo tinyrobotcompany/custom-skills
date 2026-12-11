@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {loadCases} from '../skill-eval/cases.mjs';
 import {studyEntries} from './skill-eval-study-fixture.mjs';
 const root=fileURLToPath(new URL('../..',import.meta.url));
-test('every enrolled catalog skill has exactly three externally sourced, self-contained study cases',()=>{
+test('every enrolled catalog skill has exactly three standards-or-owner-policy sourced, self-contained study cases',()=>{
  const entries=studyEntries();assert.ok(entries.length>0,'No study skills enrolled');
  const seen=new Set();
  for(const entry of entries){
