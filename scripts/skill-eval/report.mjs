@@ -24,6 +24,10 @@ export function report(summary) {
 }
 export function compare(before, after) {
   if((before.engine??'codex')!==(after.engine??'codex') || (before.judgeEngine??'codex')!==(after.judgeEngine??'codex'))throw Error('Compare requires the same answer and judge engines');
+  for(const key of ['model','judgeModel','effort','judgeEffort','runtimeVersions']){
+    const identity=value=>JSON.stringify(key==='runtimeVersions'&&value?Object.entries(value).sort():value??null);
+    if(identity(before[key])!==identity(after[key]))throw Error('Runtime identity changed: '+key);
+  }
   if (before.skill !== after.skill || JSON.stringify(before.caseIds) !== JSON.stringify(after.caseIds)) throw Error('Compare requires the same skill and case IDs');
   if (before.caseHash && after.caseHash && before.caseHash !== after.caseHash) throw Error('Cases changed; scores are not comparable');
   const metrics = [['With skill',before.skillPoints,after.skillPoints],['Without skill',before.baselinePoints,after.baselinePoints],['Skill advantage',before.delta,after.delta],['Overall with',before.skillOverall,after.skillOverall],['Overall without',before.baselineOverall,after.baselineOverall]];

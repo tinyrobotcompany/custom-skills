@@ -44,8 +44,8 @@ async function pool(jobs, concurrency) {
   // Keep the output lock until every in-flight child has finished, even on a cache error.
   if(failure)throw failure;
 }
-function invalidAnswer(result,engine) {
-  return result.exitCode!==0 || !result.answer?.trim() || !runtime(engine).valid(result.events);
+function invalidAnswer(result,engine,condition) {
+  return result.exitCode!==0 || !result.answer?.trim() || !runtime(engine).valid(result.events,condition);
 }
 async function recordedRun(file,request,runner,log) {
   const requestHash=hash(JSON.stringify({engine:request.engine,model:request.model??null,effort:request.effort??null,prompt:request.prompt,schema:request.schema?judgeSchema:null}));
@@ -101,7 +101,7 @@ export async function evaluate(input,{runner=runAgent,log=()=>{}}={}) {
     await pool(pairs.map(pair=>async()=>{
       const {testCase,run,directory}=pair;
       let reason;
-      if(invalidAnswer(pair.baseline,options.engine)||invalidAnswer(pair.skill,options.engine))reason='Answer failed or incomplete events';
+      if(invalidAnswer(pair.baseline,options.engine,'baseline')||invalidAnswer(pair.skill,options.engine,'skill'))reason='Answer failed, incomplete events or invalid session isolation';
       else if(!runtime(options.engine).read(pair.skill.events,skillFile,content))reason='Requested SKILL.md read not evidenced';
       else if(runtime(options.engine).loadedSkill(pair.baseline.events,options.skill))reason='Baseline accessed the evaluated skill or an installed alias';
       if(!reason){
@@ -112,7 +112,7 @@ export async function evaluate(input,{runner=runAgent,log=()=>{}}={}) {
         const result=await recordedRun(join(directory,'judge.json'),{directory,cwd,skill:options.skill,skillsRoot,condition:'judge',schema,engine:options.judgeEngine,model:options.judgeModel,effort:options.judgeEffort,
           prompt:judgePrompt(testCase,pair[key.X].answer,pair[key.Y].answer)},runner,log);
         try {
-          if(invalidAnswer(result,options.judgeEngine)||runtime(options.judgeEngine).usedTools(result.events))throw Error('Judge failed or used tools');
+          if(invalidAnswer(result,options.judgeEngine,'judge')||runtime(options.judgeEngine).usedTools(result.events))throw Error('Judge failed, used tools or had invalid session isolation');
           runs.push(decode(validateJudge(JSON.parse(result.answer),testCase),key,testCase.id,run));
         }catch(error){reason=error.message;}
       }
@@ -120,7 +120,7 @@ export async function evaluate(input,{runner=runAgent,log=()=>{}}={}) {
     }),options.concurrency);
     if(skillDigest(skillDirectory)!==manifest.skillHash)throw Error('Skill source changed during measurement; use a fresh --out');
     const order=(a,b)=>a.caseId.localeCompare(b.caseId)||a.run-b.run;
-    const summary={...summarize(options.skill,runs.sort(order),invalid.sort(order),cases.map(c=>c.id)),engine:options.engine,judgeEngine:options.judgeEngine,model:manifest.model,judgeModel:manifest.judgeModel,caseHash:manifest.caseHash,skillHash:manifest.skillHash};
+    const summary={...summarize(options.skill,runs.sort(order),invalid.sort(order),cases.map(c=>c.id)),engine:options.engine,judgeEngine:options.judgeEngine,model:manifest.model,judgeModel:manifest.judgeModel,effort:manifest.effort,judgeEffort:manifest.judgeEffort,runtimeVersions:manifest.runtimeVersions,caseHash:manifest.caseHash,skillHash:manifest.skillHash};
     const savedSummary=await checkpoint(join(out,'summary.json'),async()=>summary);
     if(JSON.stringify(savedSummary)!==JSON.stringify(summary))throw Error('Saved summary mismatch; use a fresh --out');
     if(!existsSync(join(out,'report.md')))writeAtomic(join(out,'report.md'),report(summary));

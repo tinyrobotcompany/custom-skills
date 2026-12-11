@@ -81,3 +81,10 @@ test('blind judge does not treat absent execution logs as proof that source read
  assert.match(judgePrompt(sample,'answer X','answer Y'),/do not receive.*logs/i);
  assert.match(judgePrompt(sample,'answer X','answer Y'),/do not.*false solely/i);
 });
+
+test('before/after comparisons reject all changed runtime identity fields',()=>{
+ const summary={...summarize('demo',[decode(judgment,assignment(1),'case',1)],[],['case']),engine:'claude',judgeEngine:'codex',model:'answer',judgeModel:'judge',effort:'medium',judgeEffort:'high',runtimeVersions:{claude:'1',codex:'2'}};
+ for(const key of ['model','judgeModel','effort','judgeEffort','runtimeVersions']){
+  assert.throws(()=>compare(summary,{...summary,[key]:key==='runtimeVersions'?{claude:'new',codex:'2'}:'changed'}),/identity|model|effort|version/i,key);
+ }
+});

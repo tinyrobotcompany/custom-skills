@@ -14,10 +14,11 @@ const blocks=event=>Array.isArray(event.message?.content)?event.message.content:
 export function claudeArgs(request) {
   const args=['--print','--output-format','stream-json','--verbose','--no-session-persistence',
     '--disable-slash-commands','--permission-mode','dontAsk','--permission-prompts','none',
-    '--tools',request.condition==='judge'?'':'Read','--allowedTools','Read',
+    '--tools',request.condition==='judge'?'':'Read',
     '--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--no-chrome',
     '--append-system-prompt',ISOLATION_POLICY];
-  if(request.skillsRoot)args.push('--add-dir',join(request.skillsRoot,request.skill));
+  if(request.condition!=='judge')args.push('--allowedTools','Read');
+  if(request.skillsRoot&&request.condition!=='judge')args.push('--add-dir',join(request.skillsRoot,request.skill));
   if(request.model)args.push('--model',request.model);
   if(request.effort)args.push('--effort',request.effort);
   if(request.schema)args.push('--json-schema',readFileSync(request.schema,'utf8'));
@@ -27,6 +28,14 @@ export function claudeValid(raw) {
   const events=parse(raw),result=events.at(-1);
   return result?.type==='result' && result.subtype==='success' && result.is_error===false &&
     !events.some(e=>e.type==='error'||e.error||e.subtype==='api_retry'||e.is_error===true);
+}
+export function claudeSessionIsolated(raw,condition) {
+  const starts=parse(raw).filter(e=>e.type==='system'&&e.subtype==='init');
+  if(starts.length!==1)return false;
+  const init=starts[0];
+  if(!Array.isArray(init.skills)||init.skills.length||!Array.isArray(init.mcp_servers)||init.mcp_servers.length||!Array.isArray(init.tools))return false;
+  if(condition==='judge')return init.tools.every(name=>name==='StructuredOutput');
+  return init.tools.length===1&&init.tools[0]==='Read';
 }
 export function claudeResult(raw) {
   const events=parse(raw),result=events.findLast(e=>e.type==='result');

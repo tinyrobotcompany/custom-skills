@@ -146,6 +146,7 @@ test('engine selection is explicit and Claude answers can use a separate Codex j
    {type:'assistant',message:{content:[{type:'tool_use',id:'r',name:'Read',input:{file_path:file}}]}},
    {type:'user',message:{content:[{type:'tool_result',tool_use_id:'r',content:readFileSync(file,'utf8')}]}},
   ]:[];
+  events.unshift({type:'system',subtype:'init',tools:['Read'],skills:[],mcp_servers:[]});
   events.push({type:'result',subtype:'success',is_error:false,result:'Concrete answer'});
   return {exitCode:0,answer:'Concrete answer',events:events.map(JSON.stringify).join('\n'),stderr:''};
  };
@@ -195,6 +196,8 @@ test('runtime versions are captured without live commands in tests and locked in
  await evaluate(options,{runner:fakeRunner([])});
  const manifest=JSON.parse(readFileSync(join(options.out,'manifest.json')));
  assert.deepEqual(manifest.runtimeVersions,{codex:'test-1'});
+ const summary=JSON.parse(readFileSync(join(options.out,'summary.json')));
+ assert.deepEqual(summary.runtimeVersions,manifest.runtimeVersions);
  await assert.rejects(evaluate({...options,runtimeVersions:{codex:'test-2'}},{runner:fakeRunner([])}),/mismatch|changed/i);
 });
 
@@ -202,6 +205,8 @@ test('effort is explicitly passed and recorded for both answer and judge',async 
  const {options}=fixture(t);options.runs=1;options.effort='medium';options.judgeEffort='high';
  const calls=[];await evaluate(options,{runner:fakeRunner(calls)});
  assert.deepEqual(calls.map(c=>c.effort),['medium','medium','high']);
+ const summary=JSON.parse(readFileSync(join(options.out,'summary.json')));
+ assert.equal(summary.effort,'medium');assert.equal(summary.judgeEffort,'high');
  const args=codexArgs({skill:'demo',cwd:'/empty',effort:'medium'},'/out');
  assert.ok(args.includes('model_reasoning_effort="medium"'));
  assert.equal(parseArgs(['--skills-root','source','--skill','demo','--out','result','--effort','medium','--judge-effort','high']).judgeEffort,'high');

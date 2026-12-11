@@ -22,6 +22,19 @@ test('Claude arguments disable automatic skills and expose read-only tools witho
  assert.equal(args.includes('--bare'),false,'subscription authentication must remain available');
  const judge=claudeArgs({condition:'judge',skill:'demo',skillsRoot:'/source'});
  assert.equal(judge[judge.indexOf('--tools')+1],'');
+ assert.equal(judge.includes('--allowedTools'),false);
+});
+
+test('Claude session isolation fails closed on absent or unexpected startup capabilities',async()=>{
+ const {runtime}=await import('../skill-eval/runtimes.mjs');
+ const init={type:'system',subtype:'init',tools:['Read'],skills:[],mcp_servers:[]};
+ assert.equal(runtime('claude').valid(lines([init,complete]),'baseline'),true);
+ for(const variant of [null,{...init,tools:['Read','Bash']},{...init,skills:['demo']},{...init,mcp_servers:[{name:'external'}]},{...init,tools:undefined}]){
+  assert.equal(runtime('claude').valid(lines(variant?[variant,complete]:[complete]),'baseline'),false);
+ }
+ assert.equal(runtime('claude').valid(lines([init,complete]),'judge'),false);
+ assert.equal(runtime('claude').valid(lines([{...init,tools:[]},complete]),'judge'),true);
+ assert.equal(runtime('claude').valid(lines([{...init,tools:['StructuredOutput']},complete]),'judge'),true);
 });
 
 test('Claude completion requires a successful terminal result and rejects errors or malformed events',()=>{
