@@ -83,3 +83,15 @@ test('Claude grants the evaluated skill directory only to the treatment conditio
  const treatment=claudeArgs({...base,condition:'skill'});
  assert.equal(treatment[treatment.indexOf('--add-dir')+1],'/source/demo');
 });
+
+test('Claude rejects prohibited actual tool calls despite a safe advertised inventory',async()=>{
+ const {runtime}=await import('../skill-eval/runtimes.mjs');
+ const init={type:'system',subtype:'init',tools:['Read'],skills:[],mcp_servers:[]};
+ for(const condition of ['baseline','skill'])for(const name of ['Bash','Write','StructuredOutput']){
+  const extra={type:'assistant',message:{content:[{type:'tool_use',id:'extra',name,input:{}}]}};
+  assert.equal(runtime('claude').valid(lines([init,...readEvents().slice(0,-1),extra,complete]),condition),false);
+ }
+ const judgeInit={...init,tools:['StructuredOutput']};
+ assert.equal(runtime('claude').valid(lines([judgeInit,...readEvents()]),'judge'),false);
+ assert.equal(runtime('claude').valid(lines([init,...readEvents()]),'skill'),true);
+});

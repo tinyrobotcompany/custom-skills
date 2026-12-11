@@ -30,7 +30,10 @@ export function claudeValid(raw) {
     !events.some(e=>e.type==='error'||e.error||e.subtype==='api_retry'||e.is_error===true);
 }
 export function claudeSessionIsolated(raw,condition) {
-  const starts=parse(raw).filter(e=>e.type==='system'&&e.subtype==='init');
+  const events=parse(raw);
+  const allowed=condition==='judge'?'StructuredOutput':'Read';
+  if(events.some(e=>blocks(e).some(b=>b.type==='tool_use'&&b.name!==allowed)))return false;
+  const starts=events.filter(e=>e.type==='system'&&e.subtype==='init');
   if(starts.length!==1)return false;
   const init=starts[0];
   if(!Array.isArray(init.skills)||init.skills.length||!Array.isArray(init.mcp_servers)||init.mcp_servers.length||!Array.isArray(init.tools))return false;
