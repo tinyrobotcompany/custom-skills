@@ -1,0 +1,41 @@
+{
+  "task": "Design a Node 22 stdio JSON-RPC server skeleton for a read-only add tool. Input is one JSON object per line; the tool accepts finite numbers a and b and returns their sum. Debug logging currently writes to stdout and malformed JSON crashes the process. Return complete framing/dispatch pseudocode or code, error examples and offline tests. Keep protocol messages on stdout and diagnostics on stderr. Do not add a package dependency or pretend this skeleton implements every MCP capability.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates protocol stdout from diagnostic stderr.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Handles multiple and partial input lines correctly.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Rejects malformed JSON without corrupting subsequent requests.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Validates finite numeric inputs rather than coercing strings.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Preserves request identity in success/error responses.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides deterministic framing/error tests and clearly scopes unsupported MCP features.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    }
+  ]
+}

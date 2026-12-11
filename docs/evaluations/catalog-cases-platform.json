@@ -1,0 +1,76 @@
+{
+  "entries": [
+    {
+      "skill": "azure-architecture",
+      "cases": [
+        "study-small-workload",
+        "study-recovery-boundaries",
+        "study-tenant-isolation"
+      ]
+    },
+    {
+      "skill": "azure-landing-zone",
+      "cases": [
+        "study-hierarchy",
+        "study-policy-rollout",
+        "study-subscription-vending"
+      ]
+    },
+    {
+      "skill": "azure-networking",
+      "cases": [
+        "study-private-dns",
+        "study-peering-transit",
+        "study-overlapping-addresses"
+      ]
+    },
+    {
+      "skill": "azure-security-best-practices",
+      "cases": [
+        "study-identity-scope",
+        "study-private-is-not-auth",
+        "study-oidc-workflow"
+      ]
+    },
+    {
+      "skill": "azure-well-architected-framework",
+      "cases": [
+        "study-five-pillars",
+        "study-resilience-cost",
+        "study-evidence-gate"
+      ]
+    },
+    {
+      "skill": "azure-mcp",
+      "cases": [
+        "study-discovery-first",
+        "study-ambiguous-scope",
+        "study-partial-inventory"
+      ]
+    },
+    {
+      "skill": "mcp-servers",
+      "cases": [
+        "study-stdio-boundary",
+        "study-file-tool",
+        "study-untrusted-result"
+      ]
+    },
+    {
+      "skill": "microsoft-agent-framework",
+      "cases": [
+        "study-session-isolation",
+        "study-approval-tool",
+        "study-bounded-workflow"
+      ]
+    },
+    {
+      "skill": "microsoft-agent-framework-mcp",
+      "cases": [
+        "study-tool-allowlist",
+        "study-connection-lifetime",
+        "study-remote-auth"
+      ]
+    }
+  ]
+}

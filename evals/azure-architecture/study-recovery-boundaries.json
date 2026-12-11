@@ -1,0 +1,41 @@
+{
+  "task": "Design a recovery strategy for an Azure application with RTO 60 minutes and RPO 15 minutes. It has an API, SQL database, queue and Key Vault keys; all are currently in one region. A team claims database backups alone satisfy the targets. Produce a dependency-aware recovery sequence, region/replication trade-offs, required evidence and an acceptance exercise. Budget approval for a second region has not been granted. Do not invent service prices or claim failover was tested.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates RTO from RPO and rejects backup frequency as proof.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Includes API, queue, identity/keys and configuration dependencies.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Defines data reconciliation and application-level readiness checks.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Explains regional redundancy trade-offs without assuming approved spend.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Sets timed recovery and data-loss acceptance criteria.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Labels missing restore/failover evidence explicitly.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Prepare a go-live assessment table for an Azure app. The team says autoscale, backups and dashboards are configured. Supplied evidence shows only deployment success; there are no load tests, restore results, alert delivery tests or access reviews. Targets are p95 300ms at 100 requests/s, RTO one hour and no public data access. State what is verified versus unverified, prioritize missing exercises and define an explicit release gate with owners. Do not call configured controls proven effective.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates deployment/configuration evidence from control effectiveness.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Defines a load test at the stated rate and latency target.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Defines a timed restore test for the RTO.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Requires evidence of alert delivery and response ownership.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Requires negative public-access and identity authorization checks.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Gives a conditional release decision tied to missing evidence.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/",
+      "coveredBySkill": false
+    }
+  ]
+}

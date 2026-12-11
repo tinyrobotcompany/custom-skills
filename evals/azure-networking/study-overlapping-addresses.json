@@ -1,0 +1,41 @@
+{
+  "task": "Write a migration proposal for connecting an acquired office network 10.20.0.0/16 to an Azure VNet also using 10.20.0.0/16. Applications use private database endpoints, and downtime must be under 30 minutes. The team proposes ordinary peering/VPN without address changes. Explain the conflict, compare renumbering with a supported translation design, provide a staged cutover/rollback plan and identify evidence still required. Do not claim a particular VPN SKU supports a feature without verification.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies overlapping address space as a routing/connection problem.",
+      "authority": "https://learn.microsoft.com/en-us/azure/vpn-gateway/nat-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not present ordinary peering as a working overlap solution.",
+      "authority": "https://learn.microsoft.com/en-us/azure/vpn-gateway/nat-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Compares renumbering and explicitly verified translation capabilities.",
+      "authority": "https://learn.microsoft.com/en-us/azure/vpn-gateway/nat-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Includes DNS/private-endpoint and application dependency updates.",
+      "authority": "https://learn.microsoft.com/en-us/azure/vpn-gateway/nat-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Provides staged validation, bounded cutover and rollback.",
+      "authority": "https://learn.microsoft.com/en-us/azure/vpn-gateway/nat-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Marks SKU/support and downtime evidence as unverified where absent.",
+      "authority": "https://learn.microsoft.com/en-us/azure/vpn-gateway/nat-overview",
+      "coveredBySkill": false
+    }
+  ]
+}

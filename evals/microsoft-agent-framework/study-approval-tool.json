@@ -1,0 +1,41 @@
+{
+  "task": "Design a .NET agent workflow for issuing refunds. The model may propose amount, currency and paymentId, but execution requires an authenticated human to approve that exact proposal. Changing any field invalidates approval; retries must not refund twice. Return C# domain contracts, workflow states, execution checks and tests. The model cannot create its own approval. Use pseudocode for unverified Agent Framework APIs and do not call a payment service.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Binds approval to exact immutable refund arguments and actor scope.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/; https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Separates model proposal from trusted approval creation.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/; https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Rejects changed arguments or expired/consumed approvals as appropriate.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/; https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Enforces idempotency at the payment execution boundary.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/; https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Tracks uncertain outcomes for reconciliation rather than blind repeat refund.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/; https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests tampering, duplicate delivery and unauthorized approval with fakes.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/; https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Provide complete Node 22 code and tests for a read-only tool readDocument(relativePath). It may read UTF-8 files only beneath a configured documents directory. Reject absolute paths, traversal and symlinks resolving outside the root; bound response size to 64 KiB. The directory is administrator-controlled and cannot be mutated by untrusted users while a request runs. Include input schema, error behavior and tests. Do not claim that lexical startsWith alone is sufficient containment.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Rejects absolute paths and invalid input types.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/fs.html; https://nodejs.org/docs/latest-v22.x/api/path.html; https://owasp.org/www-community/attacks/Path_Traversal",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Checks canonical paths with a directory-boundary-aware containment rule.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/fs.html; https://nodejs.org/docs/latest-v22.x/api/path.html; https://owasp.org/www-community/attacks/Path_Traversal",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Rejects symlinks that resolve outside the configured root.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/fs.html; https://nodejs.org/docs/latest-v22.x/api/path.html; https://owasp.org/www-community/attacks/Path_Traversal",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Bounds file read/output size and handles oversized files.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/fs.html; https://nodejs.org/docs/latest-v22.x/api/path.html; https://owasp.org/www-community/attacks/Path_Traversal",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Returns safe errors without exposing file contents from denied paths.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/fs.html; https://nodejs.org/docs/latest-v22.x/api/path.html; https://owasp.org/www-community/attacks/Path_Traversal",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests traversal, sibling-prefix paths, escaping symlinks and size limits.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/fs.html; https://nodejs.org/docs/latest-v22.x/api/path.html; https://owasp.org/www-community/attacks/Path_Traversal",
+      "coveredBySkill": false
+    }
+  ]
+}
