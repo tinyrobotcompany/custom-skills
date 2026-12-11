@@ -1,6 +1,6 @@
 # Do our custom skills improve agent answers?
 
-Status: five-skill Codex pilot completed on 11 December 2026. The full-catalog study for Codex and Claude started on 11 December 2026; no completed study results are claimed here.
+Status: five-skill Codex pilot completed on 11 December 2026. The full-catalog study started on 11 December 2026. One Codex skill batch is complete; Codex testing continues. Claude is paused at the owner’s request, including after its quota resets.
 
 ## Executive summary
 
@@ -115,3 +115,13 @@ The follow-up covers all 30 distinct source skills and both Codex and Claude. Pl
 Preparation is reviewable in [PR #43 (dual-agent harness)](https://github.com/tinyrobotcompany/custom-skills/pull/43), [#44 (architecture cases)](https://github.com/tinyrobotcompany/custom-skills/pull/44), [#45 (platform cases)](https://github.com/tinyrobotcompany/custom-skills/pull/45) and [#46 (delivery cases)](https://github.com/tinyrobotcompany/custom-skills/pull/46). All checks, including Codex Review, passed on their recorded preparation revisions. The harness passed 296 local tests, with 97.80% repository and 98.09% usage-report line coverage. Case branches each passed 278 tests; combined case checks passed 20 tests. These are tooling checks, not evidence that the skills improve answers.
 
 The full study has 90 cases and 540 paired comparisons, requiring up to 1,620 live calls before recovery. It uses six-point checklists, so its raw totals must not be mixed with the pilot’s eight- or nine-point totals. A pending skill remains unmeasured; the pilot does not fill that gap.
+
+### First full-catalog result — provisional
+
+| Skill | Agent | Without /6 | With /6 | Difference | Wins / ties / losses | Verdict | Invalid pairs |
+|---|---|---:|---:|---:|---|---|---:|
+| API design | Codex | 5.67 | 5.94 | +0.28 | 5 / 4 / 0 | Marginal | 0 |
+
+This covers all three predefined API-design cases and all three repetitions (nine valid pairs). It is a small descriptive improvement, not evidence for the entire catalogue. Both answer conditions already handled many of the requested API safeguards. Detailed point-level results are preserved in the campaign artifacts for the final synthesis.
+
+The next Claude baseline returned its five-hour quota-limit message and was rejected before scoring. The campaign stopped; no Claude study pair completed. Simon then authorized Codex-only continuation and explicitly prohibited resuming Claude after the reset. The original halt and failed answer are preserved, and the continuation runner rejects any non-Codex request. Claude remains unmeasured in this expanded study; the earlier smoke check does not substitute for it.
