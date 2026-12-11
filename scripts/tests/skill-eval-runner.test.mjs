@@ -127,10 +127,101 @@ test('CLI live path remains injectable and refuses CI execution',async t=>{
 test('an integrity error waits for already-started workers before releasing the output lock',async t=>{
  const {options}=fixture(t);options.runs=2;
  const fake=fakeRunner([]);let active=0;
- mkdirSync(join(options.out,'a/1'),{recursive:true});writeFileSync(join(options.out,'a/1/key.json'),JSON.stringify({X:'wrong',Y:'wrong'}));
+ await evaluate(options,{runner:fake});
+ rmSync(join(options.out,'a/2/judge.json'));
+ writeFileSync(join(options.out,'a/1/key.json'),JSON.stringify({X:'wrong',Y:'wrong'}));
  await assert.rejects(evaluate(options,{runner:async request=>{
   if(request.condition!=='judge')return fake(request);
   active++;await new Promise(r=>setImmediate(r));const result=await fake(request);active--;return result;
  }}),/key mismatch/);
  assert.equal(active,0,'must not leave workers writing after output unlock');
+});
+
+test('engine selection is explicit and Claude answers can use a separate Codex judge',async t=>{
+ const {options}=fixture(t);options.runs=1;options.engine='claude';options.judgeEngine='codex';
+ const calls=[];const fake=fakeRunner([]);
+ const runner=async request=>{
+  calls.push(request);
+  if(request.condition==='judge')return fake(request);
+  const file=join(request.skillsRoot,request.skill,'SKILL.md');
+  const events=request.condition==='skill'?[
+   {type:'assistant',message:{content:[{type:'tool_use',id:'r',name:'Read',input:{file_path:file}}]}},
+   {type:'user',message:{content:[{type:'tool_result',tool_use_id:'r',content:readFileSync(file,'utf8')}]}},
+  ]:[];
+  events.unshift({type:'system',subtype:'init',tools:['Read'],skills:[],mcp_servers:[]});
+  events.push({type:'result',subtype:'success',is_error:false,result:'Concrete answer'});
+  return {exitCode:0,answer:'Concrete answer',events:events.map(JSON.stringify).join('\n'),stderr:''};
+ };
+ const result=await evaluate(options,{runner});
+ assert.equal(result.validRuns,1);assert.equal(result.engine,'claude');assert.equal(result.judgeEngine,'codex');
+ assert.deepEqual(calls.map(c=>c.engine),['claude','claude','codex']);
+ assert.match(calls[1].prompt,/Read tool/);assert.doesNotMatch(calls[1].prompt,/cat --/);
+ await assert.rejects(evaluate({...options,engine:'codex'},{runner}),/mismatch|changed/i);
+ const args=['--skills-root','source','--skill','demo','--out','result','--engine','claude','--judge-engine','codex'];
+ assert.equal(parseArgs(args).engine,'claude');
+ assert.throws(()=>parseArgs([...args,'--engine','unknown']),/engine/i);
+});
+
+test('model choices are recorded, passed to runners and cannot reuse a differently configured checkpoint',async t=>{
+ const {options}=fixture(t);options.runs=1;options.model='answer-model';options.judgeModel='judge-model';
+ const calls=[];await evaluate(options,{runner:fakeRunner(calls)});
+ assert.deepEqual(calls.map(c=>c.model),['answer-model','answer-model','judge-model']);
+ const manifest=JSON.parse(readFileSync(join(options.out,'manifest.json')));
+ assert.equal(manifest.model,'answer-model');assert.equal(manifest.judgeModel,'judge-model');
+ await assert.rejects(evaluate({...options,model:'other'},{runner:fakeRunner([])}),/mismatch|changed/i);
+ const args=codexArgs({skill:'demo',cwd:'/empty',model:'answer-model'},'/out');
+ assert.equal(args[args.indexOf('--model')+1],'answer-model');
+ const parsed=parseArgs(['--skills-root','source','--skill','demo','--out','result','--model','answer-model','--judge-model','judge-model']);
+ assert.equal(parsed.model,'answer-model');assert.equal(parsed.judgeModel,'judge-model');
+});
+
+test('Codex disables every known custom plugin alias of the evaluated skill',()=>{
+ const args=codexArgs({skill:'demo',cwd:'/empty'},'/out');
+ const config=args.find(a=>a.startsWith('skills.config='));
+ for(const prefix of ['security-and-compliance','engineering-delivery','software-architecture','azure-architecture-and-assurance','agent-development-and-mcp'])assert.ok(config.includes(`name="${prefix}:demo",enabled=false`),prefix);
+});
+
+test('a case prefix selects a frozen study subset and refuses an empty selection',async t=>{
+ const {options}=fixture(t);options.runs=1;options.casePrefix='study-';
+ const source=join(options.casesRoot,'demo/a.json');
+ writeFileSync(join(options.casesRoot,'demo/study-one.json'),readFileSync(source));
+ const calls=[];const summary=await evaluate(options,{runner:fakeRunner(calls)});
+ assert.deepEqual(summary.caseIds,['study-one']);assert.equal(calls.length,3);
+ await assert.rejects(evaluate({...options,casePrefix:'missing-'},{runner:fakeRunner([])}),/No cases/);
+ assert.equal(parseArgs(['--skills-root','source','--skill','demo','--out','result','--case-prefix','study-']).casePrefix,'study-');
+});
+
+test('runtime versions are captured without live commands in tests and locked into resumes',async t=>{
+ const {inspectRuntime}=await import('../skill-eval/runtimes.mjs');
+ assert.equal(inspectRuntime('claude',{exec:(command,args)=>{assert.equal(command,'claude');assert.deepEqual(args,['--version']);return '2.1.test\n';}}),'2.1.test');
+ const {options}=fixture(t);options.runs=1;options.runtimeVersions={codex:'test-1'};
+ await evaluate(options,{runner:fakeRunner([])});
+ const manifest=JSON.parse(readFileSync(join(options.out,'manifest.json')));
+ assert.deepEqual(manifest.runtimeVersions,{codex:'test-1'});
+ const summary=JSON.parse(readFileSync(join(options.out,'summary.json')));
+ assert.deepEqual(summary.runtimeVersions,manifest.runtimeVersions);
+ await assert.rejects(evaluate({...options,runtimeVersions:{codex:'test-2'}},{runner:fakeRunner([])}),/mismatch|changed/i);
+});
+
+test('effort is explicitly passed and recorded for both answer and judge',async t=>{
+ const {options}=fixture(t);options.runs=1;options.effort='medium';options.judgeEffort='high';
+ const calls=[];await evaluate(options,{runner:fakeRunner(calls)});
+ assert.deepEqual(calls.map(c=>c.effort),['medium','medium','high']);
+ const summary=JSON.parse(readFileSync(join(options.out,'summary.json')));
+ assert.equal(summary.effort,'medium');assert.equal(summary.judgeEffort,'high');
+ const args=codexArgs({skill:'demo',cwd:'/empty',effort:'medium'},'/out');
+ assert.ok(args.includes('model_reasoning_effort="medium"'));
+ assert.equal(parseArgs(['--skills-root','source','--skill','demo','--out','result','--effort','medium','--judge-effort','high']).judgeEffort,'high');
+});
+
+test('new evaluations refuse a nonempty output folder without a manifest',async t=>{
+ const {options}=fixture(t);mkdirSync(options.out);writeFileSync(join(options.out,'report.md'),'stale report');const calls=[];
+ await assert.rejects(evaluate(options,{runner:fakeRunner(calls)}),/nonempty|fresh/i);
+ assert.equal(calls.length,0);assert.equal(readFileSync(join(options.out,'report.md'),'utf8'),'stale report');
+});
+test('resumes reject a report that disagrees with the recorded summary',async t=>{
+ const {options}=fixture(t);options.runs=1;await evaluate(options,{runner:fakeRunner([])});
+ writeFileSync(join(options.out,'report.md'),'stale report');const calls=[];
+ await assert.rejects(evaluate(options,{runner:fakeRunner(calls)}),/report.*mismatch/i);
+ assert.equal(calls.length,0);
 });

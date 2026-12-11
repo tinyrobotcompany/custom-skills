@@ -61,3 +61,30 @@ test('read evidence rejects pipelines, extra operands and shell expansions',()=>
  const file='/tmp/root/clean-code/SKILL.md';
  for(const command of [`cat -- "${file}" | tee /tmp/out`,`cat -- "${file}" /other/SKILL.md`,`cat -- "${file}"\nls`,`env cat -- "${file}"`,`cat -- "${file}" &`]) assert.equal(readEvidence(event(command),file,'skill content'),false,command);
 });
+
+test('reports identify the answer and judge engines and comparisons reject mixed engines',()=>{
+ const summary={...summarize('demo',[decode(judgment,assignment(1),'case',1)],[],['case']),engine:'claude',judgeEngine:'codex'};
+ assert.match(report(summary),/Claude answers; Codex judge/);
+ assert.doesNotMatch(report(summary),/not.*evidence of Claude performance/);
+ assert.throws(()=>compare(summary,{...summary,engine:'codex'}),/engine/i);
+ assert.throws(()=>compare(summary,{...summary,judgeEngine:'claude'}),/engine/i);
+});
+
+test('baseline detection covers all namespaced plugin copies',async()=>{
+ const {loadedSkill}=await import('../skill-eval/events.mjs');
+ assert.equal(loadedSkill(event('cat /skills/engineering-delivery:clean-code/SKILL.md'),'clean-code'),true);
+ assert.equal(loadedSkill(event('cat /skills/software-architecture:clean-code/references/tests.md'),'clean-code'),true);
+});
+
+test('blind judge does not treat absent execution logs as proof that source reads were fabricated',async()=>{
+ const {judgePrompt}=await import('../skill-eval/prompts.mjs');
+ assert.match(judgePrompt(sample,'answer X','answer Y'),/do not receive.*logs/i);
+ assert.match(judgePrompt(sample,'answer X','answer Y'),/do not.*false solely/i);
+});
+
+test('before/after comparisons reject all changed runtime identity fields',()=>{
+ const summary={...summarize('demo',[decode(judgment,assignment(1),'case',1)],[],['case']),engine:'claude',judgeEngine:'codex',model:'answer',judgeModel:'judge',effort:'medium',judgeEffort:'high',runtimeVersions:{claude:'1',codex:'2'}};
+ for(const key of ['model','judgeModel','effort','judgeEffort','runtimeVersions']){
+  assert.throws(()=>compare(summary,{...summary,[key]:key==='runtimeVersions'?{claude:'new',codex:'2'}:'changed'}),/identity|model|effort|version/i,key);
+ }
+});
