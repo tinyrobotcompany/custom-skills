@@ -116,6 +116,20 @@ The publisher preflights every package, measures each complete Git diff, then pu
 
 ## Measuring whether a skill helps
 
+The harness supports both Codex and Claude answer runs. Codex remains the default blind judge, so the same judge configuration can be used for both agents. To evaluate Claude explicitly:
+
+```sh
+node scripts/skill-eval.mjs --skills-root "$PWD" --skill branch-discipline \
+  --engine claude --judge-engine codex --runs 3 --concurrency 1 \
+  --out .artifacts/skill-eval/claude-branch-discipline
+```
+
+Use `--model`, `--judge-model`, `--effort` and `--judge-effort` to pin the answer and judge configurations. If omitted, each CLI uses its defaults. The manifest records these choices and both CLI versions; Claude's raw result also records resolved model usage. For a preregistered subset, `--case-prefix study-` selects only matching case IDs and fails if none match. Record and retain the exact source revision and case set used for a study.
+
+Claude uses its normal authenticated CLI session, disables automatic skills, exposes only the `Read` tool for answer runs, disables MCP connections and denies interactive permission requests. The treatment must read the exact requested file through `Read`, with the complete contents evidenced in JSON events. Claude judges have no ordinary tools available. Codex disables the target skill's standalone name and all five custom-plugin aliases. Neither adapter bypasses permissions. Both preserve raw event streams; error events, including recovered rate-limit errors, invalidate a run rather than being silently scored.
+
+Protocol 3 adds runtime isolation/evidence handling for Claude, engine/model/effort/version checkpoint identity, and judge guidance that missing tool logs alone do not prove a source-reading claim false. Use fresh output folders; protocol 2 results remain historical evidence and cannot resume under protocol 3. Before/after comparison requires the same answer and judge engines. These text-output measurements do not establish automatic activation, production execution or performance of a different agent.
+
 `scripts/skill-eval.mjs` measures **Codex answers with an explicitly loaded skill versus Codex answers without that skill**, using an independent Codex invocation as a blind judge. It does not evaluate Claude's performance. The cases in `evals/<skill>/<case-id>.json` and [authoring rubric](docs/skill-rubric.md) are shared resources for improving skills consumed by both Claude and Codex; repeat evaluation in each intended runtime before claiming cross-agent benefit.
 
 Use Node.js 22 and an authenticated Codex CLI. No npm dependencies are required. From the repository or its worktree:

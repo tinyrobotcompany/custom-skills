@@ -1,9 +1,10 @@
 const fixed = value => value === null ? '—' : value.toFixed(2);
 const signed = value => value === null ? '—' : `${value >= 0 ? '+' : ''}${fixed(value)}`;
 const safe = value => String(value).replaceAll('|','\\|').replaceAll('\n',' ');
+const engineName = value => value === 'claude' ? 'Claude' : 'Codex';
 export function report(summary) {
   const lines = [
-    '# Skill evaluation (Codex answers; Codex judge)', '',
+    `# Skill evaluation (${engineName(summary.engine)} answers; ${engineName(summary.judgeEngine)} judge)`, '',
     '| Skill | Valid pairs | With skill | Without | Difference | Won / tied / lost | Overall with / without | Verdict |',
     '|---|---:|---:|---:|---:|---|---|---|',
     `| ${summary.skill} | ${summary.validRuns} | ${fixed(summary.skillPoints)} / ${fixed(summary.maxPoints)} | ${fixed(summary.baselinePoints)} | ${signed(summary.delta)} | ${summary.wins} / ${summary.ties} / ${summary.losses} | ${fixed(summary.skillOverall)} / ${fixed(summary.baselineOverall)} | ${summary.verdict} |`, '',
@@ -18,10 +19,11 @@ export function report(summary) {
       `  - Wrong or harmful with: ${run.skillWrong.map(safe).join('; ') || 'none reported'}. Without: ${run.baselineWrong.map(safe).join('; ') || 'none reported'}.`);
   }
   for (const invalid of summary.invalid) lines.push(`- Invalid ${invalid.caseId}, run ${invalid.run}: ${safe(invalid.reason)}.`);
-  lines.push('', 'Explicit loading only; not a trigger test. Small samples and a Codex judge are not independent validation or evidence of Claude performance. Global instructions and other enabled skills remain part of the environment.');
+  lines.push('', 'Explicit loading only; not a trigger test. Small samples and an automated judge are not independent validation. Results apply only to the recorded answer engine and environment; do not generalize to another agent. Global instructions remain part of the environment.');
   return lines.join('\n')+'\n';
 }
 export function compare(before, after) {
+  if((before.engine??'codex')!==(after.engine??'codex') || (before.judgeEngine??'codex')!==(after.judgeEngine??'codex'))throw Error('Compare requires the same answer and judge engines');
   if (before.skill !== after.skill || JSON.stringify(before.caseIds) !== JSON.stringify(after.caseIds)) throw Error('Compare requires the same skill and case IDs');
   if (before.caseHash && after.caseHash && before.caseHash !== after.caseHash) throw Error('Cases changed; scores are not comparable');
   const metrics = [['With skill',before.skillPoints,after.skillPoints],['Without skill',before.baselinePoints,after.baselinePoints],['Skill advantage',before.delta,after.delta],['Overall with',before.skillOverall,after.skillOverall],['Overall without',before.baselineOverall,after.baselineOverall]];

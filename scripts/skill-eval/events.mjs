@@ -34,6 +34,6 @@ export function loadedSkill(raw, skill) {
   return parseEvents(raw).some(event => {
     const item=event.item;
     return event.type==='item.completed' && item?.type==='command_execution' && item.exit_code===0 &&
-      [skill,'security-and-compliance:'+skill].some(name => (item.command ?? '').includes(`/${name}/`));
+      new RegExp('/(?:[^/\\s]+:)?'+skill+'/').test(item.command ?? '');
   });
 }
