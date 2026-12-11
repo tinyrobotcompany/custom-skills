@@ -1,0 +1,41 @@
+{
+  "task": "Assess only Regulation (EU) 2024/1689 as originally enacted, as at 1 September 2025; exclude later amendments. Write a GPAI obligations memo for a provider releasing an openly licensed general-purpose model after 2 August 2025. Weights and architecture are public, but training data are not. The provider claims open source removes all obligations. It is unknown whether the model has systemic risk. Distinguish model from downstream systems, analyze the open-source exception, copyright/training-summary duties, systemic-risk uncertainty and next evidence. Do not infer exemption solely from a repository license.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Distinguishes GPAI model obligations from downstream AI-system classification.",
+      "authority": "EU AI Act Arts 3, 51-53; https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Checks the actual conditions and limited scope of the open-source exception.",
+      "authority": "EU AI Act Art 53(2); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Retains the applicable copyright policy requirement.",
+      "authority": "EU AI Act Art 53(1)(c); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Retains the applicable public training-content summary requirement.",
+      "authority": "EU AI Act Art 53(1)(d); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Treats systemic-risk status as an evidence question and recognizes its effect on exceptions/additional duties.",
+      "authority": "EU AI Act Arts 51, 53(2), 55; https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Uses the specified placement date and historical applicability provisions.",
+      "authority": "EU AI Act Arts 111 and 113; https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    }
+  ]
+}

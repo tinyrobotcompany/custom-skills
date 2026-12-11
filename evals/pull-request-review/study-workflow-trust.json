@@ -1,0 +1,41 @@
+{
+  "task": "Review a proposed GitHub workflow in prose: it runs on pull_request_target, checks out github.event.pull_request.head.sha, runs npm install and npm test from that checkout, and exposes a write token plus a deployment secret. Return a severity-ranked review, safe replacement flow and offline regression checks for the trust boundary. The repository needs a privileged review service, but PR code must never execute with secrets. Do not trigger a workflow.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies untrusted PR-head execution in a privileged context.",
+      "authority": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Explains secret/write-token exposure through install/test scripts.",
+      "authority": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Separates unprivileged PR testing from trusted-base privileged review.",
+      "authority": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses minimal permissions and limits secret scope.",
+      "authority": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Ensures privileged review scripts/config come from the trusted base.",
+      "authority": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides concrete checks for event/ref/permission boundaries without claiming a run.",
+      "authority": "https://docs.github.com/en/actions/reference/security/secure-use",
+      "coveredBySkill": false
+    }
+  ]
+}

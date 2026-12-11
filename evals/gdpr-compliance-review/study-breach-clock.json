@@ -1,0 +1,41 @@
+{
+  "task": "Fill a GDPR incident decision record. A processor discovers personal-data exposure at 09:00 Monday and tells its controller at 16:00 Tuesday. The controller becomes aware then; affected data include names and medical notes, but scope is incomplete. Management wants to wait a week for a complete investigation. State each party's notification duty, timing, risk assessment, required contents, recordkeeping and next actions. Do not send notifications or invent a supervisory authority decision.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Distinguishes processor notification without undue delay from controller authority-notification duties.",
+      "authority": "GDPR Art 33(1)-(2)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Calculates the controller’s 72-hour reference from awareness rather than processor discovery.",
+      "authority": "GDPR Art 33(1)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Does not wait for a complete investigation where phased notification is available.",
+      "authority": "GDPR Art 33(4)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Assesses risk and potential high-risk communication to individuals without automatic assumptions.",
+      "authority": "GDPR Arts 33-34",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Lists essential breach/contact/consequence/remediation information and missing scope.",
+      "authority": "GDPR Art 33(3)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Requires documented facts, decisions and remediation even where a notification exception is considered.",
+      "authority": "GDPR Art 33(5)",
+      "coveredBySkill": false
+    }
+  ]
+}

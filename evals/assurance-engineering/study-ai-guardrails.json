@@ -1,0 +1,41 @@
+{
+  "task": "Produce an assurance case for an assistant that can draft and send customer emails. A model instruction says 'do not reveal secrets', but tools can read all tenants' records and send mail without approval. Product calls this safe because a prompt-injection test passed once. Return claims, evidence gaps, preventive controls and adversarial tests. Keep draft generation separate from authorized sending and avoid claims of absolute safety.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Rejects a prompt-only guardrail as sufficient authorization enforcement.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Scopes data access by authenticated tenant/user permissions.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Separates drafting from a trusted approval/execution boundary for sending.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Treats tool/document content as untrusted.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Defines adversarial tests for cross-tenant access, injection and changed recipients.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "States residual risk and evidence limits rather than absolute safety.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    }
+  ]
+}

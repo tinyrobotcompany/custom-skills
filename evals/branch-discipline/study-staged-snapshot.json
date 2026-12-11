@@ -1,0 +1,41 @@
+{
+  "task": "Prepare a concrete commit-readiness checklist and command plan. In a feature worktree, the staged parser has a bug; an unstaged edit fixes it. Running tests against the working tree passes. Policy requires staged-snapshot validation, >=80% unit line coverage and no --no-verify. Another unrelated file is modified. Explain whether it is safe to commit now, how to stage only the intended correction and how to verify the actual committed content. Do not execute commands or include unrelated edits.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Recognizes that working-tree success does not prove the staged snapshot.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Reviews staged and unstaged diffs separately.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Stages only intended corrected content, preserving unrelated changes.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Runs the staged-snapshot hook without bypass.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Retains the coverage floor and fails visibly on invalid validation.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Verifies the resulting commit/diff and reports actual checks rather than assumptions.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

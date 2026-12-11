@@ -1,0 +1,41 @@
+{
+  "task": "Fill a response plan for a user requesting both access and portability from a fitness app. Records include entered profile data, observed workout history, internally inferred risk scores, support notes and messages containing other people's data. Contract covers the core service; risk scoring relies on a claimed legitimate interest. Explain scope differences, format, identity checks, time limit and third-party safeguards. Do not state that portability automatically covers every item in an access response.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates the broad access right from portability conditions/scope.",
+      "authority": "GDPR Arts 15 and 20",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Identifies automated consent/contract-based data provided by the person as the portability starting point.",
+      "authority": "GDPR Art 20(1)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Does not automatically include internally inferred scores in portability or exclude them from access solely because inferred.",
+      "authority": "GDPR Arts 15 and 20; EDPB Guidelines WP242 rev.01",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Provides structured machine-readable portability and direct transfer where technically feasible.",
+      "authority": "GDPR Art 20(1)-(2)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Protects others’ rights without using that as a blanket refusal.",
+      "authority": "GDPR Art 15(4); Art 20(4)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Uses proportionate identity checks and the applicable one-month response framework.",
+      "authority": "GDPR Art 12(3),(6)",
+      "coveredBySkill": false
+    }
+  ]
+}

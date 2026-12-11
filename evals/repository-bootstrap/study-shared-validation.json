@@ -1,0 +1,41 @@
+{
+  "task": "Design concrete shell/Node 22 pseudocode and a test matrix for repository validation. Policy: one scripts/test.sh command is used by hooks and CI; hooks validate staged content; unit line coverage >=80% per component; selected suites finding zero tests fail; fast offline integration tests run locally; no Python or new dependencies. The repository has Node and .NET components. Include tool-missing and partially staged failure cases. Do not claim installed hooks are verified without running them.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses one shared validation entry point for hook and CI.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Validates staged content rather than only the working tree.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Enforces the coverage floor independently for each component.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Fails on missing tools and zero discovered tests.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Includes fast offline integration checks without live credentials.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides a failure-oriented test matrix and honest installation/verification status.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

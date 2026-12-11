@@ -1,0 +1,41 @@
+{
+  "task": "Plan and show tests for refactoring this legacy TypeScript function: function fee(items:number,urgent:boolean){return items===0?0:urgent?5+items:2+items}. Existing behavior must be preserved, including fee(0,true)=0. A developer wants to simplify it to (urgent?5:2)+items immediately. Return characterization tests, the failing regression that catches that change, a safe refactor and an explanation of what is not yet specified about negative/noninteger inputs. Do not silently add new validation rules.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Captures zero-item behavior for both urgency values.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Captures nonzero urgent and ordinary fees.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Demonstrates why the proposed simplification changes behavior.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Refactors while preserving all specified cases.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Separates unspecified input policy from a behavior-preserving refactor.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Uses deterministic assertions without coupling tests to internal implementation.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    }
+  ]
+}
