@@ -27,3 +27,9 @@ test('five evaluated skills each retain three short hard cases with observable c
   }
  }
 });
+test('repository hard cases include their governing constraints without a local-file dependency',()=>{
+ for(const entry of loadCases(root,'repository-bootstrap').filter(c=>c.id.startsWith('hard-'))){
+  assert.doesNotMatch(entry.task,/~\/\.codex/);
+  for(const point of entry.checklist)assert.doesNotMatch(point.authority,/^~\//);
+ }
+});

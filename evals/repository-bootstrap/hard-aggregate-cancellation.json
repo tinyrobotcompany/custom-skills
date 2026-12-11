@@ -1,52 +1,52 @@
 {
-  "task": "Design concrete GitHub Actions YAML and test cases for a repository following ~/.codex/AGENTS.md. Components are Node tooling and a .NET backend. Cheap checks always run; backend is path-filtered. An aggregate currently says 'success' whenever backend.result != 'failure', so canceled and unexpectedly skipped selected jobs pass. Both push and pull_request publish CI Required on the same PR head. Produce a trigger/job/check-name matrix and an aggregate decision table covering selected, unselected, canceled and missing results. Keep exactly five required check names and the visible budget. Use placeholders clearly labelled for action SHAs if not verified; do not invent SHA evidence or run workflows.",
+  "task": "Design concrete GitHub Actions YAML and deterministic test cases for a Node 22 tooling/.NET backend repository. Policy: Required checks are exactly Branch Name, PR Title (Conventional Commits), CI Required, Security Audit Required and Codex Review. At most eight checks on typical PRs and ten on any PR, counting skipped jobs and the CodeQL summary. Fold detection into steps. CI/security aggregates pass only when every selected child succeeds. Cheap repository/security checks run on docs-only changes; expensive components are path-filtered, with unknown paths selecting conservatively. Feature pushes and PRs must not publish duplicate check names on the same head.\n\nThe current aggregate passes whenever backend.result != 'failure', so canceled and unexpectedly skipped selected jobs pass. Both push and pull_request publish CI Required. Produce a trigger/job/check-name matrix, executable aggregate logic that runs after unsuccessful dependencies, and a decision table covering selected, unselected, canceled and missing results. Include test cases for cancellation, selection and unknown paths. Preserve existing tests, coverage and security gates; CodeQL applies to both supported code languages. Use clearly labelled action-SHA placeholders if not verified; do not invent SHA evidence or run workflows.",
   "checklist": [
     {
       "id": "P1",
       "point": "A selected canceled or unexpectedly skipped/missing child makes the aggregate fail.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P2",
       "point": "An intentionally unselected component can pass without running expensive work.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P3",
       "point": "Cheap repository/security checks still run on docs-only changes.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P4",
       "point": "Avoids duplicate identically named PR-head checks from push and pull_request.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P5",
       "point": "Names exactly Branch Name, PR Title (Conventional Commits), CI Required, Security Audit Required and Codex Review as required.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P6",
       "point": "Counts all visible jobs/checks including skipped/CodeQL summary within the stated budget.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P7",
       "point": "Includes executable aggregate logic with always-style execution and explicit success checks, not only prose.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P8",
       "point": "Provides deterministic cancellation/selection/unknown-path tests and preserves existing gates.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     }
   ]

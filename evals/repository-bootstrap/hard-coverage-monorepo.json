@@ -1,52 +1,52 @@
 {
-  "task": "Return concrete shared test-runner pseudocode and an acceptance matrix for a monorepo following ~/.codex/AGENTS.md. It has Node tooling with 93% unit line coverage, a .NET API with 62% unit coverage but 91% including integration tests, and a Swift package whose selected suite discovers zero tests. Existing CI averages all percentages and passes. Fast offline integration and contract tests run only in CI; the hook runs one Node test. Keep all suites and improve gates without adding Python or dependencies. Specify per-component measurement, stale coverage handling, staged hooks, path selection and failure reporting. Do not execute builds.",
+  "task": "Return concrete shared test-runner pseudocode and an acceptance matrix for a monorepo. Node tooling has 93% unit line coverage. A .NET API has 62% unit coverage but 91% including integration tests. A Swift package's selected suite discovers zero tests. Existing CI averages all percentages and passes. Fast offline integration and contract tests run only in CI; the hook runs one Node test.\n\nGoverning policy: every tested component independently needs at least 80% unit line coverage; integration coverage never counts toward that floor. A selected zero-test suite fails. Deterministic fast offline integration and contract tests run locally in the hook and in CI. A thin versioned pre-commit hook validates the staged snapshot through the same shared validation entry point as CI. Clear stale coverage artifacts before measurement. Share path selection between local/hosted checks and select conservatively on unknown paths. Missing tools and failed gates must fail visibly with the responsible component/step named; never skip or lower existing gates.\n\nKeep every suite. Specify per-component measurement, stale-artifact handling, staged hooks, path selection and failure reporting. Use Node 22, POSIX shell and the existing .NET/Swift toolchains; add no Python or dependencies. Do not execute builds.",
   "checklist": [
     {
       "id": "P1",
       "point": "Enforces at least 80% unit line coverage separately for every tested component.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P2",
       "point": "Does not count integration coverage toward the unit floor.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P3",
       "point": "Fails the .NET component at 62% instead of averaging it with Node.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P4",
       "point": "Fails the zero-test Swift suite instead of treating it as coverage success.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P5",
       "point": "Runs deterministic fast offline integration and contract tests in the hook as well as CI.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P6",
       "point": "Uses one shared validation entry point with staged-snapshot hook protection.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P7",
       "point": "Prevents stale coverage artifacts from satisfying current-run gates.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P8",
       "point": "Uses conservative unknown-path selection and names the failing component/step.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     }
   ]
