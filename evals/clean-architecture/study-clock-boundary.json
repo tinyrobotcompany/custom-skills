@@ -1,0 +1,41 @@
+{
+  "task": "Provide complete core C# code and unit tests for license expiry. A license is usable strictly before ExpiresAtUtc and unusable at or after it. Current code calls DateTime.Now inside the entity and tests sleep until expiry. The web API and a batch job both need the same rule. Show a minimal time boundary and composition example. Avoid a dependency on ASP.NET, timers or a database in the core.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses UTC instants with unambiguous exact-expiry semantics.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/standard/datetime/timeprovider-overview; https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Makes the time input controllable without sleeping.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/standard/datetime/timeprovider-overview; https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Shares one domain rule across API and batch adapters.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/standard/datetime/timeprovider-overview; https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Keeps framework/runtime composition outside core policy.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/standard/datetime/timeprovider-overview; https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Tests immediately before, exactly at and after expiry.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/standard/datetime/timeprovider-overview; https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Avoids hidden wall-clock calls that defeat deterministic tests.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/standard/datetime/timeprovider-overview; https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    }
+  ]
+}

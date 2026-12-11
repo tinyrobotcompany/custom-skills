@@ -1,0 +1,41 @@
+{
+  "task": "Write Node 22 worker pseudocode and a shutdown test plan. Deployment sends SIGTERM and allows 30 seconds before termination. The worker polls jobs, logs only to a local file and keeps accepting new jobs during shutdown. Jobs take 5-60 seconds and the queue supports visibility timeouts. Specify readiness, intake stopping, in-flight work, acknowledgment/requeue, logging and process exit behavior. Do not claim every 60-second job can finish in 30 seconds.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Stops new intake and marks the instance unavailable for new work.",
+      "authority": "https://12factor.net/disposability",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Uses a bounded drain deadline shorter than forced termination.",
+      "authority": "https://12factor.net/disposability",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Leaves unfinished jobs retriable rather than acknowledging them.",
+      "authority": "https://12factor.net/disposability",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Handles completed jobs and duplicate delivery safely.",
+      "authority": "https://12factor.net/disposability",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Emits logs as a stream rather than depending on a local retained file.",
+      "authority": "https://12factor.net/logs",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests short completion and over-deadline work without promising impossible drain times.",
+      "authority": "https://12factor.net/disposability",
+      "coveredBySkill": false
+    }
+  ]
+}

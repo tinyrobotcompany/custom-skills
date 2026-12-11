@@ -1,0 +1,41 @@
+{
+  "task": "Refactor this TypeScript function and supply the full code plus tests. Preserve behavior: a member gets 10% off, then a fixed coupon is subtracted, and the total is floored at zero. Unknown customer kinds get no discount. Inputs are integer cents and nonnegative. Current code: function price(cents:number,kind:string,coupon:number){let x=cents;if(kind==='member')x=Math.round(x*.9);x=x-coupon;if(x<0)x=0;console.log(kind,x);return x}. Remove logging from the calculation and make the result easy to test. We have only these two customer kinds and no plugin requirement. Explain the smallest justified structure.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Preserves discount-before-coupon ordering.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Preserves rounding and zero-floor behavior.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Keeps the calculation free of logging or other side effects.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses clear domain names rather than unexplained intermediate values.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Avoids speculative factories/plugins for the two-case requirement.",
+      "authority": "https://martinfowler.com/bliki/Yagni.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides executable boundary tests, including rounding and coupon exceeding price.",
+      "authority": "https://refactoring.com/catalog/",
+      "coveredBySkill": false
+    }
+  ]
+}

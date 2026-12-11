@@ -1,0 +1,41 @@
+{
+  "task": "Review and replace this HTML interaction with complete HTML/CSS/JavaScript and a findings list: <div onclick=\"openPanel()\">Delete account</div><div id=\"panel\" style=\"display:none\"><h2>Confirm</h2><span onclick=\"removeAccount()\">Yes</span><span onclick=\"closePanel()\">No</span></div>. Requirements: keyboard operation, meaningful accessible name, focus moved into the open dialog and restored to the opener, Escape cancellation, background not interactive while modal, and a clearly explained irreversible action. Use native dialog if suitable. Do not execute deletion; inject a callback.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses semantic keyboard-operable buttons.",
+      "authority": "https://www.w3.org/TR/WCAG22/#keyboard",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Gives the dialog an accessible name and explicit consequences.",
+      "authority": "https://www.w3.org/TR/WCAG22/#name-role-value",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Moves initial focus to a safe useful control.",
+      "authority": "https://www.w3.org/TR/WCAG22/#focus-order",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Prevents background interaction while modal.",
+      "authority": "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Handles Escape cancellation and restores opener focus.",
+      "authority": "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Separates the injected deletion action from cancellation and supplies full replacement code.",
+      "authority": "https://www.w3.org/TR/WCAG22/#error-prevention-legal-financial-data",
+      "coveredBySkill": false
+    }
+  ]
+}

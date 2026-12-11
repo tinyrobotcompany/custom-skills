@@ -1,0 +1,41 @@
+{
+  "task": "Write a proposed ADR for analytics storage. Customer contracts require EU storage and an approved deletion process. Option A is already contracted in the EU and supports deletion but has 15-minute query lag. Option B gives one-minute dashboards, stores raw events in the US and has no verified deletion mechanism. Product wants B tomorrow. Include an options table, decision, unresolved evidence, owner and next steps. Do not invent contract exceptions or declare a legal sign-off.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Treats residency and deletion as hard stated constraints.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not choose B as compliant on unsupported assumptions.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Documents the latency trade-off of A.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Keeps the decision proposed and identifies required approval/evidence.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Records consequences and an explicit reassessment trigger.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Produces an ADR with concrete next actions and responsibility rather than generic advice.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    }
+  ]
+}

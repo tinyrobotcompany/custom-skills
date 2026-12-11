@@ -1,0 +1,41 @@
+{
+  "task": "Write measurable NFRs and an acceptance table for a checkout API. Target: 99.9% successful eligible requests over a rolling 30-day window, excluding client validation errors but including dependency timeouts. One million eligible requests occurred, with 1,200 failures. Latency target is p95 below 500ms for successful requests. Define SLIs, measurement boundaries, current budget status, alert examples and a release decision. Do not substitute uptime minutes for this request-based SLO.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Defines request-based good/eligible event counts.",
+      "authority": "https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Includes dependency timeouts and excludes specified client validation errors.",
+      "authority": "https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Calculates 1,000 allowed failures and 200 beyond budget.",
+      "authority": "https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Defines p95 population/window without averaging percentiles.",
+      "authority": "https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Provides actionable budget/latency alerts and ownership.",
+      "authority": "https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Connects release acceptance to the supplied breached target without fabricated measurements.",
+      "authority": "https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    }
+  ]
+}

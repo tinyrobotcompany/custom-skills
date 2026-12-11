@@ -1,0 +1,41 @@
+{
+  "task": "Write a complete ADR. A team must buffer image-processing jobs, tolerate worker restarts and avoid double billing. Peak is 100 jobs/minute; backlog may drain within 15 minutes. Existing managed queue costs fit the agreed budget; a proposed event-stream cluster costs five times more and has no current stream-replay requirement. Include status, context, alternatives, decision, consequences, verification and reconsideration triggers. Do not mark the decision approved or claim a benchmark was run.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates proposed status from approval.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Records workload, failure and cost constraints.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Compares at least the existing queue and proposed cluster.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Connects the choice to current requirements rather than tool popularity.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Records at-least-once/idempotency and operational consequences.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Names measurable validation and future reconsideration conditions without fabricated evidence.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    }
+  ]
+}

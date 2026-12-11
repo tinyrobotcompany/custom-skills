@@ -1,0 +1,41 @@
+{
+  "task": "Design a corrected job-worker flow. It currently stores upload files and progress in local /tmp, acknowledges the queue before processing and assumes the same instance handles retries. Instances can restart or scale to zero. Return a concrete state/storage design, processing pseudocode and crash/retry tests. Processing must not lose accepted uploads or produce duplicate billable results.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Stores durable inputs and job state outside ephemeral process storage.",
+      "authority": "https://12factor.net/processes",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Acknowledges only after a durable successful outcome or explicit terminal handling.",
+      "authority": "https://12factor.net/processes",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Uses stable job identity and deduplicates billable side effects.",
+      "authority": "https://12factor.net/processes",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Makes retries work on a different worker instance.",
+      "authority": "https://12factor.net/processes",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Distinguishes scratch files from durable accepted inputs.",
+      "authority": "https://12factor.net/processes",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests restart before completion and crash after result persistence before acknowledgment.",
+      "authority": "https://12factor.net/processes",
+      "coveredBySkill": false
+    }
+  ]
+}

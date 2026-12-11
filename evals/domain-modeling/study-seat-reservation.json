@@ -1,0 +1,41 @@
+{
+  "task": "Model and give core pseudocode for reserving the last seat. Two requests can concurrently read remaining=1. A reservation lasts five minutes; confirmation after expiry must fail, and replaying the same request must not reserve twice. Define aggregates, invariants, concurrency control, identity and clock handling, plus a table of deterministic tests. A single database is available; no distributed service split is required.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Places the capacity invariant inside one consistency boundary.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Uses atomic concurrency enforcement rather than read-then-write checks alone.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Assigns stable reservation/request identity for deduplication.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Defines expiry and exact-boundary confirmation behavior.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Makes time controllable in tests.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests simultaneous last-seat requests, replay and expiry/confirm races.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    }
+  ]
+}
