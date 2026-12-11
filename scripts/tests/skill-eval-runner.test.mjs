@@ -127,7 +127,9 @@ test('CLI live path remains injectable and refuses CI execution',async t=>{
 test('an integrity error waits for already-started workers before releasing the output lock',async t=>{
  const {options}=fixture(t);options.runs=2;
  const fake=fakeRunner([]);let active=0;
- mkdirSync(join(options.out,'a/1'),{recursive:true});writeFileSync(join(options.out,'a/1/key.json'),JSON.stringify({X:'wrong',Y:'wrong'}));
+ await evaluate(options,{runner:fake});
+ rmSync(join(options.out,'a/2/judge.json'));
+ writeFileSync(join(options.out,'a/1/key.json'),JSON.stringify({X:'wrong',Y:'wrong'}));
  await assert.rejects(evaluate(options,{runner:async request=>{
   if(request.condition!=='judge')return fake(request);
   active++;await new Promise(r=>setImmediate(r));const result=await fake(request);active--;return result;
@@ -210,4 +212,16 @@ test('effort is explicitly passed and recorded for both answer and judge',async 
  const args=codexArgs({skill:'demo',cwd:'/empty',effort:'medium'},'/out');
  assert.ok(args.includes('model_reasoning_effort="medium"'));
  assert.equal(parseArgs(['--skills-root','source','--skill','demo','--out','result','--effort','medium','--judge-effort','high']).judgeEffort,'high');
+});
+
+test('new evaluations refuse a nonempty output folder without a manifest',async t=>{
+ const {options}=fixture(t);mkdirSync(options.out);writeFileSync(join(options.out,'report.md'),'stale report');const calls=[];
+ await assert.rejects(evaluate(options,{runner:fakeRunner(calls)}),/nonempty|fresh/i);
+ assert.equal(calls.length,0);assert.equal(readFileSync(join(options.out,'report.md'),'utf8'),'stale report');
+});
+test('resumes reject a report that disagrees with the recorded summary',async t=>{
+ const {options}=fixture(t);options.runs=1;await evaluate(options,{runner:fakeRunner([])});
+ writeFileSync(join(options.out,'report.md'),'stale report');const calls=[];
+ await assert.rejects(evaluate(options,{runner:fakeRunner(calls)}),/report.*mismatch/i);
+ assert.equal(calls.length,0);
 });

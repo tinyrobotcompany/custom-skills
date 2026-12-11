@@ -75,6 +75,7 @@ export async function evaluate(input,{runner=runAgent,log=()=>{}}={}) {
     skillHash:skillDigest(skillDirectory),caseHash:hash(JSON.stringify(cases)),cases,
     instructions:instructionFiles.map(file=>({file,hash:existsSync(file)?hash(readFileSync(file)):null}))};
   mkdirSync(out,{recursive:true});
+  if(readdirSync(out).length&&!existsSync(join(out,'manifest.json')))throw Error('Nonempty output folder has no manifest; choose a fresh --out');
   const lock=join(out,'.running');
   mkdirSync(lock); // An existing lock refuses concurrent writers; never steal a possibly live run.
   try {
@@ -123,7 +124,10 @@ export async function evaluate(input,{runner=runAgent,log=()=>{}}={}) {
     const summary={...summarize(options.skill,runs.sort(order),invalid.sort(order),cases.map(c=>c.id)),engine:options.engine,judgeEngine:options.judgeEngine,model:manifest.model,judgeModel:manifest.judgeModel,effort:manifest.effort,judgeEffort:manifest.judgeEffort,runtimeVersions:manifest.runtimeVersions,caseHash:manifest.caseHash,skillHash:manifest.skillHash};
     const savedSummary=await checkpoint(join(out,'summary.json'),async()=>summary);
     if(JSON.stringify(savedSummary)!==JSON.stringify(summary))throw Error('Saved summary mismatch; use a fresh --out');
-    if(!existsSync(join(out,'report.md')))writeAtomic(join(out,'report.md'),report(summary));
+    const reportFile=join(out,'report.md'),expectedReport=report(summary);
+    if(existsSync(reportFile)){
+      if(readFileSync(reportFile,'utf8')!==expectedReport)throw Error('Saved report mismatch; preserve artifacts and use a fresh --out');
+    }else writeAtomic(reportFile,expectedReport);
     return summary;
   } finally { rmSync(lock,{recursive:true}); }
 }
