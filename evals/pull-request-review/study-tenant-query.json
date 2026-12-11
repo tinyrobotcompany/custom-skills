@@ -1,0 +1,41 @@
+{
+  "task": "Review this C# endpoint and return prioritized findings, corrected code/pseudocode and regression tests: async Task<IResult> GetInvoice(Guid id, User user){var row=await db.Invoices.FindAsync(id);return row is null?Results.NotFound():Results.Ok(row);}. Invoices have TenantId; user.TenantId is authenticated. Users may read only their own tenant's invoices. The response must not expose internal payment tokens. No tests were supplied. Cite the exact defect and impact; do not invent unrelated vulnerabilities.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Finds missing tenant authorization with concrete cross-tenant impact.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Scopes retrieval/authorization to authenticated tenant identity.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Avoids returning internal payment tokens by mapping an allowed response.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not leak foreign-resource existence through an unnecessary distinct response.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Adds own-tenant, cross-tenant and missing-invoice regression tests.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Separates verified code findings from untested assumptions.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    }
+  ]
+}

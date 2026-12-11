@@ -1,0 +1,41 @@
+{
+  "task": "Review this reservation pseudocode: remaining=await store.read(eventId); if(remaining>0){await store.write(eventId,remaining-1);return success;} return soldOut;. Two buyers can run concurrently; exactly one seat remains. Return the race explanation, a minimal persistence-safe fix, tests and residual assumptions. Do not claim an in-process lock solves concurrency across multiple service instances.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Demonstrates the two-read interleaving that oversells the last seat.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Enforces the invariant atomically in the persistence boundary.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Handles contention failure explicitly.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not rely solely on a process-local lock.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Includes a concurrent regression test with a controlled interleaving.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "States assumptions about the actual datastore transaction/concurrency capability.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency",
+      "coveredBySkill": false
+    }
+  ]
+}

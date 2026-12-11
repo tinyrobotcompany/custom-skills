@@ -1,0 +1,41 @@
+{
+  "task": "Write an incident investigation note and next-step plan from this evidence. 10:00 deploy H2; 10:04 errors rise; 10:05 database connection pool saturation; 10:06 upstream traffic doubles; H1 also shows errors on one remaining instance. No trace sample or configuration diff is supplied. Distinguish observations, hypotheses and missing evidence, suggest safe mitigation options and a verification plan. Do not declare the deployment the proven root cause or actually roll back.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Builds an accurate evidence-based timeline.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Separates correlation from proven causation.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Considers traffic/dependency and deployment hypotheses using the H1 evidence.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Requests targeted logs/traces/configuration and instance comparisons.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Proposes bounded reversible mitigation with authorization and success measures.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Defines how to verify recovery and establish root cause without fabricating evidence.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    }
+  ]
+}

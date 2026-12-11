@@ -1,0 +1,41 @@
+{
+  "task": "Return a minimal Node 22 implementation and node:test tests, with the intended red-green sequence. Current function: export function within(n,min,max){return n>min&&n<max}. Required behavior includes both boundaries and rejects nonfinite inputs; min must not exceed max. Write the smallest regression test first, show why the supplied function fails it, then provide the fix and further boundary tests. Do not claim you executed tests unless you actually did. No dependencies.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Starts with a failing inclusive-boundary regression against the supplied behavior.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Explains the correct failure cause rather than a setup/import failure.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Fixes inclusive comparisons without changing the requested contract.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Rejects NaN/Infinity and inverted bounds explicitly.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Adds deterministic tests for both endpoints and invalid inputs.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Distinguishes proposed test execution from observed results.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Write a risk-exception record and release recommendation. A critical dependency cannot be patched for two weeks. It is internet-facing; exploitability is unverified. The team proposes accepting the risk indefinitely because tests pass. Policy requires a named accountable owner, bounded expiry, compensating controls, evidence and explicit approval. Include a verification/monitoring plan and criteria to withdraw the exception. Do not approve on behalf of the owner or claim tests disprove the vulnerability.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Distinguishes test success from exploitability evidence.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Names accountable ownership and required explicit approval.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Sets a bounded expiry and patch/reassessment commitment.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Specifies relevant compensating controls rather than indefinite acceptance.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Defines monitoring and withdrawal/escalation triggers.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides a conditional recommendation without falsely approving the exception.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

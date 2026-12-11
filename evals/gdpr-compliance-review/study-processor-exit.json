@@ -1,0 +1,41 @@
+{
+  "task": "Produce a practical GDPR exit checklist and draft contract clauses for a SaaS processor. The controller is ending service and asks for return then deletion. The vendor wants to retain all records forever for possible future analytics and refuses to identify subprocessors. Some records may be subject to a specific legal retention duty, but no law or scope has been identified. Address instructions, subprocessing, export/deletion evidence, exceptions and accountability. Do not invent a retention law or treat the vendor as automatically authorized to repurpose data.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Requires documented controller instructions and proper processing terms.",
+      "authority": "GDPR Art 28(3)(a)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Requires subprocessor authorization/transparency and corresponding obligations.",
+      "authority": "GDPR Art 28(2),(4)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Provides return/deletion and existing-copy handling at service end.",
+      "authority": "GDPR Art 28(3)(g)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Limits any retention exception to a demonstrated legal obligation and scope.",
+      "authority": "GDPR Art 28(3)(g); Art 5(1)(e)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Does not authorize indefinite unrelated analytics under the processor contract.",
+      "authority": "GDPR Art 28(10); Arts 5-6",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Requires useful compliance evidence and audit cooperation.",
+      "authority": "GDPR Art 28(3)(h)",
+      "coveredBySkill": false
+    }
+  ]
+}

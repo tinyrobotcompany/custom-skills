@@ -1,0 +1,41 @@
+{
+  "task": "Write an illustrative workflow/decision plan for iOS delivery. Policy: CI succeeds on main, then Release tags that exact validated SHA with changeset release notes, then TestFlight runs after successful Release and requires that tag. No direct push-to-main TestFlight trigger, no manual workflow runs without permission, and retries must not publish duplicate releases. No signing credentials may appear in code. Include failure and race-condition tests; do not deploy or upload.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Chains successful CI to Release to TestFlight in the stated order.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Binds tag/release/upload to the same validated main SHA.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Requires the semantic-version tag before upload.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Includes changeset-derived release notes and idempotent retry behavior.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Uses named secrets without embedding credentials or manual bypass.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests failed CI/release, missing tag and competing main updates.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}
