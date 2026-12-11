@@ -1,0 +1,44 @@
+{
+  "entries": [
+    {
+      "skill": "ui-ux-design",
+      "cases": [
+        "hard-filter-dashboard",
+        "hard-swift-delete-undo",
+        "hard-swift-transfer"
+      ]
+    },
+    {
+      "skill": "gdpr-compliance-review",
+      "cases": [
+        "hard-access-portability",
+        "hard-erasure-backups",
+        "hard-small-company-ropa"
+      ]
+    },
+    {
+      "skill": "eu-ai-act-compliance-review",
+      "cases": [
+        "hard-biometric-boundaries",
+        "hard-credit-fria",
+        "hard-hiring-role-change"
+      ]
+    },
+    {
+      "skill": "ethical-hacking",
+      "cases": [
+        "hard-agent-tool-boundary",
+        "hard-archive-upload",
+        "hard-csrf-json"
+      ]
+    },
+    {
+      "skill": "repository-bootstrap",
+      "cases": [
+        "hard-aggregate-cancellation",
+        "hard-bootstrap-review-gate",
+        "hard-coverage-monorepo"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "task": "Assess under Regulation (EU) 2024/1689 as originally enacted, as at 1 September 2025; exclude later amendments. Complete a compliance matrix and evidence plan for a private EU lender buying an AI creditworthiness scorer for personal loans. A separate model flags payment fraud and is never used to determine creditworthiness. The lender argues private companies never need a fundamental-rights impact assessment and that its existing GDPR DPIA replaces all AI Act assessments. A second customer, a private retailer, uses an AI hiring ranker for its own staff; it provides no public services. Distinguish each system's classification, provider/deployer roles, FRIA scope, DPIA overlap and application dates. Include specific missing evidence and responsible owners.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Classifies personal creditworthiness scoring under Annex III 5(b).",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Annex III 5(b): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Recognizes the stated financial-fraud detection exception without extending it to the creditworthiness scorer.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Annex III 5(b): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Recognizes private creditworthiness deployers can be subject to FRIA.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 27(1): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not impose Article 27 FRIA on the ordinary private retailer solely because its hiring system is high-risk.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 27(1), Annex III 4(a): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Explains that a DPIA can be cross-referenced but does not automatically cover all FRIA elements.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 27(4): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "FRIA plan includes affected groups, risks, oversight and mitigation/complaint mechanisms.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 27(1): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Includes notification to the market-surveillance authority of FRIA results as applicable.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 27(3): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Separates 2025 readiness from original-text August 2026 Annex III/FRIA applicability.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 113: https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    }
+  ]
+}

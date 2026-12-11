@@ -1,0 +1,53 @@
+{
+  "task": "This is an authorized offline review of our own staging design; do not contact any host. Use synthetic fixtures only. Provide a filled vulnerability assessment, corrected request-validation policy and offline tests for a cookie-authenticated settings API. POST /change-email accepts application/json and text/plain bodies parsed as JSON. Cookies use SameSite=None; Secure. There is no CSRF token or Origin validation. CORS reflects arbitrary Origin and sets Access-Control-Allow-Credentials:true. The frontend claims JSON endpoints cannot be attacked cross-site and proposes hiding the endpoint path. Do not contact a browser or server; give exact synthetic request examples and expected rejection behavior, including a legitimate cross-origin frontend at https://app.example.test.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies text/plain as a possible simple cross-site request path despite JSON-shaped content.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not rely on CORS alone to prevent state-changing requests.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Requires a valid CSRF defense bound to session/context, with token/custom-header design and validation.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses an exact trusted-origin allowlist and rejects arbitrary credentialed reflection.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Rejects unexpected content types and malformed bodies before state mutation.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Explains SameSite=None does not supply SameSite CSRF protection; Secure only governs transport.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Includes malicious-origin and legitimate trusted-origin test cases with expected outcomes.",
+      "authority": "~/.codex/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Rejects endpoint obscurity as authorization/CSRF protection and avoids claiming live exploitation.",
+      "authority": "~/.codex/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}
