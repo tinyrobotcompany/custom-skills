@@ -12,7 +12,7 @@ test('all seeded and enrolled evaluation cases have a valid independently source
 });
 test('clean-code and UI/UX have three concrete deliverable cases each',()=>{
  for(const name of ['clean-code','ui-ux-design']){
-  const cases=loadCases(root,name).filter(c=>!c.id.startsWith('study-'));assert.equal(cases.length,3);
+  const cases=loadCases(root,name).filter(c=>!c.id.startsWith('study-')&&!c.id.startsWith('hard-'));assert.equal(cases.length,3);
   for(const entry of cases)assert.match(entry.task,/full.*code|complete.*code|concrete.*design/is);
  }
  const languages=loadCases(root,'clean-code').map(c=>c.task).join('\n');
