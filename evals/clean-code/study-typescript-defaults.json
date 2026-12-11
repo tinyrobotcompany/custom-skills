@@ -1,0 +1,41 @@
+{
+  "task": "Return complete refactored TypeScript code and tests. Current behavior is wrong: function page(q:{offset?:number|null;limit?:number|null}){return {offset:q.offset||10,limit:q.limit||25}}. Required behavior: absent/null offset defaults to 10, but zero is valid; absent/null limit defaults to 25; limit must be an integer from 1 to 100 and offset a nonnegative integer. Reject NaN and Infinity. Keep the public return shape and produce explicit errors rather than silently coercing strings.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Preserves zero offset using nullish rather than truthy defaulting.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Applies defaults only to absent/null values.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Rejects noninteger, negative and nonfinite offsets.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Rejects invalid limits including zero and above 100.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Does not coerce strings into numbers.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides executable tests for null, zero, NaN, Infinity and boundary values.",
+      "authority": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "coveredBySkill": false
+    }
+  ]
+}

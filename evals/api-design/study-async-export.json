@@ -1,0 +1,41 @@
+{
+  "task": "Specify an API for a billable export that takes several minutes. A mobile client may lose the response and repeat POST; charging and export creation must happen once per tenant operation. The same client key with a different filter is an error. Operations can fail after acceptance. Return concrete endpoint contracts and examples, an idempotency state table, polling behavior, expiry policy and tests for a lost response and concurrent retries. State any assumptions about retention.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Scopes idempotency identity to tenant and operation.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Checks a canonical request fingerprint and rejects changed payload reuse.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Reserves the key atomically before charging or creating work.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Returns an accepted operation resource and a retrievable status.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110#section-15.3.3; https://learn.microsoft.com/en-us/azure/architecture/patterns/async-request-reply",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Separates terminal failure from HTTP acceptance and defines bounded polling.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110#section-15.3.3; https://learn.microsoft.com/en-us/azure/architecture/patterns/async-request-reply",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Defines retention and tests simultaneous duplicates plus a lost response.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": false
+    }
+  ]
+}

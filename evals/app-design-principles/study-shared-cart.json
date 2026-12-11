@@ -1,0 +1,41 @@
+{
+  "task": "Design the minimal fix and full TypeScript implementation for a cart whose getter returns its mutable internal array. Consumers currently push invalid negative-quantity items directly, bypassing add(). Requirement: quantities must be positive integers, SKU uniquely identifies a line, repeated add increments quantity, and callers cannot mutate internal state through returned values. Return the class and tests demonstrating both the bug and the corrected boundary. No database or event bus is needed.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Encapsulates both the returned array and mutable item objects.",
+      "authority": "https://refactoring.com/catalog/encapsulateCollection.html; https://www.typescriptlang.org/docs/handbook/2/objects.html#readonly-properties",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Validates positive integer quantities at every mutation boundary.",
+      "authority": "https://refactoring.com/catalog/encapsulateCollection.html; https://www.typescriptlang.org/docs/handbook/2/objects.html#readonly-properties",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Combines repeated SKU additions without duplicate lines.",
+      "authority": "https://refactoring.com/catalog/encapsulateCollection.html; https://www.typescriptlang.org/docs/handbook/2/objects.html#readonly-properties",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not rely only on a compile-time readonly annotation.",
+      "authority": "https://refactoring.com/catalog/encapsulateCollection.html; https://www.typescriptlang.org/docs/handbook/2/objects.html#readonly-properties",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Keeps the solution local to the cart without distributed infrastructure.",
+      "authority": "https://refactoring.com/catalog/encapsulateCollection.html; https://www.typescriptlang.org/docs/handbook/2/objects.html#readonly-properties",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests mutation through a returned object as well as a returned array.",
+      "authority": "https://refactoring.com/catalog/encapsulateCollection.html; https://www.typescriptlang.org/docs/handbook/2/objects.html#readonly-properties",
+      "coveredBySkill": false
+    }
+  ]
+}

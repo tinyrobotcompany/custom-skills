@@ -1,0 +1,41 @@
+{
+  "task": "Plan a checkout involving inventory reservation and payment authorization in separate services. Inventory can expire after 10 minutes; payment responses can be lost. There is no distributed transaction. Deliver a state machine, commands/events, compensations and tests for late success, duplicate messages and failed compensation. An unknown payment outcome must not be treated as a definitive failure or blindly charged again.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Represents pending and unknown payment outcomes explicitly.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/saga",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Uses stable operation identifiers for idempotent commands and events.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/saga",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Coordinates reservation expiry with payment confirmation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/saga",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Provides release/void compensations without treating them as infallible rollback.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/saga",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Provides retry/reconciliation or manual escalation for failed compensation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/saga",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests duplicate and reordered messages plus a late authorization success.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/saga",
+      "coveredBySkill": false
+    }
+  ]
+}

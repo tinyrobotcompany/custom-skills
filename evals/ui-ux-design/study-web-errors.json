@@ -1,0 +1,41 @@
+{
+  "task": "Return full React/TypeScript code for a name/email signup form and a short findings list. The existing form uses placeholders as labels, shows only red borders on error, clears fields after an invalid submit, and displays success text without an announcement. Required: keep user input after errors; explain errors in text; support keyboard and screen readers; prevent duplicate submits while saving. The save function is supplied as async save({name,email}) and can reject. Include loading, failure and success states.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses persistent programmatic labels.",
+      "authority": "https://www.w3.org/TR/WCAG22/#labels-or-instructions",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Preserves entered values after validation or server failure.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/ — heuristics 5 (error prevention) and 9 (help users recover from errors)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Associates textual errors with the affected controls.",
+      "authority": "https://www.w3.org/TR/WCAG22/#error-identification",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Provides keyboard-operable controls and sensible focus on errors.",
+      "authority": "https://www.w3.org/TR/WCAG22/#focus-order",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Announces asynchronous outcome without relying on color.",
+      "authority": "https://www.w3.org/TR/WCAG22/#status-messages",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Prevents duplicate submission and restores a usable retry path after rejection.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/ — heuristics 5 (error prevention) and 9 (help users recover from errors)",
+      "coveredBySkill": false
+    }
+  ]
+}

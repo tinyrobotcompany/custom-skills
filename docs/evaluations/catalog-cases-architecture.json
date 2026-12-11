@@ -1,0 +1,84 @@
+{
+  "entries": [
+    {
+      "skill": "api-design",
+      "cases": [
+        "study-conditional-update",
+        "study-async-export",
+        "study-cursor-pagination"
+      ]
+    },
+    {
+      "skill": "app-design-principles",
+      "cases": [
+        "study-pricing-policy",
+        "study-shared-cart",
+        "study-notification-seam"
+      ]
+    },
+    {
+      "skill": "application-architecture-patterns",
+      "cases": [
+        "study-outbox",
+        "study-reservation-saga",
+        "study-small-team-boundaries"
+      ]
+    },
+    {
+      "skill": "architecture-decision-records",
+      "cases": [
+        "study-queue-choice",
+        "study-supersede",
+        "study-residency-tradeoff"
+      ]
+    },
+    {
+      "skill": "clean-architecture",
+      "cases": [
+        "study-invoice-policy",
+        "study-clock-boundary",
+        "study-import-boundary"
+      ]
+    },
+    {
+      "skill": "clean-code",
+      "cases": [
+        "study-csharp-refund",
+        "study-swift-order",
+        "study-typescript-defaults"
+      ]
+    },
+    {
+      "skill": "domain-modeling",
+      "cases": [
+        "study-seat-reservation",
+        "study-money-boundary",
+        "study-shipment-state"
+      ]
+    },
+    {
+      "skill": "non-functional-requirements",
+      "cases": [
+        "study-availability-budget",
+        "study-recovery-proof",
+        "study-load-and-cost"
+      ]
+    },
+    {
+      "skill": "twelve-factor-app",
+      "cases": [
+        "study-configuration",
+        "study-stateless-worker",
+        "study-shutdown"
+      ]
+    },
+    {
+      "skill": "ui-ux-design",
+      "cases": [
+        "study-web-errors",
+        "study-swift-adaptive",
+        "study-dialog-review"
+      ]
+    }
+  ]
+}

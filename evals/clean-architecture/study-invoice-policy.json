@@ -1,0 +1,41 @@
+{
+  "task": "Refactor the design into a concrete C# module/dependency sketch and core code. A Domain.Invoice currently imports EntityFrameworkCore, calls DbContext.SaveChanges and sends HTTP email from MarkPaid(). The rule is: only Issued invoices may become Paid, and payment amount/currency must match. Return the domain type, use-case interfaces and orchestration pseudocode, plus offline tests for invalid state and currency mismatch. Keep persistence and notification adapters outside the domain.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Keeps domain rules free of EF/HTTP dependencies.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Enforces state and amount/currency invariants in the domain boundary.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Defines inward-facing persistence/notification contracts without framework types.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Places transaction orchestration outside the entity.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Maps infrastructure data without exposing DbContext through core APIs.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests the actual invariants without a database or network.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    }
+  ]
+}
