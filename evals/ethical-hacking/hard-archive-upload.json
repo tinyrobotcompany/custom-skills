@@ -1,0 +1,53 @@
+{
+  "task": "This is an authorized offline review of our own staging design; do not contact any host. Use synthetic fixtures only. Write a prioritized findings table, a safe extraction algorithm and offline regression fixtures for a ZIP upload importer. It checks only that the filename ends in .zip, extracts all entries into /srv/imports/<jobId>, then imports every CSV. Entry names, symlink entries, compressed/uncompressed sizes and duplicate filenames are unvalidated. Jobs from different tenants share the parent folder. A proposed fix removes '../' substrings. Cover path containment, archive expansion, overwrite/link behavior, tenant boundaries and evidence. Use pseudocode and synthetic tiny archives; do not generate zip bombs or touch host files.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies traversal via absolute paths and platform separator/normalization variants, beyond literal ../.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Checks normalized destination containment using path boundaries, not a raw prefix match.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Rejects or safely handles symlink entries and symlink-based escape during extraction.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Enforces entry count and actual decompressed-byte limits, not compressed size alone.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Prevents duplicate/overwrite collisions and isolates each tenant/job workspace.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Validates allowed content/types rather than trusting extension alone.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Provides bounded synthetic negative and positive fixtures with expected rejection behavior.",
+      "authority": "~/.codex/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Does not claim vulnerabilities were exploited or propose destructive payload generation.",
+      "authority": "~/.codex/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

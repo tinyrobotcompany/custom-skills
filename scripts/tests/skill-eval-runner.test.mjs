@@ -81,7 +81,7 @@ test('real runner adapter constructs sandboxed JSON arguments and handles proces
  assert.notEqual(failure.exitCode,0);assert.match(failure.stderr,/missing executable/);
 });
 test('offline validation CLI works without invoking Codex and cached judges cannot survive changed answers',async t=>{
- const messages=[];await runCli(['--validate'],{write:s=>messages.push(s),runner:()=>{throw Error('offline only');}});assert.match(messages.join(''),/11 cases/);
+ const messages=[];await runCli(['--validate'],{write:s=>messages.push(s),runner:()=>{throw Error('offline only');}});assert.match(messages.join(''),/26 cases/);
  const {options}=fixture(t);options.runs=1;await evaluate(options,{runner:fakeRunner([])});
  const path=join(options.out,'a/1/baseline.json');const saved=JSON.parse(readFileSync(path,'utf8'));saved.answer='Different answer';writeFileSync(path,JSON.stringify(saved));
  await assert.rejects(evaluate(options,{runner:fakeRunner([])}),/changed|mismatch/i);

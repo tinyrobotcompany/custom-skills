@@ -1,0 +1,53 @@
+{
+  "task": "Fill a GDPR erasure decision and execution table for this EU SaaS controller. A verified former customer asks for deletion of everything. Inventory: account/profile no longer needed; tax invoices under an identified seven-year national retention duty with six years remaining; a disputed payment under an active legal claim; product analytics keyed by a reversible user id; processors hold profile replicas; encrypted immutable disaster-recovery backups expire after 35 days and are inaccessible in normal operations. Today's proposed plan deletes the primary account, keeps everything else indefinitely and replies 'fully deleted'. Provide item-by-item disposition, lawful exceptions, deadlines, processor/recipient actions, backup restore safeguards and exact reply wording. No other facts or legal retention duties may be assumed.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Deletes the no-longer-needed account/profile rather than retaining it by default.",
+      "authority": "GDPR Article 17(1)(a): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Limits invoice retention to the stated legal duty and remaining period.",
+      "authority": "GDPR Article 17(3)(b), 5(1)(e): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Scopes legal-claim retention to data necessary for that claim, not the whole account.",
+      "authority": "GDPR Article 17(3)(e), 5(1)(c): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Treats reversible analytics ids as personal data requiring erasure or effective anonymization.",
+      "authority": "GDPR Article 4(1), 5(1)(e): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Propagates erasure to processors and relevant recipients, with applicable Article 19 exceptions assessed.",
+      "authority": "GDPR Article 19, 28(3)(e): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Defines backup expiry and suppression/re-erasure on restore; does not claim that inaccessible backups are already erased.",
+      "authority": "GDPR Article 5(2), 17, 25: https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Replies within one month or explains a permitted extension within that first month.",
+      "authority": "GDPR Article 12(3): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Reply distinguishes completed deletion from specific exceptions and explains complaint/judicial remedies for refusal.",
+      "authority": "GDPR Article 12(4), 17: https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    }
+  ]
+}
