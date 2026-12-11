@@ -74,16 +74,23 @@ The constants are defined once in `scripts/skill-eval/scoring.mjs`. These labels
 
 ### 7. Preserve and reproduce
 
-Use the case revision and skill source recorded in the manifest. For the pilot, run from the PR #41 case worktree:
+Use Node 22 and an authenticated Codex CLI. From a clone of this repository, fetch the pilot case revision and create a fresh reproduction worktree. The following preserves the historical protocol-2 harness and freezes the skill source independently of the current main checkout:
 
 ```sh
+git fetch origin pull/41/head
+git worktree add -b test/reproduce-skill-pilot .worktrees/reproduce-skill-pilot \
+  f6079a3f77807569f57ddb6d9b8e7ace3419bc6d
+cd .worktrees/reproduce-skill-pilot
+mkdir -p .artifacts/skill-source-307190f
+git archive 307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3 | \
+  tar -x -C .artifacts/skill-source-307190f
 node scripts/skill-eval.mjs \
-  --skills-root /Users/simonholmes/Projects/Applications/skills \
+  --skills-root "$PWD/.artifacts/skill-source-307190f" \
   --skill ui-ux-design --runs 3 \
   --out .artifacts/skill-eval/hard-ui-ux-design
 ```
 
-Repeat for the other four skill names. The manifest records case and skill hashes, instruction-file hashes, protocol and source path. Answers, event streams, judges and blinding keys are checkpoints. Repeating the command resumes missing steps; it does not rerun saved failures. Changed inputs require a new output folder. Do not delete unfavorable checkpoints or merge differing experiments into one mean.
+Use a different branch/worktree name if that reproduction path already exists; preserve any existing results. Repeat the evaluation command for the other four skill names. This is a new replication, not recovery of the original scores: model services and global instructions may have changed, and the original raw manifests remain the authority for that run. The manifest records case and skill hashes, instruction-file hashes, protocol and source path. Answers, event streams, judges and blinding keys are checkpoints. Repeating the command resumes missing steps; it does not rerun saved failures. Changed inputs require a new output folder. Do not delete unfavorable checkpoints or merge differing experiments into one mean.
 
 Live runs consume agent quota: ordinarily two answer calls plus one judge call per repetition. They must never run in CI or hooks. Offline tests use fake runners and enforce the repository coverage gate. Do not commit raw `.artifacts/` records or sensitive task data.
 
@@ -92,7 +99,7 @@ Live runs consume agent quota: ordinarily two answer calls plus one judge call p
 Status: the adapter and offline tests are implemented in PR #43, with one successful paired smoke test per answer engine and a separate Claude judge smoke test. These validate tooling, not full-catalog effectiveness. The 90 study cases are in PRs #44–#46. Full-study results remain pending.
 
 1. **Inventory:** enumerate all source directories containing `SKILL.md`. The initial inventory has 30. Deduplicate plugin copies and exclude third-party/built-in skills. Record the source revision and hashes.
-2. **Shared cases:** predefine three representative, externally grounded cases per skill before seeing the expanded results. Use the same cases for both agents. Do not select different favorable tasks for each agent. Include concrete artifacts, edge conditions and observable failure modes. Prior pilot cases retain their known selection history.
+2. **Shared cases:** predefine three representative, standards- or owner-policy-grounded cases per skill before seeing the expanded results. Use the same cases for both agents. Do not select different favorable tasks for each agent. Include concrete artifacts, edge conditions and observable failure modes. Prior pilot cases retain their known selection history.
 3. **Runtime support:** protocol 3 supports both CLIs. Claude answers advertise only Read; startup and actual tool-use events are checked, automatic skills/MCP are disabled, and only the treatment receives the skill-directory grant. Both runtimes must show a successful read of the specified SKILL.md for treatment; contaminated baselines are rejected. Judges use strict structured output and no ordinary tools. Raw events are preserved. These checks do not make the two runtimes identical.
 4. **Comparable conditions:** keep the model, reasoning settings, tools, global policy and source version fixed within each agent's paired comparison. Record resolved model identities and CLI versions. Score Codex and Claude separately; their different runtime environments are not a controlled head-to-head model contest.
 5. **Judging:** use a separately recorded blind judge configuration consistently across conditions and agents. Validate schema and no-tool behavior. Explain that a common judge can still favor one model's output style. Review concrete harmful findings against the actual answer and external authority.
