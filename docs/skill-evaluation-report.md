@@ -1,6 +1,6 @@
 # Do our custom skills improve agent answers?
 
-Status: five-skill Codex pilot completed on 11 December 2026. The full-catalog study started on 11 December 2026. One Codex skill batch is complete; Codex testing continues. Claude is paused at the owner’s request, including after its quota resets.
+Status: five-skill Codex pilot completed on 11 December 2026. The full-catalog study started on 11 December 2026. 5 of 30 Codex skill batches are complete in this interim snapshot; Codex testing continues. Claude is paused at the owner’s request, including after its quota resets.
 
 ## Executive summary
 
@@ -116,12 +116,26 @@ Preparation is reviewable in [PR #43 (dual-agent harness)](https://github.com/ti
 
 The full study has 90 cases and 540 paired comparisons, requiring up to 1,620 live calls before recovery. It uses six-point checklists, so its raw totals must not be mixed with the pilot’s eight- or nine-point totals. A pending skill remains unmeasured; the pilot does not fill that gap.
 
-### First full-catalog result — provisional
+### Expanded Codex results — interim snapshot
 
-| Skill | Agent | Without /6 | With /6 | Difference | Wins / ties / losses | Verdict | Invalid pairs |
-|---|---|---:|---:|---:|---|---|---:|
-| API design | Codex | 5.67 | 5.94 | +0.28 | 5 / 4 / 0 | Marginal | 0 |
+Snapshot recorded 2026-12-11T11:42:51.140Z. 5/30 skills complete; 45 valid pairs. This is not the final catalogue conclusion. The current authorized Codex-only scope is 270 pairs, normally 810 calls; the additional Claude measurements remain paused.
 
-This covers all three predefined API-design cases and all three repetitions (nine valid pairs). It is a small descriptive improvement, not evidence for the entire catalogue. Both answer conditions already handled many of the requested API safeguards. Detailed point-level results are preserved in the campaign artifacts for the final synthesis.
+| Skill | Without /6 | With /6 | Difference | Wins / ties / losses | Verdict | Invalid pairs |
+|---|---:|---:|---:|---|---|---:|
+| api-design | 5.67 | 5.94 | +0.28 | 5 / 4 / 0 | marginal | 0 |
+| app-design-principles | 5.83 | 6.00 | +0.17 | 3 / 6 / 0 | none | 0 |
+| application-architecture-patterns | 6.00 | 6.00 | +0.00 | 0 / 9 / 0 | none | 0 |
+| architecture-decision-records | 5.67 | 5.89 | +0.22 | 3 / 6 / 0 | none | 0 |
+| assurance-engineering | 6.00 | 6.00 | +0.00 | 0 / 9 / 0 | none | 0 |
 
-The next Claude baseline returned its five-hour quota-limit message and was rejected before scoring. The campaign stopped; no Claude study pair completed. Simon then authorized Codex-only continuation and explicitly prohibited resuming Claude after the reset. The original halt and failed answer are preserved, and the continuation runner rejects any non-Codex request. Claude remains unmeasured in this expanded study; the earlier smoke check does not substitute for it.
+Each completed row covers three predefined cases and three repetitions. “None” is the harness threshold label, not a claim that no individual answer improved.
+
+- **API design:** clearer bounded polling and worked pagination examples produced a marginal mean improvement. Conditional updates were already at a checklist ceiling. One treatment still lacked a concrete multi-page example. Retain provisionally and improve consistency of worked examples.
+- **App design principles:** the treatment consistently fixed unsafe-integer cart arithmetic, but the mean gain stayed below the marginal threshold. A treatment test description misstated its own rounding example despite a correct assertion. Retain provisionally for the demonstrated narrow benefit; check example and test descriptions carefully.
+- **Application architecture patterns:** both conditions scored full marks throughout. These outbox, saga and small-team planning cases provide no evidence of extra benefit. Keep only provisionally pending cases with room to improve; do not call the skill validated.
+- **Architecture decision records:** the small mean gain is partly sensitive to an ambiguous test statistic. The prompt says “8% checkout failures” without explicitly naming the denominator; two half-point advantages depend on the judge’s interpretation. Treating those advantages as ties in a post-hoc sensitivity check reduces the difference from +0.22 to +0.11, with the same verdict. Primary scores and the frozen task are unchanged. Delivery acceptance criteria also improved in one repetition and regressed in another. Clarify the test before making an effectiveness claim.
+- **Assurance engineering:** both conditions scored full marks throughout. The supplied evidence-gap, guardrail and exception scenarios do not demonstrate incremental benefit, nor do text answers prove real-world control effectiveness. Retain provisionally and seek less signposted failures before deciding on mandatory loading.
+
+These recommendations are derived from generated-answer behavior. A failure does not by itself prove the skill text lacks the corresponding instruction. No skill was changed. Detailed point-level results and qualitative review notes remain preserved for the final synthesis.
+
+Claude’s first study baseline returned its five-hour quota-limit message and was rejected before scoring. The campaign stopped; no Claude study pair completed. Simon then authorized Codex-only continuation and explicitly prohibited resuming Claude after the reset. The original halt and failed answer are preserved, and all continuation queues reject non-Codex requests. Claude remains unmeasured in this expanded study; earlier smoke checks do not substitute for it.
