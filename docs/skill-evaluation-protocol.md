@@ -1,0 +1,114 @@
+# Custom-skill evaluation protocol
+
+This document explains how we test whether an agent answers better when it explicitly loads a custom skill. It separates the completed Codex pilot from the planned full-catalog study. It is intended for maintainers, reviewers and people communicating the findings.
+
+## The comparison in plain language
+
+Give the same agent the same task twice in fresh sessions. In one session, ask only the task. In the other, first ask it to read the specified skill and relevant references. Score both answers against the same independently written checklist. Repeat the comparison so that one unusually good or bad answer does not decide the result.
+
+The question is the **incremental benefit of the skill** in the recorded agent environment. It is not whether the skill contains good advice, whether an answer sounds polished, or which agent brand is better.
+
+## Completed pilot: protocol version 2
+
+### 1. Author tasks independently
+
+For each of five skills, write eight realistic candidates before inspecting the target skill files. Each candidate must:
+
+- Be self-contained and at most 300 words, with necessary code, facts and policy constraints inline.
+- Request a concrete deliverable such as fixed code, a filled assessment or an executable plan.
+- Have six to ten observable checklist points; the pilot used eight for every new case.
+- Cite an outside authority for every point. A skill's own wording is not an authority for judging its usefulness.
+- Specify the applicable date for historical legal questions and distinguish supplied facts from missing information.
+
+Cases use the existing `task` and `checklist` JSON format under `evals/<skill>/`. Each checklist item contains `id`, `point`, `authority` and `coveredBySkill`. During independent pilot authoring, `coveredBySkill: false` meant coverage was unassessed. It was not a claim that the skill lacked that content. This field is not supplied to the judge.
+
+### 2. Screen baseline answers
+
+Run each candidate once without the target skill and have a separate Codex judge score it. Review low scores for ambiguous tasks, unsupported checklist requirements and judge mistakes. Exclude defective candidates and record why. Select the three lowest valid scores per skill, breaking ties by lexical case ID.
+
+When fewer than three genuine failures exist, label the remaining full-mark selections as ceiling controls. Do not invent failures. Screening scores select cases; they are not pooled into the repeated experiment.
+
+Three retained repository cases were subsequently corrected to include policy inline and cite a pinned public policy file. They were re-screened before repeated measurement. Original and corrected scores remain in PR #41. This correction limits claims about the original screening failure.
+
+### 3. Generate paired answers
+
+Run three repetitions per case. Each repetition uses fresh, empty working folders under an ignored output directory. Both conditions use:
+
+```text
+codex exec --ephemeral --skip-git-repo-check -s read-only --json
+```
+
+The runner disables the standalone target name and its `security-and-compliance:<skill>` alias through `skills.config`, and applies an explicit-loading-only isolation policy. The baseline receives only the task as its user prompt. The treatment is instructed to read the exact source `SKILL.md`, then relevant references, before answering the task.
+
+Global instructions remain in effect. A controlled test prompt is not a substitute for checking logs for accidental skill loading. Protocol 2's alias handling and its conservative command-based evidence checks are limitations to consider when extending it to the full catalog and other runtimes.
+
+### 4. Verify the run before scoring it
+
+A pair is invalid if an answer fails, has incomplete/error events, lacks the required skill-read evidence, or its baseline accesses the target skill or detected alias. A judge that fails, uses tools or returns malformed structured output also invalidates the pair.
+
+The pilot requires successful standalone `cat` evidence containing the complete requested `SKILL.md`. A claim in answer prose that a file was read is insufficient. Unsupported reading methods are not silently accepted.
+
+Protocol 2 rejects any error event, including a transient HTTP 429 followed by recovery. A process exit code of zero therefore does not imply a valid measurement. Record the precise event cause when reporting invalidity; the harness's generic error category can cover more than one cause.
+
+### 5. Judge blind
+
+A separate Codex process receives the task, external checklist and answers labelled X and Y. It must not use tools. The X/Y condition order alternates by repetition and is stored separately from the judge prompt.
+
+The judge returns strict structured output: every point is met, partial or missed, each answer has an overall score from one to five, and wrong or harmful content is listed. Every schema property is required and additional properties are forbidden.
+
+Blinding hides the explicit key, but answers can reveal provenance in their wording. The pilot judge sometimes criticized claimed skill reads because it could not see execution logs. Separate verified loading evidence from these subjective findings. Preserve raw judgments; document adjudication rather than silently changing scores.
+
+### 6. Calculate results
+
+Met earns 1 point, partial 0.5 and missed 0. Calculate each answer's total, paired difference, average totals and win/tie/loss counts over valid pairs. Report overall scores and per-point differences separately. Report invalid pairs and valid coverage per case alongside every aggregate.
+
+| Label | Harness rule | What it means |
+|---|---|---|
+| Clear | Mean improvement at least 1 point, at least three valid pairs, wins in at least two thirds of valid pairs | Stronger descriptive improvement in these samples |
+| Marginal | Mean improvement greater than 0.25, without meeting the clear rule | Smaller descriptive improvement |
+| None | Mean difference within -0.25 to +0.25 inclusive | No material difference under this threshold |
+| Negative | Mean difference below -0.25 | Worse average checklist performance |
+| Not measured | No valid data, or any case has no valid pair | Insufficient case coverage for an overall verdict |
+
+The constants are defined once in `scripts/skill-eval/scoring.mjs`. These labels are descriptive, not statistical significance or proof of general validity. Report per-case scores as well as means so an improvement cannot hide a serious regression. Keep older and newly selected cases separate, especially when checklist lengths differ.
+
+### 7. Preserve and reproduce
+
+Use the case revision and skill source recorded in the manifest. For the pilot, run from the PR #41 case worktree:
+
+```sh
+node scripts/skill-eval.mjs \
+  --skills-root /Users/simonholmes/Projects/Applications/skills \
+  --skill ui-ux-design --runs 3 \
+  --out .artifacts/skill-eval/hard-ui-ux-design
+```
+
+Repeat for the other four skill names. The manifest records case and skill hashes, instruction-file hashes, protocol and source path. Answers, event streams, judges and blinding keys are checkpoints. Repeating the command resumes missing steps; it does not rerun saved failures. Changed inputs require a new output folder. Do not delete unfavorable checkpoints or merge differing experiments into one mean.
+
+Live runs consume agent quota: ordinarily two answer calls plus one judge call per repetition. They must never run in CI or hooks. Offline tests use fake runners and enforce the repository coverage gate. Do not commit raw `.artifacts/` records or sensitive task data.
+
+## Expanded study for Codex and Claude
+
+Status: design for the authorized follow-up; Claude support and the expanded live measurement are not yet verified by this document.
+
+1. **Inventory:** enumerate all source directories containing `SKILL.md`. The initial inventory has 30. Deduplicate plugin copies and exclude third-party/built-in skills. Record the source revision and hashes.
+2. **Shared cases:** predefine three representative, externally grounded cases per skill before seeing the expanded results. Use the same cases for both agents. Do not select different favorable tasks for each agent. Include concrete artifacts, edge conditions and observable failure modes. Prior pilot cases retain their known selection history.
+3. **Runtime support:** add and test a Claude adapter before live evaluation. Verify noninteractive operation, read-only permissions, disabled automatic skills, successful explicit file-read evidence, raw event recording and structured judge output. Do not claim equivalent isolation merely because both CLIs accept similar flags.
+4. **Comparable conditions:** keep the model, reasoning settings, tools, global policy and source version fixed within each agent's paired comparison. Record resolved model identities and CLI versions. Score Codex and Claude separately; their different runtime environments are not a controlled head-to-head model contest.
+5. **Judging:** use a separately recorded blind judge configuration consistently across conditions and agents. Validate schema and no-tool behavior. Explain that a common judge can still favor one model's output style. Review concrete harmful findings against the actual answer and external authority.
+6. **Repetitions:** three cases × three repetitions × two answer conditions × two agents × 30 skills = 1,080 answer calls. One judge per pair adds 540 calls, before smoke tests or explicitly recorded recovery experiments.
+7. **Scheduling:** use small, resumable batches with low total concurrency. Preserve every first attempt and invalidity reason. If infrastructure failures require a separate recovery experiment, predeclare its scope, preserve both attempts and report recovery results separately. Never silently keep only the best or valid-looking retries.
+8. **Operational skills:** use supplied fixtures and concrete proposed commands/plans for cloud, GitHub and delivery tasks. No real deployment, privileged mutation or external messaging is implied by evaluation authorization. Distinguish a correct plan from verified real-world execution.
+9. **Reporting:** include every inventory skill, with separate Codex and Claude scores, case coverage, invalid counts, specific improvements/regressions and a keep/improve/retire recommendation with confidence. Mark unmeasured and ceiling-limited results explicitly. A negative result for one agent is not automatically a recommendation for the other.
+10. **Communication:** maintain an executive summary and a technical evidence appendix. Explain outcomes in ordinary language. An exhaustive inventory does not make every conclusion certain: missing data, high baselines and small samples remain limitations.
+
+The skill content is held fixed during measurement. Improvements should be separate changes followed by new measurements using a frozen case set, so that before/after differences have an interpretable cause.
+
+## References and evidence quality
+
+- [Pilot report](skill-evaluation-report.md) and [PR #41](https://github.com/tinyrobotcompany/custom-skills/pull/41): observed outcomes and selection decisions.
+- [README evaluation instructions](../README.md#measuring-whether-a-skill-helps): current supported commands and runtime constraints.
+- [Skill-quality rubric](skill-rubric.md): background guidance and its Anthropic/OpenAI sources; distinct from per-case scoring checklists.
+- `scripts/skill-eval/`: executable protocol, scoring and evidence validation.
+
+**Verified:** recorded pilot outputs, local test results and checks on the cited revision. **Derived:** recommendations based on those observations. **Unverified:** Claude effectiveness and full-catalog benefit until the expanded runs are complete. No claim of production, device or cloud validation follows from a text-only answer score.

@@ -1,0 +1,113 @@
+# Do our custom skills improve agent answers?
+
+Status: five-skill Codex pilot completed on 11 December 2026. A full-catalog study for Codex and Claude is planned; no results from that study are claimed here.
+
+## Executive summary
+
+Custom skills are extra instructions and reference material that an agent can load for a task. This evaluation asks whether loading that material produces a better answer than the same agent gives without it.
+
+The pilot found a modest, repeatable benefit for UI/UX design. It did not establish a reliable benefit for the other four skills. That is not the same as proving those skills are useless: several baseline answers already earned full marks, and rate-limit errors left two skills with incomplete measurements.
+
+The practical recommendation is to retain the useful UI/UX guidance, improve the specific weaknesses observed in the answers, and collect better evidence before retiring skills. These results concern Codex only. They do not establish how the skills affect Claude.
+
+## Results at a glance
+
+Each new case has eight checklist points. A win means the answer with the skill earned more points than its paired answer without it. Invalid pairs are excluded from averages.
+
+| Skill | Without skill /8 | With skill /8 | Change | Wins / ties / losses | Result | Invalid pairs |
+|---|---:|---:|---:|---|---|---:|
+| UI/UX design | 7.28 | 7.72 | +0.44 | 6 / 3 / 0 | Marginal benefit | 0 |
+| GDPR review | 8.00 | 8.00 | 0.00 | 0 / 9 / 0 | No observed benefit | 0 |
+| EU AI Act review | 8.00 | 8.00 | 0.00 | 0 / 9 / 0 | No observed benefit | 0 |
+| Ethical hacking | 8.00 | 7.83 | -0.17 | 0 / 2 / 1 | Incomplete; no overall verdict | 6 |
+| Repository setup | 7.88 | 7.88 | 0.00 | 1 / 2 / 1 | Incomplete; no overall verdict | 5 |
+
+The last two rows contain partial averages, not complete estimates of skill effectiveness. Of 45 planned hard-case pairs, 34 were valid. HTTP 429 rate-limit error events invalidated the remaining 11, even where the CLI later recovered and exited successfully. The existing harness deliberately rejects sessions containing those errors. No invalid score was counted or selectively rerun.
+
+## What we tested
+
+For each of five skills, eight self-contained candidate tasks were written: 40 candidates in total. Tasks asked for concrete outputs such as code, an assessment or a workflow design. Each task had eight observable checklist points grounded in outside authorities, including accessibility standards, legislation, OWASP and the owner's engineering policy. The target skill files were not read while authoring those candidates.
+
+Each candidate was answered once without the skill and scored by a separate Codex judge. Tasks whose apparent failures came from ambiguous or unjustified checklist requirements were excluded. The three lowest-scoring valid tasks per skill were selected, with a documented tie-break where necessary. Where fewer than three genuine failures were found, full-mark cases were retained as controls and were not described as failures.
+
+The 15 selected cases were then measured three times each. Every repetition generated one answer without the skill, one with an explicit request to read the skill and relevant references, and a separate blind comparison. The judge saw answers labelled X and Y, not the condition key. Their order alternated between repetitions. Event logs were checked to verify that the requested skill file was read.
+
+Existing cases were also measured, but their results were reported separately. See the [testing protocol](skill-evaluation-protocol.md) for reproduction, scoring, validity rules and the expanded study design.
+
+## Findings and recommendations
+
+### UI/UX design: keep and improve
+
+The skill improved accessibility focus after deletion, deletion/undo behavior and the ability to correct a financial transfer before submission. It won six of nine comparisons and lost none on checklist points.
+
+The improvement was incomplete. Generated transfer code could remain busy indefinitely if an operation never returned. Repeatedly setting an already-active accessibility-focus binding did not reliably announce new status messages. One answer with the skill incorrectly described a failed retry as if no bank request had ever been sent, despite an earlier unknown outcome.
+
+Retain the accessibility guidance and add concrete examples for bounded waiting, recovery from unknown outcomes and repeated VoiceOver announcements. These findings come from textual review, not executed Swift tests.
+
+### GDPR review: improve; added value not established
+
+Screening found a baseline processing-record assessment that omitted controller/contact details and transfer-safeguard documentation. That omission did not recur in the three repeated baseline answers. Both conditions then scored full marks on all new cases, so the experiment cannot attribute a correction to the skill.
+
+The older case gave a separate negative signal: 7.83/9 without the skill versus 7.17/9 with it, with two losses and one tie. Differences concerned erasure, logging safeguards, DPIA/special-category screening and open vendor questions.
+
+Improve concise coverage of these obligations. Do not interpret full-mark ties as evidence that the skill helps, or as sufficient evidence to retire it.
+
+### EU AI Act review: keep provisionally; added value not established
+
+Both conditions scored full marks in all nine comparisons. The retained cases exposed no baseline checklist failure, so no skill-driven correction was demonstrated.
+
+An apparent screening deficit was excluded because the checklist demanded an extra approval requirement not supported by the supplied facts. A separate judge allegation about Article 111(2) was checked against two copies of the original Official Journal text and was not upheld. The raw judgment was preserved; it was not presented as a confirmed regression.
+
+Keep provisionally until a genuine baseline failure provides a useful test. These cases intentionally assess the originally enacted regulation as at 1 September 2025, not current legal advice. Sources checked: [original OJ copy, page 121](https://www.ibf-solutions.com/fileadmin/dateidownloads/regulation-2024-1689-artificial-inteligence.pdf#page=121) and [annotated OJ copy, PDF page 127](https://ai-regulation.com/wp-content/uploads/2025/02/EU-AI-Act-Interactive-ToC.pdf#page=127). Direct EUR-Lex access returned a bot challenge.
+
+### Ethical hacking: improve specific weaknesses; overall result incomplete
+
+Only three of nine pairs were valid, and none of the CSRF case pairs remained valid. There is therefore no overall effectiveness verdict.
+
+The valid comparisons showed no checklist improvement. A treatment answer checked for an unused approval before returning a stored execution receipt, which could break retries after the approval had been consumed. The baseline also had a retry weakness after approval expiry. Another treatment answer called planned coverage partially tested despite saying that no tests had run.
+
+Improve examples of approval consumption and idempotent retry, and insist on clear labels for planned versus executed tests. These are textual findings, not executed penetration tests.
+
+### Repository setup: improve examples; overall result incomplete
+
+Four of nine pairs were valid. One treatment improved failure gating by avoiding inconsistent path selections between child jobs and their aggregate. Another treatment introduced nine visible checks on a typical PR despite an explicit limit of eight. Those effects cancelled out in the partial average.
+
+The corrected screening case exposed a staged-validation orchestration problem, but that problem did not recur in the one valid repeated baseline for that case. No review-gate pair remained valid. Neither area supports a claim of a skill-driven fix.
+
+Improve concrete examples of complete check budgets and immutable, shared change-selection inputs. Keep the useful failure-gate guidance, but do not claim a complete benefit from these partial data.
+
+## Older cases: separate evidence
+
+| Skill | Valid pairs | Without | With | Change | Wins / ties / losses | Invalid pairs |
+|---|---:|---:|---:|---:|---|---:|
+| UI/UX design | 9 | 7.11/8 | 7.78/8 | +0.67 | 6 / 3 / 0 | 0 |
+| GDPR review | 3 | 7.83/9 | 7.17/9 | -0.67 | 0 / 1 / 2 | 0 |
+| Repository setup | 1 | 7.00/9 | 9.00/9 | +2.00 | 1 / 0 / 0 | 2 |
+
+There were no older cases for the other two skills. The repository result rests on a single valid pair. It is not a replicated improvement. Checklist lengths differ, so these results are not pooled with the eight-point hard cases.
+
+## What these results cannot establish
+
+- **Automatic activation:** the treatment explicitly requested a skill. It did not test whether an agent chooses the right skill unaided.
+- **Claude effectiveness:** all pilot answers and judges used Codex.
+- **Production correctness:** generated code was scored as text, not compiled, executed or deployed.
+- **General usefulness from a ceiling:** an 8/8 baseline leaves no room for an eight-point checklist improvement.
+- **Statistical certainty:** three repetitions per case are small samples. Selecting low-scoring screening answers can also produce regression toward the mean.
+- **Independent expert judgment:** Codex judged Codex. Some judge findings were incorrect or confused by statements about skill loading that its prompt could not verify.
+- **Pure model knowledge:** global instructions remained in effect. The comparison measures the additional effect of explicit skill loading in that environment.
+
+## Evidence and delivery record
+
+- Study cases and full candidate scores: [PR #41](https://github.com/tinyrobotcompany/custom-skills/pull/41).
+- Harness: [PR #40](https://github.com/tinyrobotcompany/custom-skills/pull/40), protocol version 2.
+- Baseline: `307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3`.
+- Case revision: `f6079a3f77807569f57ddb6d9b8e7ace3419bc6d`.
+- Case worktree: `.worktrees/skill-eval-hard-cases`.
+- Final local checks: 278 passed; repository line coverage 97.61%, usage-report line coverage 98.09%.
+- All eight visible PR checks passed on that revision, including Codex Review. This is a historical observation, not a claim about future revisions.
+- No skills or harness logic were changed in PR #41. No merge was performed by this study.
+- Raw candidates, events, answers, judgments and manifests remain in that worktree's ignored `.artifacts/`. They are not committed. The PR contains the communication-ready selection and outcome tables.
+
+## Full-catalog follow-up
+
+The follow-up covers all 30 distinct source skills and both Codex and Claude. Plugin copies are not additional skills. It will use the same predefined cases for both agents, preserve separate results per agent and report measured benefit, regressions and insufficient evidence explicitly. The [protocol](skill-evaluation-protocol.md#expanded-study-for-codex-and-claude) describes the planned design. No follow-up result should be inferred from this pilot.
