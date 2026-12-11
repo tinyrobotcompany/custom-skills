@@ -1,6 +1,6 @@
 # Do our custom skills improve agent answers?
 
-Status: five-skill Codex pilot completed on 11 December 2026. A full-catalog study for Codex and Claude is planned; no results from that study are claimed here.
+Status: five-skill Codex pilot completed on 11 December 2026. The full-catalog study for Codex and Claude started on 11 December 2026; no completed study results are claimed here.
 
 ## Executive summary
 
@@ -110,4 +110,8 @@ There were no older cases for the other two skills. The repository result rests 
 
 ## Full-catalog follow-up
 
-The follow-up covers all 30 distinct source skills and both Codex and Claude. Plugin copies are not additional skills. It will use the same predefined cases for both agents, preserve separate results per agent and report measured benefit, regressions and insufficient evidence explicitly. The [protocol](skill-evaluation-protocol.md#expanded-study-for-codex-and-claude) describes the planned design. No follow-up result should be inferred from this pilot.
+The follow-up covers all 30 distinct source skills and both Codex and Claude. Plugin copies are not additional skills. It will use the same predefined cases for both agents, preserve separate results per agent and report measured benefit, regressions and insufficient evidence explicitly. The [protocol](skill-evaluation-protocol.md#expanded-study-for-codex-and-claude) describes the frozen design and validity checks. No follow-up result should be inferred from this pilot.
+
+Preparation is reviewable in [PR #43 (dual-agent harness)](https://github.com/tinyrobotcompany/custom-skills/pull/43), [#44 (architecture cases)](https://github.com/tinyrobotcompany/custom-skills/pull/44), [#45 (platform cases)](https://github.com/tinyrobotcompany/custom-skills/pull/45) and [#46 (delivery cases)](https://github.com/tinyrobotcompany/custom-skills/pull/46). All checks, including Codex Review, passed on their recorded preparation revisions. The harness passed 296 local tests, with 97.80% repository and 98.09% usage-report line coverage. Case branches each passed 278 tests; combined case checks passed 20 tests. These are tooling checks, not evidence that the skills improve answers.
+
+The full study has 90 cases and 540 paired comparisons, requiring up to 1,620 live calls before recovery. It uses six-point checklists, so its raw totals must not be mixed with the pilot’s eight- or nine-point totals. A pending skill remains unmeasured; the pilot does not fill that gap.

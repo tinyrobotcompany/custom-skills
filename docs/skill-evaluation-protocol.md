@@ -89,11 +89,11 @@ Live runs consume agent quota: ordinarily two answer calls plus one judge call p
 
 ## Expanded study for Codex and Claude
 
-Status: design for the authorized follow-up; Claude support and the expanded live measurement are not yet verified by this document.
+Status: the adapter and offline tests are implemented in PR #43, with one successful paired smoke test per answer engine and a separate Claude judge smoke test. These validate tooling, not full-catalog effectiveness. The 90 study cases are in PRs #44–#46. Full-study results remain pending.
 
 1. **Inventory:** enumerate all source directories containing `SKILL.md`. The initial inventory has 30. Deduplicate plugin copies and exclude third-party/built-in skills. Record the source revision and hashes.
 2. **Shared cases:** predefine three representative, externally grounded cases per skill before seeing the expanded results. Use the same cases for both agents. Do not select different favorable tasks for each agent. Include concrete artifacts, edge conditions and observable failure modes. Prior pilot cases retain their known selection history.
-3. **Runtime support:** add and test a Claude adapter before live evaluation. Verify noninteractive operation, read-only permissions, disabled automatic skills, successful explicit file-read evidence, raw event recording and structured judge output. Do not claim equivalent isolation merely because both CLIs accept similar flags.
+3. **Runtime support:** protocol 3 supports both CLIs. Claude answers advertise only Read; startup and actual tool-use events are checked, automatic skills/MCP are disabled, and only the treatment receives the skill-directory grant. Both runtimes must show a successful read of the specified SKILL.md for treatment; contaminated baselines are rejected. Judges use strict structured output and no ordinary tools. Raw events are preserved. These checks do not make the two runtimes identical.
 4. **Comparable conditions:** keep the model, reasoning settings, tools, global policy and source version fixed within each agent's paired comparison. Record resolved model identities and CLI versions. Score Codex and Claude separately; their different runtime environments are not a controlled head-to-head model contest.
 5. **Judging:** use a separately recorded blind judge configuration consistently across conditions and agents. Validate schema and no-tool behavior. Explain that a common judge can still favor one model's output style. Review concrete harmful findings against the actual answer and external authority.
 6. **Repetitions:** three cases × three repetitions × two answer conditions × two agents × 30 skills = 1,080 answer calls. One judge per pair adds 540 calls, before smoke tests or explicitly recorded recovery experiments.
@@ -101,6 +101,16 @@ Status: design for the authorized follow-up; Claude support and the expanded liv
 8. **Operational skills:** use supplied fixtures and concrete proposed commands/plans for cloud, GitHub and delivery tasks. No real deployment, privileged mutation or external messaging is implied by evaluation authorization. Distinguish a correct plan from verified real-world execution.
 9. **Reporting:** include every inventory skill, with separate Codex and Claude scores, case coverage, invalid counts, specific improvements/regressions and a keep/improve/retire recommendation with confidence. Mark unmeasured and ceiling-limited results explicitly. A negative result for one agent is not automatically a recommendation for the other.
 10. **Communication:** maintain an executive summary and a technical evidence appendix. Explain outcomes in ordinary language. An exhaustive inventory does not make every conclusion certain: missing data, high baselines and small samples remain limitations.
+
+### Frozen campaign design
+
+- Source revision: `307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3`; skills are copied from that Git revision into an ignored snapshot.
+- Cases: 30 unique source skills × three `study-*` cases, six points each. These predefined cases are distinct from the failure-selected pilot. Mandatory implementation skills were read during tooling work, so case authoring is not fully blinded.
+- Authorities: public technical/legal standards or the explicitly permitted, pinned global owner policy. Owner policy is independent of skill wording but is not an external organization’s standard; policy adherence and general best practice must not be conflated.
+- Answer models: Codex `gpt-6-astra`; Claude `claude-opus-5-5`. Common blind judge: Codex `gpt-6-astra`. All use medium effort. CLI versions and hashes are captured before execution.
+- Each agent has its own paired baseline/treatment results. Agent order alternates across alphabetically sorted skills. X/Y order alternates by repetition as in the harness; with three repetitions the presentation order is not perfectly balanced.
+- Three repetitions per case; one live call at a time. Stop on the first invalid runtime completion, preserve its checkpoint, and inspect the reason before any recovery. A stopped campaign is incomplete, not evidence that unattempted skills failed.
+- Working artifacts: `.worktrees/dual-agent-skill-eval/.artifacts/catalog-study/`, including frozen cases, source, design, runtime identities and per-engine results. Nothing in that directory is committed.
 
 The skill content is held fixed during measurement. Improvements should be separate changes followed by new measurements using a frozen case set, so that before/after differences have an interpretable cause.
 
