@@ -1,0 +1,41 @@
+{
+  "task": "Produce a concrete Azure architecture proposal and resource-boundary table for a .NET API serving 200 daily users with occasional bursts. The approved stack is Functions Flex Consumption, Bicep, managed identity, private data access, Key Vault and centralized telemetry. No service needs to be deployed now. Policy: network, compute, data and operations resources have separate lifecycle/resource-group boundaries; region comes from AZURE_LOCATION, default francecentral; any new paid service needs a cost/architecture decision before approval. A proposed baseline includes AKS and premium always-on databases without measured need. Include alternatives and validation gaps.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses the accepted small-workload stack unless a concrete justified exception is proposed.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Separates network/compute/data/operations ownership and lifecycle.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Uses managed identity and private data access rather than embedded credentials.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Keeps location parameterized and respects the supplied default.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Challenges unmeasured premium/cluster costs and records cost evidence still needed.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides a concrete resource/data-flow proposal without claiming deployment.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

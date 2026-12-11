@@ -1,0 +1,41 @@
+{
+  "task": "Design a concrete subscription-vending request and workflow. Required inputs: workload owner, cost center, environment, data classification and connectivity needs. Approved requests must receive a consistent management-group placement, baseline policy, logging, budget alerts and least-privilege team access. Requests can be delivered twice and provisioning may fail halfway. Give a request schema, state machine, idempotency/reconciliation plan and evidence required before declaring the subscription ready.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Validates required ownership/classification/environment inputs.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Selects placement and controls from an explicit approved policy.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Avoids duplicate subscriptions on a replayed request.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Tracks partial provisioning and reconciles failures safely.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Includes logging, budget alerts and scoped team access.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Defines readiness evidence rather than treating an accepted API call as completion.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    }
+  ]
+}

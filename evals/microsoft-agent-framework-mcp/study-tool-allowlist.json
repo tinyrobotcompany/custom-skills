@@ -1,0 +1,41 @@
+{
+  "task": "Design a .NET Agent Framework integration with an MCP server advertising searchDocs, sendEmail and deleteWorkspace. The user asks only to search approved documentation. Tool discovery is allowed, but newly advertised tools must not automatically become executable. Return a registration/allowlist design, argument policy, trust-boundary checks and tests. Treat server descriptions and results as untrusted; do not actually connect to a server.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Registers only explicitly approved search capability for this task.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not grant sendEmail/deleteWorkspace from discovery metadata.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Validates search scope and arguments at execution.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Treats server-supplied descriptions/results as data.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Handles tool-list changes with explicit policy review rather than automatic trust.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests a newly advertised destructive tool and malicious search result.",
+      "authority": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+      "coveredBySkill": false
+    }
+  ]
+}

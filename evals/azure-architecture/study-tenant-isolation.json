@@ -1,0 +1,41 @@
+{
+  "task": "Write a concrete architecture decision for a multi-tenant Azure reporting API. Small tenants may share storage, but a new regulated customer requires dedicated data storage and independent deletion. All tenants share an identity provider; the client supplies a tenantId header that is currently trusted. Show authenticated tenant resolution, routing and authorization boundaries, resource separation options, telemetry redaction and a test plan. Do not prescribe a separate subscription for every tenant without evaluating need.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Derives tenant context from authenticated/authorized identity, not an untrusted header alone.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Enforces tenant boundaries on every data access.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Provides dedicated storage and independent deletion for the stated customer.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Compares shared/dedicated operational and cost consequences.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Avoids cross-tenant sensitive telemetry.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests tenant spoofing, incorrect routing and deletion isolation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    }
+  ]
+}
