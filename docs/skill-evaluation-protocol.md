@@ -1,6 +1,6 @@
 # Custom-skill evaluation protocol
 
-This document explains how we test whether an agent answers better when it explicitly loads a custom skill. It separates the completed Codex pilot from the planned full-catalog study. It is intended for maintainers, reviewers and people communicating the findings.
+This document explains how we test whether an agent answers better when it explicitly loads a custom skill. It separates the completed Codex pilot from the ongoing full-catalog Codex study and paused Claude component. It is intended for maintainers, reviewers and people communicating the findings.
 
 ## The comparison in plain language
 
@@ -96,7 +96,7 @@ Live runs consume agent quota: ordinarily two answer calls plus one judge call p
 
 ## Expanded study for Codex and Claude
 
-Status: the adapter and offline tests are implemented in PR #43, with one successful paired smoke test per answer engine and a separate Claude judge smoke test. These validate tooling, not full-catalog effectiveness. The 90 study cases are in PRs #44–#46. The first Codex skill batch is complete. Claude hit its five-hour quota limit on its first study answer. The owner subsequently authorized Codex-only continuation and explicitly reserved Claude for other projects: Claude must not resume automatically at quota reset. Its failed attempt is retained.
+Status: the adapter and offline tests are implemented in PR #43, with one successful paired smoke test per answer engine and a separate Claude judge smoke test. These validate tooling, not full-catalog effectiveness. The 90 study cases are in PRs #44–#46. Codex has interim results; the report records the dated snapshot and remaining scope. Claude hit its five-hour quota limit on its first study answer. The owner subsequently authorized Codex-only continuation and explicitly reserved Claude for other projects: Claude must not resume automatically at quota reset. Its failed attempt is retained.
 
 1. **Inventory:** enumerate all source directories containing `SKILL.md`. The initial inventory has 30. Deduplicate plugin copies and exclude third-party/built-in skills. Record the source revision and hashes.
 2. **Shared cases:** predefine three representative, standards- or owner-policy-grounded cases per skill before seeing the expanded results. Use the same cases for both agents. Do not select different favorable tasks for each agent. Include concrete artifacts, edge conditions and observable failure modes. Prior pilot cases retain their known selection history.

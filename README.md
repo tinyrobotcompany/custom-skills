@@ -116,7 +116,7 @@ The publisher preflights every package, measures each complete Git diff, then pu
 
 ## Measuring whether a skill helps
 
-Read the [plain-English evaluation report](docs/skill-evaluation-report.md) for the completed five-skill Codex pilot and the [testing protocol](docs/skill-evaluation-protocol.md) for methods, scoring, limitations and the planned full-catalog Codex/Claude study.
+Read the [plain-English evaluation report](docs/skill-evaluation-report.md) for the completed five-skill Codex pilot and the [testing protocol](docs/skill-evaluation-protocol.md) for methods, scoring, limitations and the ongoing full-catalog Codex study and paused Claude component.
 
 `scripts/skill-eval.mjs` measures **Codex answers with an explicitly loaded skill versus Codex answers without that skill**, using an independent Codex invocation as a blind judge. It does not evaluate Claude's performance. The cases in `evals/<skill>/<case-id>.json` and [authoring rubric](docs/skill-rubric.md) are shared resources for improving skills consumed by both Claude and Codex; repeat evaluation in each intended runtime before claiming cross-agent benefit.
 
