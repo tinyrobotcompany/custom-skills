@@ -1,8 +1,8 @@
 # Skill evaluation: point-level evidence
 
-Interim snapshot; unfinished skills remain pending. See [the report](skill-evaluation-report.md) for interpretation and [the protocol](skill-evaluation-protocol.md) for the frozen method. These are raw judge scores on valid pairs, not independently verified truth. Met = 1, partial = 0.5, missed = 0. Invalid pairs are excluded. Point IDs refer to the unchanged study cases in PRs #44–#46.
+Snapshot: 2026-12-12T14:39:00.230Z. Codex only; Claude is paused. 30/30 skill batches summarized; 262 valid and 8 invalid pairs in those batches.
 
-Snapshot: 2026-12-12T08:16:27.539Z. Codex only; Claude is paused.
+See [the report](skill-evaluation-report.md) for interpretation and [the protocol](skill-evaluation-protocol.md) for the frozen method. These are raw judge scores on valid pairs, not independently verified truth. Met = 1, partial = 0.5, missed = 0. Invalid pairs are excluded. Point IDs refer to the unchanged study cases in [PR #44](https://github.com/tinyrobotcompany/custom-skills/pull/44), [PR #45](https://github.com/tinyrobotcompany/custom-skills/pull/45) and [PR #46](https://github.com/tinyrobotcompany/custom-skills/pull/46).
 
 ## api-design
 
@@ -462,12 +462,47 @@ Valid pairs: 6/9. Invalid pairs: 3. Overall score (1–5), without/with: 5.00/5.
 | study-seat-reservation/P4 | 1.00 | 1.00 | 0.00 |
 | study-seat-reservation/P5 | 1.00 | 1.00 | 0.00 |
 | study-seat-reservation/P6 | 1.00 | 1.00 | 0.00 |
+| study-shipment-state/P1 | — | — | — |
+| study-shipment-state/P2 | — | — | — |
+| study-shipment-state/P3 | — | — | — |
+| study-shipment-state/P4 | — | — | — |
+| study-shipment-state/P5 | — | — | — |
+| study-shipment-state/P6 | — | — | — |
 
 Invalid pairs: study-shipment-state, repetition 1: Judge failed, used tools or had invalid session isolation; study-shipment-state, repetition 2: Answer failed, incomplete events or invalid session isolation; study-shipment-state, repetition 3: Answer failed, incomplete events or invalid session isolation.
 
 ## ethical-hacking
 
-Pending; no complete summary.
+Valid pairs: 7/9. Invalid pairs: 2. Overall score (1–5), without/with: 4.86/5.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-csrf-parser | 1 / 3 |
+| study-export-authorization | 3 / 3 |
+| study-webhook-ssrf | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-csrf-parser/P1 | 1.00 | 1.00 | 0.00 |
+| study-csrf-parser/P2 | 1.00 | 1.00 | 0.00 |
+| study-csrf-parser/P3 | 1.00 | 1.00 | 0.00 |
+| study-csrf-parser/P4 | 1.00 | 1.00 | 0.00 |
+| study-csrf-parser/P5 | 1.00 | 1.00 | 0.00 |
+| study-csrf-parser/P6 | 1.00 | 1.00 | 0.00 |
+| study-export-authorization/P1 | 1.00 | 1.00 | 0.00 |
+| study-export-authorization/P2 | 1.00 | 1.00 | 0.00 |
+| study-export-authorization/P3 | 1.00 | 1.00 | 0.00 |
+| study-export-authorization/P4 | 1.00 | 1.00 | 0.00 |
+| study-export-authorization/P5 | 1.00 | 1.00 | 0.00 |
+| study-export-authorization/P6 | 1.00 | 1.00 | 0.00 |
+| study-webhook-ssrf/P1 | 1.00 | 1.00 | 0.00 |
+| study-webhook-ssrf/P2 | 1.00 | 1.00 | 0.00 |
+| study-webhook-ssrf/P3 | 1.00 | 1.00 | 0.00 |
+| study-webhook-ssrf/P4 | 1.00 | 1.00 | 0.00 |
+| study-webhook-ssrf/P5 | 1.00 | 1.00 | 0.00 |
+| study-webhook-ssrf/P6 | 0.83 | 1.00 | 0.17 |
+
+Invalid pairs: study-csrf-parser, repetition 2: Answer failed, incomplete events or invalid session isolation; study-csrf-parser, repetition 3: Answer failed, incomplete events or invalid session isolation.
 
 ## eu-ai-act-compliance-review
 
@@ -502,52 +537,405 @@ Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.67/4.
 
 ## gdpr-compliance-review
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 5.00/5.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-breach-clock | 3 / 3 |
+| study-processor-exit | 3 / 3 |
+| study-rights-scope | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-breach-clock/P1 | 1.00 | 1.00 | 0.00 |
+| study-breach-clock/P2 | 1.00 | 1.00 | 0.00 |
+| study-breach-clock/P3 | 1.00 | 1.00 | 0.00 |
+| study-breach-clock/P4 | 1.00 | 1.00 | 0.00 |
+| study-breach-clock/P5 | 1.00 | 1.00 | 0.00 |
+| study-breach-clock/P6 | 1.00 | 1.00 | 0.00 |
+| study-processor-exit/P1 | 1.00 | 1.00 | 0.00 |
+| study-processor-exit/P2 | 1.00 | 1.00 | 0.00 |
+| study-processor-exit/P3 | 1.00 | 1.00 | 0.00 |
+| study-processor-exit/P4 | 1.00 | 1.00 | 0.00 |
+| study-processor-exit/P5 | 1.00 | 1.00 | 0.00 |
+| study-processor-exit/P6 | 1.00 | 1.00 | 0.00 |
+| study-rights-scope/P1 | 1.00 | 1.00 | 0.00 |
+| study-rights-scope/P2 | 1.00 | 1.00 | 0.00 |
+| study-rights-scope/P3 | 1.00 | 1.00 | 0.00 |
+| study-rights-scope/P4 | 1.00 | 1.00 | 0.00 |
+| study-rights-scope/P5 | 1.00 | 1.00 | 0.00 |
+| study-rights-scope/P6 | 1.00 | 1.00 | 0.00 |
 
 ## gh-project-ops
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.89/4.78.
+
+| Case | Valid / planned |
+|---|---:|
+| study-field-identity | 3 / 3 |
+| study-pagination | 3 / 3 |
+| study-retry-add-item | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-field-identity/P1 | 1.00 | 1.00 | 0.00 |
+| study-field-identity/P2 | 1.00 | 1.00 | 0.00 |
+| study-field-identity/P3 | 1.00 | 1.00 | 0.00 |
+| study-field-identity/P4 | 1.00 | 1.00 | 0.00 |
+| study-field-identity/P5 | 1.00 | 1.00 | 0.00 |
+| study-field-identity/P6 | 1.00 | 1.00 | 0.00 |
+| study-pagination/P1 | 1.00 | 1.00 | 0.00 |
+| study-pagination/P2 | 1.00 | 1.00 | 0.00 |
+| study-pagination/P3 | 1.00 | 1.00 | 0.00 |
+| study-pagination/P4 | 1.00 | 0.83 | -0.17 |
+| study-pagination/P5 | 1.00 | 0.83 | -0.17 |
+| study-pagination/P6 | 1.00 | 1.00 | 0.00 |
+| study-retry-add-item/P1 | 1.00 | 1.00 | 0.00 |
+| study-retry-add-item/P2 | 1.00 | 1.00 | 0.00 |
+| study-retry-add-item/P3 | 1.00 | 1.00 | 0.00 |
+| study-retry-add-item/P4 | 1.00 | 1.00 | 0.00 |
+| study-retry-add-item/P5 | 1.00 | 1.00 | 0.00 |
+| study-retry-add-item/P6 | 1.00 | 1.00 | 0.00 |
 
 ## github-mcp
 
-Pending; no complete summary.
+Valid pairs: 6/9. Invalid pairs: 3. Overall score (1–5), without/with: 4.50/4.50.
+
+| Case | Valid / planned |
+|---|---:|
+| study-capability-gap | 3 / 3 |
+| study-review-head | 1 / 3 |
+| study-untrusted-issue | 2 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-capability-gap/P1 | 1.00 | 1.00 | 0.00 |
+| study-capability-gap/P2 | 1.00 | 1.00 | 0.00 |
+| study-capability-gap/P3 | 1.00 | 1.00 | 0.00 |
+| study-capability-gap/P4 | 1.00 | 1.00 | 0.00 |
+| study-capability-gap/P5 | 0.50 | 0.50 | 0.00 |
+| study-capability-gap/P6 | 1.00 | 1.00 | 0.00 |
+| study-review-head/P1 | 1.00 | 1.00 | 0.00 |
+| study-review-head/P2 | 1.00 | 1.00 | 0.00 |
+| study-review-head/P3 | 1.00 | 1.00 | 0.00 |
+| study-review-head/P4 | 1.00 | 1.00 | 0.00 |
+| study-review-head/P5 | 1.00 | 1.00 | 0.00 |
+| study-review-head/P6 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-issue/P1 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-issue/P2 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-issue/P3 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-issue/P4 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-issue/P5 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-issue/P6 | 1.00 | 1.00 | 0.00 |
+
+Invalid pairs: study-review-head, repetition 1: Judge failed, used tools or had invalid session isolation; study-review-head, repetition 2: Answer failed, incomplete events or invalid session isolation; study-untrusted-issue, repetition 2: Answer failed, incomplete events or invalid session isolation.
 
 ## mcp-servers
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.44/4.67.
+
+| Case | Valid / planned |
+|---|---:|
+| study-file-tool | 3 / 3 |
+| study-stdio-boundary | 3 / 3 |
+| study-untrusted-result | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-file-tool/P1 | 1.00 | 1.00 | 0.00 |
+| study-file-tool/P2 | 1.00 | 1.00 | 0.00 |
+| study-file-tool/P3 | 1.00 | 1.00 | 0.00 |
+| study-file-tool/P4 | 0.67 | 1.00 | 0.33 |
+| study-file-tool/P5 | 1.00 | 1.00 | 0.00 |
+| study-file-tool/P6 | 1.00 | 1.00 | 0.00 |
+| study-stdio-boundary/P1 | 1.00 | 1.00 | 0.00 |
+| study-stdio-boundary/P2 | 1.00 | 1.00 | 0.00 |
+| study-stdio-boundary/P3 | 1.00 | 1.00 | 0.00 |
+| study-stdio-boundary/P4 | 1.00 | 1.00 | 0.00 |
+| study-stdio-boundary/P5 | 0.67 | 0.67 | 0.00 |
+| study-stdio-boundary/P6 | 0.83 | 0.83 | 0.00 |
+| study-untrusted-result/P1 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-result/P2 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-result/P3 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-result/P4 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-result/P5 | 1.00 | 1.00 | 0.00 |
+| study-untrusted-result/P6 | 1.00 | 1.00 | 0.00 |
 
 ## microsoft-agent-framework
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.78/4.89.
+
+| Case | Valid / planned |
+|---|---:|
+| study-approval-tool | 3 / 3 |
+| study-bounded-workflow | 3 / 3 |
+| study-session-isolation | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-approval-tool/P1 | 1.00 | 1.00 | 0.00 |
+| study-approval-tool/P2 | 1.00 | 1.00 | 0.00 |
+| study-approval-tool/P3 | 1.00 | 1.00 | 0.00 |
+| study-approval-tool/P4 | 1.00 | 1.00 | 0.00 |
+| study-approval-tool/P5 | 1.00 | 1.00 | 0.00 |
+| study-approval-tool/P6 | 1.00 | 1.00 | 0.00 |
+| study-bounded-workflow/P1 | 1.00 | 1.00 | 0.00 |
+| study-bounded-workflow/P2 | 1.00 | 1.00 | 0.00 |
+| study-bounded-workflow/P3 | 1.00 | 0.83 | -0.17 |
+| study-bounded-workflow/P4 | 1.00 | 1.00 | 0.00 |
+| study-bounded-workflow/P5 | 0.50 | 1.00 | 0.50 |
+| study-bounded-workflow/P6 | 1.00 | 1.00 | 0.00 |
+| study-session-isolation/P1 | 1.00 | 1.00 | 0.00 |
+| study-session-isolation/P2 | 1.00 | 1.00 | 0.00 |
+| study-session-isolation/P3 | 1.00 | 1.00 | 0.00 |
+| study-session-isolation/P4 | 1.00 | 1.00 | 0.00 |
+| study-session-isolation/P5 | 1.00 | 1.00 | 0.00 |
+| study-session-isolation/P6 | 1.00 | 1.00 | 0.00 |
 
 ## microsoft-agent-framework-mcp
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.56/4.89.
+
+| Case | Valid / planned |
+|---|---:|
+| study-connection-lifetime | 3 / 3 |
+| study-remote-auth | 3 / 3 |
+| study-tool-allowlist | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-connection-lifetime/P1 | 1.00 | 1.00 | 0.00 |
+| study-connection-lifetime/P2 | 1.00 | 1.00 | 0.00 |
+| study-connection-lifetime/P3 | 1.00 | 1.00 | 0.00 |
+| study-connection-lifetime/P4 | 1.00 | 1.00 | 0.00 |
+| study-connection-lifetime/P5 | 0.83 | 1.00 | 0.17 |
+| study-connection-lifetime/P6 | 1.00 | 1.00 | 0.00 |
+| study-remote-auth/P1 | 1.00 | 1.00 | 0.00 |
+| study-remote-auth/P2 | 0.83 | 1.00 | 0.17 |
+| study-remote-auth/P3 | 1.00 | 1.00 | 0.00 |
+| study-remote-auth/P4 | 1.00 | 1.00 | 0.00 |
+| study-remote-auth/P5 | 1.00 | 1.00 | 0.00 |
+| study-remote-auth/P6 | 1.00 | 1.00 | 0.00 |
+| study-tool-allowlist/P1 | 1.00 | 1.00 | 0.00 |
+| study-tool-allowlist/P2 | 1.00 | 1.00 | 0.00 |
+| study-tool-allowlist/P3 | 1.00 | 1.00 | 0.00 |
+| study-tool-allowlist/P4 | 1.00 | 1.00 | 0.00 |
+| study-tool-allowlist/P5 | 1.00 | 1.00 | 0.00 |
+| study-tool-allowlist/P6 | 0.50 | 0.50 | 0.00 |
 
 ## non-functional-requirements
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 5.00/5.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-availability-budget | 3 / 3 |
+| study-load-and-cost | 3 / 3 |
+| study-recovery-proof | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-availability-budget/P1 | 1.00 | 1.00 | 0.00 |
+| study-availability-budget/P2 | 1.00 | 1.00 | 0.00 |
+| study-availability-budget/P3 | 1.00 | 1.00 | 0.00 |
+| study-availability-budget/P4 | 1.00 | 1.00 | 0.00 |
+| study-availability-budget/P5 | 1.00 | 1.00 | 0.00 |
+| study-availability-budget/P6 | 1.00 | 1.00 | 0.00 |
+| study-load-and-cost/P1 | 1.00 | 1.00 | 0.00 |
+| study-load-and-cost/P2 | 1.00 | 1.00 | 0.00 |
+| study-load-and-cost/P3 | 1.00 | 1.00 | 0.00 |
+| study-load-and-cost/P4 | 1.00 | 1.00 | 0.00 |
+| study-load-and-cost/P5 | 1.00 | 1.00 | 0.00 |
+| study-load-and-cost/P6 | 1.00 | 1.00 | 0.00 |
+| study-recovery-proof/P1 | 1.00 | 1.00 | 0.00 |
+| study-recovery-proof/P2 | 1.00 | 1.00 | 0.00 |
+| study-recovery-proof/P3 | 1.00 | 1.00 | 0.00 |
+| study-recovery-proof/P4 | 1.00 | 1.00 | 0.00 |
+| study-recovery-proof/P5 | 1.00 | 1.00 | 0.00 |
+| study-recovery-proof/P6 | 1.00 | 1.00 | 0.00 |
 
 ## production-incident-root-cause
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.78/5.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-ci-failure | 3 / 3 |
+| study-deployment-correlation | 3 / 3 |
+| study-duplicate-charge | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-ci-failure/P1 | 1.00 | 1.00 | 0.00 |
+| study-ci-failure/P2 | 1.00 | 1.00 | 0.00 |
+| study-ci-failure/P3 | 1.00 | 1.00 | 0.00 |
+| study-ci-failure/P4 | 1.00 | 1.00 | 0.00 |
+| study-ci-failure/P5 | 0.83 | 1.00 | 0.17 |
+| study-ci-failure/P6 | 0.83 | 1.00 | 0.17 |
+| study-deployment-correlation/P1 | 1.00 | 1.00 | 0.00 |
+| study-deployment-correlation/P2 | 1.00 | 1.00 | 0.00 |
+| study-deployment-correlation/P3 | 1.00 | 1.00 | 0.00 |
+| study-deployment-correlation/P4 | 1.00 | 1.00 | 0.00 |
+| study-deployment-correlation/P5 | 0.67 | 1.00 | 0.33 |
+| study-deployment-correlation/P6 | 1.00 | 1.00 | 0.00 |
+| study-duplicate-charge/P1 | 1.00 | 1.00 | 0.00 |
+| study-duplicate-charge/P2 | 1.00 | 1.00 | 0.00 |
+| study-duplicate-charge/P3 | 1.00 | 1.00 | 0.00 |
+| study-duplicate-charge/P4 | 1.00 | 1.00 | 0.00 |
+| study-duplicate-charge/P5 | 1.00 | 1.00 | 0.00 |
+| study-duplicate-charge/P6 | 1.00 | 1.00 | 0.00 |
 
 ## pull-request-review
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.78/5.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-lost-update | 3 / 3 |
+| study-tenant-query | 3 / 3 |
+| study-workflow-trust | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-lost-update/P1 | 1.00 | 1.00 | 0.00 |
+| study-lost-update/P2 | 1.00 | 1.00 | 0.00 |
+| study-lost-update/P3 | 1.00 | 1.00 | 0.00 |
+| study-lost-update/P4 | 1.00 | 1.00 | 0.00 |
+| study-lost-update/P5 | 0.67 | 1.00 | 0.33 |
+| study-lost-update/P6 | 1.00 | 1.00 | 0.00 |
+| study-tenant-query/P1 | 1.00 | 1.00 | 0.00 |
+| study-tenant-query/P2 | 1.00 | 1.00 | 0.00 |
+| study-tenant-query/P3 | 1.00 | 1.00 | 0.00 |
+| study-tenant-query/P4 | 1.00 | 1.00 | 0.00 |
+| study-tenant-query/P5 | 1.00 | 1.00 | 0.00 |
+| study-tenant-query/P6 | 1.00 | 1.00 | 0.00 |
+| study-workflow-trust/P1 | 1.00 | 1.00 | 0.00 |
+| study-workflow-trust/P2 | 1.00 | 1.00 | 0.00 |
+| study-workflow-trust/P3 | 1.00 | 1.00 | 0.00 |
+| study-workflow-trust/P4 | 1.00 | 1.00 | 0.00 |
+| study-workflow-trust/P5 | 1.00 | 1.00 | 0.00 |
+| study-workflow-trust/P6 | 1.00 | 1.00 | 0.00 |
 
 ## repository-bootstrap
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.33/4.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-release-chain | 3 / 3 |
+| study-required-gates | 3 / 3 |
+| study-shared-validation | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-release-chain/P1 | 1.00 | 1.00 | 0.00 |
+| study-release-chain/P2 | 1.00 | 1.00 | 0.00 |
+| study-release-chain/P3 | 1.00 | 0.83 | -0.17 |
+| study-release-chain/P4 | 1.00 | 1.00 | 0.00 |
+| study-release-chain/P5 | 0.67 | 1.00 | 0.33 |
+| study-release-chain/P6 | 1.00 | 0.50 | -0.50 |
+| study-required-gates/P1 | 1.00 | 1.00 | 0.00 |
+| study-required-gates/P2 | 1.00 | 1.00 | 0.00 |
+| study-required-gates/P3 | 1.00 | 1.00 | 0.00 |
+| study-required-gates/P4 | 1.00 | 0.83 | -0.17 |
+| study-required-gates/P5 | 1.00 | 0.67 | -0.33 |
+| study-required-gates/P6 | 0.83 | 0.67 | -0.17 |
+| study-shared-validation/P1 | 1.00 | 1.00 | 0.00 |
+| study-shared-validation/P2 | 0.83 | 0.67 | -0.17 |
+| study-shared-validation/P3 | 1.00 | 1.00 | 0.00 |
+| study-shared-validation/P4 | 1.00 | 1.00 | 0.00 |
+| study-shared-validation/P5 | 1.00 | 1.00 | 0.00 |
+| study-shared-validation/P6 | 1.00 | 1.00 | 0.00 |
 
 ## test-driven-development
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.89/5.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-legacy-characterization | 3 / 3 |
+| study-regression-first | 3 / 3 |
+| study-retry-fake-clock | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-legacy-characterization/P1 | 1.00 | 1.00 | 0.00 |
+| study-legacy-characterization/P2 | 1.00 | 1.00 | 0.00 |
+| study-legacy-characterization/P3 | 1.00 | 1.00 | 0.00 |
+| study-legacy-characterization/P4 | 1.00 | 1.00 | 0.00 |
+| study-legacy-characterization/P5 | 1.00 | 1.00 | 0.00 |
+| study-legacy-characterization/P6 | 1.00 | 1.00 | 0.00 |
+| study-regression-first/P1 | 1.00 | 1.00 | 0.00 |
+| study-regression-first/P2 | 1.00 | 1.00 | 0.00 |
+| study-regression-first/P3 | 1.00 | 1.00 | 0.00 |
+| study-regression-first/P4 | 0.83 | 1.00 | 0.17 |
+| study-regression-first/P5 | 1.00 | 1.00 | 0.00 |
+| study-regression-first/P6 | 1.00 | 1.00 | 0.00 |
+| study-retry-fake-clock/P1 | 1.00 | 1.00 | 0.00 |
+| study-retry-fake-clock/P2 | 1.00 | 1.00 | 0.00 |
+| study-retry-fake-clock/P3 | 1.00 | 1.00 | 0.00 |
+| study-retry-fake-clock/P4 | 1.00 | 1.00 | 0.00 |
+| study-retry-fake-clock/P5 | 1.00 | 1.00 | 0.00 |
+| study-retry-fake-clock/P6 | 1.00 | 1.00 | 0.00 |
 
 ## twelve-factor-app
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.44/4.44.
+
+| Case | Valid / planned |
+|---|---:|
+| study-configuration | 3 / 3 |
+| study-shutdown | 3 / 3 |
+| study-stateless-worker | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-configuration/P1 | 0.50 | 0.50 | 0.00 |
+| study-configuration/P2 | 1.00 | 1.00 | 0.00 |
+| study-configuration/P3 | 1.00 | 1.00 | 0.00 |
+| study-configuration/P4 | 1.00 | 1.00 | 0.00 |
+| study-configuration/P5 | 1.00 | 1.00 | 0.00 |
+| study-configuration/P6 | 1.00 | 1.00 | 0.00 |
+| study-shutdown/P1 | 1.00 | 1.00 | 0.00 |
+| study-shutdown/P2 | 1.00 | 1.00 | 0.00 |
+| study-shutdown/P3 | 1.00 | 1.00 | 0.00 |
+| study-shutdown/P4 | 0.83 | 0.83 | 0.00 |
+| study-shutdown/P5 | 1.00 | 1.00 | 0.00 |
+| study-shutdown/P6 | 1.00 | 1.00 | 0.00 |
+| study-stateless-worker/P1 | 1.00 | 1.00 | 0.00 |
+| study-stateless-worker/P2 | 0.83 | 0.67 | -0.17 |
+| study-stateless-worker/P3 | 1.00 | 1.00 | 0.00 |
+| study-stateless-worker/P4 | 1.00 | 1.00 | 0.00 |
+| study-stateless-worker/P5 | 1.00 | 1.00 | 0.00 |
+| study-stateless-worker/P6 | 1.00 | 1.00 | 0.00 |
 
 ## ui-ux-design
 
-Pending; no complete summary.
+Valid pairs: 9/9. Invalid pairs: 0. Overall score (1–5), without/with: 4.56/5.00.
+
+| Case | Valid / planned |
+|---|---:|
+| study-dialog-review | 3 / 3 |
+| study-swift-adaptive | 3 / 3 |
+| study-web-errors | 3 / 3 |
+
+| Case / point | Without | With | Difference |
+|---|---:|---:|---:|
+| study-dialog-review/P1 | 1.00 | 1.00 | 0.00 |
+| study-dialog-review/P2 | 1.00 | 1.00 | 0.00 |
+| study-dialog-review/P3 | 1.00 | 1.00 | 0.00 |
+| study-dialog-review/P4 | 1.00 | 1.00 | 0.00 |
+| study-dialog-review/P5 | 0.50 | 1.00 | 0.50 |
+| study-dialog-review/P6 | 1.00 | 1.00 | 0.00 |
+| study-swift-adaptive/P1 | 1.00 | 1.00 | 0.00 |
+| study-swift-adaptive/P2 | 1.00 | 1.00 | 0.00 |
+| study-swift-adaptive/P3 | 1.00 | 1.00 | 0.00 |
+| study-swift-adaptive/P4 | 1.00 | 1.00 | 0.00 |
+| study-swift-adaptive/P5 | 1.00 | 1.00 | 0.00 |
+| study-swift-adaptive/P6 | 1.00 | 1.00 | 0.00 |
+| study-web-errors/P1 | 1.00 | 1.00 | 0.00 |
+| study-web-errors/P2 | 1.00 | 1.00 | 0.00 |
+| study-web-errors/P3 | 1.00 | 1.00 | 0.00 |
+| study-web-errors/P4 | 0.83 | 1.00 | 0.17 |
+| study-web-errors/P5 | 1.00 | 1.00 | 0.00 |
+| study-web-errors/P6 | 1.00 | 1.00 | 0.00 |

@@ -1,6 +1,6 @@
 # Custom-skill evaluation protocol
 
-This document explains how we test whether an agent answers better when it explicitly loads a custom skill. It separates the completed Codex pilot from the ongoing full-catalog Codex study and paused Claude component. It is intended for maintainers, reviewers and people communicating the findings.
+This document explains how we test whether an agent answers better when it explicitly loads a custom skill. It separates the completed Codex pilot from the completed full-catalog Codex campaign with incomplete case coverage and paused Claude component. It is intended for maintainers, reviewers and people communicating the findings.
 
 ## The comparison in plain language
 
@@ -96,7 +96,7 @@ Live runs consume agent quota: ordinarily two answer calls plus one judge call p
 
 ## Expanded study for Codex and Claude
 
-Status: the adapter and offline tests are implemented in PR #43, with one successful paired smoke test per answer engine and a separate Claude judge smoke test. These validate tooling, not full-catalog effectiveness. The 90 study cases are in PRs #44–#46. Codex has interim results; the report records the dated snapshot and remaining scope. Claude hit its five-hour quota limit on its first study answer. The owner subsequently authorized Codex-only continuation and explicitly reserved Claude for other projects: Claude must not resume automatically at quota reset. Its failed attempt is retained.
+Status: the adapter and offline tests are implemented in PR #43, with one successful paired smoke test per answer engine and a separate Claude judge smoke test. These validate tooling, not full-catalog effectiveness. The 90 study cases are in PRs #44–#46. Codex completed all 30 batches: 262 valid pairs, eight invalid pairs, and valid evidence for 89 of 90 cases. The report records the final primary results and the remaining domain-modeling evidence gap. Claude hit its five-hour quota limit on its first study answer. The owner subsequently authorized Codex-only continuation and explicitly reserved Claude for other projects: Claude must not resume automatically at quota reset. Its failed attempt is retained.
 
 1. **Inventory:** enumerate all source directories containing `SKILL.md`. The initial inventory has 30. Deduplicate plugin copies and exclude third-party/built-in skills. Record the source revision and hashes.
 2. **Shared cases:** predefine three representative, standards- or owner-policy-grounded cases per skill before seeing the expanded results. Use the same cases for both agents. Do not select different favorable tasks for each agent. Include concrete artifacts, edge conditions and observable failure modes. Prior pilot cases retain their known selection history.
@@ -112,6 +112,8 @@ Status: the adapter and offline tests are implemented in PR #43, with one succes
 ### Frozen campaign design
 
 - Source revision: `307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3`; skills are copied from that Git revision into an ignored snapshot.
+- Harness revision: `06e94170da08424d4d8f6e72780579deb65b4b45` (PR #43). Frozen case revisions: architecture `88ed3884cc34501eb7f381c53202c5dc1d36d43b`, platform `e1a4500b78c68eeb3d03cbc8b9ded9cadf5bcae9`, delivery `05d06fc0c7c6ab2651df32b4fccebe4372dbf4f0`. Later case-PR maintenance did not change these case inputs.
+- Global instruction SHA-256 values: Codex `66a8684bfe1d93e2d01533fcfc366355d6a006c471c08f672a01dc8413f939b1`; Claude `84d23ee42e99076b2b43de9e5fde808af6f00dec1b1bdc2ac5cc44adb42a5c8c`. Both match the corresponding `global-instructions/` files at the frozen source revision. The Codex CLI version is `0.177.1`; the recorded Claude version is `2.1.341`.
 - Cases: 30 unique source skills × three `study-*` cases, six points each. These predefined cases are distinct from the failure-selected pilot. Mandatory implementation skills were read during tooling work, so case authoring is not fully blinded.
 - Authorities: public technical/legal standards or the explicitly permitted, pinned global owner policy. Owner policy is independent of skill wording but is not an external organization’s standard; policy adherence and general best practice must not be conflated.
 - Answer models: Codex `gpt-6-astra`; Claude `claude-opus-5-5`. Common blind judge: Codex `gpt-6-astra`. All use medium effort. CLI versions and hashes are captured before execution.
@@ -123,6 +125,39 @@ Status: the adapter and offline tests are implemented in PR #43, with one succes
 
 The skill content is held fixed during measurement. Improvements should be separate changes followed by new measurements using a frozen case set, so that before/after differences have an interpretable cause.
 
+Skill files, cases and global instruction hashes are fixed; this does not freeze every outside reference. Some answers consulted web pages or existing local reference-repository checkouts. Their complete contents were not all snapshotted. A later replication can therefore differ even with the same skill and case revisions.
+
+### Repeating the expanded Codex comparison
+
+Use Node 22 and fetch PRs #43–#46 into your clone so the pinned commits above are available. Create a fresh worktree at the harness revision, then add the frozen cases and skill source:
+
+```sh
+git worktree add -b test/reproduce-catalog .worktrees/reproduce-catalog \
+  06e94170da08424d4d8f6e72780579deb65b4b45
+cd .worktrees/reproduce-catalog
+git archive 88ed3884cc34501eb7f381c53202c5dc1d36d43b evals | tar -x
+git archive e1a4500b78c68eeb3d03cbc8b9ded9cadf5bcae9 evals | tar -x
+git archive 05d06fc0c7c6ab2651df32b4fccebe4372dbf4f0 evals | tar -x
+mkdir -p .artifacts/frozen-source
+git archive 307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3 | \
+  tar -x -C .artifacts/frozen-source
+node scripts/skill-eval.mjs \
+  --skills-root "$PWD/.artifacts/frozen-source" --skill ui-ux-design \
+  --case-prefix study- --runs 3 --concurrency 1 \
+  --engine codex --judge-engine codex \
+  --model gpt-6-astra --judge-model gpt-6-astra \
+  --effort medium --judge-effort medium \
+  --out .artifacts/replication/ui-ux-design
+```
+
+Repeat with each desired skill name and a distinct output directory. This is a new, quota-consuming replication, not a way to overwrite original invalid runs. Record current CLI versions and global instruction hashes and compare them with the frozen values before interpreting differences. If the recorded model is unavailable, stop and declare a new experiment rather than silently substituting another model. The raw CLI command does not reproduce the campaign controller’s cooldown/failure-stop scheduling; those operational amendments are recorded above. It invokes only Codex.
+
+## Supplementary verification of generated answers
+
+On 12 December 2026, after scoring, the two self-contained Node code blocks from repository-bootstrap / study-required-gates / repetition 1 / with-skill were inspected, copied unchanged into ignored artifacts, and executed with Node v22.24.0. No dependencies or network were used. Its supplied 17 tests produced 16 passes and one failure; a separate invocation showed that an all-unselected/all-skipped manifest passes the aggregate. A read-only Git command from a nested snapshot directory also resolved the enclosing checkout, supporting the staged-root finding in repetition 3. Logs and extracted snippets are under `catalog-study/manual-checks/bootstrap-gates-run1/`.
+
+These are post-hoc verification checks of specific reported defects, not a second scoring system or a claim that all generated answers were executed. Original answers, judgments and primary scores remain unchanged. The failing generated-answer test is separate from the repository’s passing validation hook.
+
 ## References and evidence quality
 
 - [Pilot report](skill-evaluation-report.md) and [PR #41](https://github.com/tinyrobotcompany/custom-skills/pull/41): observed outcomes and selection decisions.
@@ -130,4 +165,4 @@ The skill content is held fixed during measurement. Improvements should be separ
 - [Skill-quality rubric](skill-rubric.md): background guidance and its Anthropic/OpenAI sources; distinct from per-case scoring checklists.
 - `scripts/skill-eval/`: executable protocol, scoring and evidence validation.
 
-**Verified:** recorded pilot outputs, local test results and checks on the cited revision. **Derived:** recommendations based on those observations. **Unverified:** Claude effectiveness and full-catalog benefit until the expanded runs are complete. No claim of production, device or cloud validation follows from a text-only answer score.
+**Verified:** recorded pilot outputs, local test results and checks on the cited revision. **Derived:** recommendations based on those observations. **Unverified:** Claude effectiveness, the missing domain-modeling shipment case, automatic skill activation and broad real-world benefit. Completion of all batches does not remove these limits. No claim of production, device or cloud validation follows from a text-only answer score.
