@@ -116,6 +116,8 @@ The publisher preflights every package, measures each complete Git diff, then pu
 
 ## Measuring whether a skill helps
 
+Read the [plain-English evaluation report](docs/skill-evaluation-report.md) for the completed 30-skill Codex campaign, its missing evidence and the earlier five-skill pilot. The [testing protocol](docs/skill-evaluation-protocol.md) documents methods, scoring, reproducibility and limitations. Claude remains paused and unmeasured in the catalogue study.
+
 `scripts/skill-eval.mjs` measures **Codex answers with an explicitly loaded skill versus Codex answers without that skill**, using an independent Codex invocation as a blind judge. It does not evaluate Claude's performance. The cases in `evals/<skill>/<case-id>.json` and [authoring rubric](docs/skill-rubric.md) are shared resources for improving skills consumed by both Claude and Codex; repeat evaluation in each intended runtime before claiming cross-agent benefit.
 
 Use Node.js 22 and an authenticated Codex CLI. No npm dependencies are required. From the repository or its worktree:
