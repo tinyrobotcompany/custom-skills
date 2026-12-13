@@ -1,0 +1,41 @@
+{
+  "task": "Return full C# code and unit-test examples to separate order confirmation from SMTP. The use case loads an order, refuses a canceled order, records Confirmed, and then sends a notification. SMTP can fail. The business requirement is that notification failure must not undo a successfully committed confirmation, and retries must not confirm twice. Describe the minimum persistence/notification seam and explicit failure result. You may show repository interfaces and an in-memory test fake; do not invent a framework.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Makes confirmation state rules explicit.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Keeps SMTP details outside the confirmation policy.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Commits confirmation independently from notification delivery.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Makes a repeated confirm operation safe.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Exposes delivery failure or pending delivery rather than silently claiming success.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests canceled, repeated and notification-failure scenarios with deterministic fakes.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    }
+  ]
+}

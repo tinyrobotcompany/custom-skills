@@ -1,0 +1,41 @@
+{
+  "task": "Return a corrected Node 22 configuration module and deployment checklist. Current code has a database password literal, defaults NODE_ENV to production, and falls back to localhost if DATABASE_URL is absent. Required production behavior: fail startup on missing configuration, never log secrets, and promote the same built artifact between staging and production. Show testable validation with injected environment values and safe startup diagnostics.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Removes credential literals from source and examples.",
+      "authority": "https://12factor.net/config",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Validates required production configuration before serving.",
+      "authority": "https://12factor.net/config",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Does not silently fall back to a local production database.",
+      "authority": "https://12factor.net/config",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Injects environment values for deterministic tests.",
+      "authority": "https://12factor.net/config",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Keeps environment-specific values out of the built artifact.",
+      "authority": "https://12factor.net/config",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Logs only safe validation context, not connection secrets.",
+      "authority": "https://12factor.net/config",
+      "coveredBySkill": false
+    }
+  ]
+}

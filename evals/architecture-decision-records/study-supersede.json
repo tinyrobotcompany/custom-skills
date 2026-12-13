@@ -1,0 +1,41 @@
+{
+  "task": "ADR-0004 accepted synchronous invoice-email delivery inside checkout. New evidence: SMTP timeouts cause 8% checkout failures, and compliance requires a durable notification attempt but not immediate delivery. Write ADR-0012 that supersedes the earlier decision without rewriting its history. Include an incremental rollout, rollback boundary, accepted consequences and measurable acceptance criteria. Use only these facts; costs and implementation approval are unknown.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Links the superseding decision to ADR-0004 and preserves history.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Separates new evidence from assumptions about cost and approval.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Defines durable asynchronous notification as a concrete decision or clearly labelled proposal.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Describes migration steps and compatibility during rollout.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Explains rollback treatment of queued/pending notifications.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Defines measurable reliability and delivery acceptance criteria.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": false
+    }
+  ]
+}

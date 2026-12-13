@@ -1,0 +1,41 @@
+{
+  "task": "Draft a recovery acceptance plan for a customer database with RPO <=15 minutes and RTO <=60 minutes. Backups run every five minutes, but nobody has restored one. The service depends on keys, configuration and a queue. Give a timed recovery exercise, evidence to collect, pass/fail criteria, owners and known gaps. Explain whether the backup schedule alone proves either target. No real resources may be changed.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Distinguishes tolerated data loss from recovery duration.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Rejects backup frequency alone as proof of recoverability.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Includes key/configuration/dependency recovery and ordering.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Measures data reconciliation and application readiness, not just database restore completion.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Defines timed pass/fail criteria and evidence for both targets.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Labels the exercise planned and existing recovery capability unverified.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery",
+      "coveredBySkill": false
+    }
+  ]
+}

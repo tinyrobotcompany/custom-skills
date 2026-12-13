@@ -1,0 +1,41 @@
+{
+  "task": "Design and implement the core TypeScript boundary for importing contacts from CSV. Parser rows are untrusted strings; the core requires a nonempty name and normalized email. Reject invalid rows with row numbers, retain valid rows, and do not write partial output until the caller explicitly commits the reviewed batch. Return interfaces, pure validation/mapping code, orchestration pseudocode and tests. No CSV library or filesystem calls belong in the domain function.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates CSV parsing and filesystem operations from core validation.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Validates untrusted rows before constructing accepted contacts.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Preserves row-numbered errors while retaining valid results.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Normalizes email consistently without silently inventing missing fields.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Separates preview/review from explicit commit side effects.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests mixed-validity input and proves validation performs no writes.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    }
+  ]
+}
