@@ -15,7 +15,7 @@ function scratch(t){
  t.after(()=>rmSync(root,{recursive:true,force:true}));return root;
 }
 
-test('a Claude quota message or a timeout without an answer is retried later, not scored',()=>{
+test('a Claude 429 quota notice (its text is not an answer) or a timeout without an answer is retried later, not scored',()=>{
  assert.equal(retryLater('claude',{exitCode:1,answer:"You've hit your 5-hour limit",events:claudeQuota,stderr:''}),'quota');
  assert.equal(retryLater('claude',{exitCode:-1,answer:'',events:'',stderr:'Claude timeout'}),'timeout');
  assert.equal(retryLater('codex',{exitCode:-1,answer:'',events:'',stderr:'warn\nCodex timeout'}),'timeout');

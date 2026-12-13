@@ -19,6 +19,7 @@ export function retryLater(engine,result) {
   const events=parse(result.events);
   if(engine==='claude'){
     const final=events.findLast(e=>e.type==='result');
+    // Claude delivers its quota notice as an error result whose text is the limit message, never an answer.
     if(final?.is_error===true&&final.api_error_status===429)return 'quota';
   }
   // A call that finished its turn, or produced any answer, is saved and judged on its merits.
