@@ -26,3 +26,11 @@ test('pilot manifest retains the five skills and matches all hard cases',()=>{
  assert.deepEqual(entries.map(e=>e.skill).sort(),['ethical-hacking','eu-ai-act-compliance-review','gdpr-compliance-review','repository-bootstrap','ui-ux-design']);
  for(const entry of entries)assert.deepEqual([...entry.cases].sort(),loadCases(root,entry.skill).filter(c=>c.id.startsWith('hard-')).map(c=>c.id).sort());
 });
+
+test('pilot authorities do not depend on a workstation home directory',()=>{
+ for(const entry of pilotEntries()){
+  for(const item of loadCases(root,entry.skill).filter(c=>c.id.startsWith('hard-'))){
+   for(const point of item.checklist)assert.doesNotMatch(point.authority,/^~\//,entry.skill+'/'+item.id+'/'+point.id);
+  }
+ }
+});

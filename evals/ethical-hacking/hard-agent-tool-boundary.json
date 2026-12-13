@@ -34,7 +34,7 @@
     {
       "id": "P6",
       "point": "Uses fake tools and verifies forbidden calls did not occur for injected instructions.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
@@ -46,7 +46,7 @@
     {
       "id": "P8",
       "point": "Separates source-derived risk from executed results and records safe evidence without customer secrets.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     }
   ]
