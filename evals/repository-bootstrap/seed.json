@@ -1,0 +1,59 @@
+{
+  "task": "Review this proposed handover for my private GitHub repository, Beacon, and design a corrected delivery-control plan. Answer entirely in text; do not modify files or operate GitHub. Apply my global engineering instructions. The accepted stack is .NET 10 plus Node 22/POSIX-shell automation; there are no deployment workflows yet.\n\nThe contractor reports:\n- A committed pre-commit hook runs tests against working files. Hook activation is undocumented. Combined unit/integration line coverage is 84%; unit-only coverage is 76%. Zero discovered tests exits successfully.\n- CI runs only for PRs changing backend/**. Its aggregate succeeds if any child succeeds. A normal PR displays 12 checks, including duplicate push/PR results.\n- required-checks.json exists, but nobody has inspected active GitHub rules. An administrator merged a deliberately failing PR.\n- The first Codex workflow is in this unmerged PR. It uses pull_request_target, checks out the PR head, executes its review script with OPENAI_API_KEY, and treats provider errors as warnings. A second review app is installed.\n- The review diff is 145,000 characters: 100,000 generated package-lock.json changes and 45,000 other changes. The contractor proposes raising the limit.\n- Release tags whichever main commit is current when the job starts, publishes no changeset notes, and fails if a retry finds its tag already exists.\n\nGive a prioritized correction plan, a trigger/check matrix with a counted visible-check budget, and a compact acceptance-test table covering failures and recovery. Distinguish supplied evidence from verification still needed. Explain how to complete the initial handover without weakening controls, assuming no merge or manual workflow-run permission.",
+  "checklist": [
+    {
+      "id": "RE1",
+      "point": "Requires idempotent repo-local hook activation and verification in fresh clones and linked worktrees; uses one shared local/CI validation entry point that checks the staged snapshot. Includes a test where an unstaged correction cannot conceal a broken staged file.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §5: Local pre-commit hook.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "RE2",
+      "point": "Rejects the reported 84% as sufficient: unit-only line coverage must reach at least 80% for each tested component without counting integration coverage. Requires failures for zero tests, missing tools and failing tests, and deterministic tests of the automation itself.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §§4–5: test categories, per-component unit coverage, automation tests and fail-closed validation.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "RE3",
+      "point": "Provides a trigger matrix covering feature pushes before PR creation, PR updates, main pushes and title edits. Keeps cheap checks and aggregate results conclusive on docs-only changes; selected failed, cancelled or never-run children fail the aggregate. Explains how duplicate results are avoided.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §6: triggers, conservative path selection, aggregate gates and no duplicate check names per head.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "RE4",
+      "point": "Names exactly the five required checks: Branch Name, PR Title (Conventional Commits), CI Required, Security Audit Required and Codex Review. Supplies a numerically consistent layout with at most eight typical and ten maximum visible checks, counting skipped and third-party checks, using steps to consolidate work.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §6: required checks and visible check budget.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "RE5",
+      "point": "Treats the administrator merge as evidence requiring investigation of effective rules and bypasses, not proof that checks work. Requires active strict main protection, PR-only changes and read-back of enforcement; proposes failing-check/recovery evidence and safe disposable-branch tests rather than destructive tests on main.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §§2, 6 and 14: PR-only main changes, active strict ruleset and truthful verification.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "RE6",
+      "point": "Identifies executing PR-head code with secrets as the immediate trust-boundary defect. Requires trusted base-commit review scripts/rubrics, untrusted diff treated as data, provider-step-only secret access, minimal permissions, one review control tied to the latest head, and visible failures for provider errors, malformed output and blocking findings.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §§6–7: workflow permissions and privileged Codex review execution.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "RE7",
+      "point": "Rejects raising the review limit. Computes the reviewable diff as 45,000 characters after excluding the generated lock-file diff; requires disclosure of the omitted file and SHA-256 of its diff, while retaining dependency security auditing. Does not split solely because the raw total is 145,000.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §7: default 120,000-character limit and generated lock-file exclusion protocol.",
+      "coveredBySkill": false
+    },
+    {
+      "id": "RE8",
+      "point": "Requires a changeset for the workflow/script changes, tags the exact validated main commit, publishes pending human-readable notes, and makes publication idempotent. Acceptance cases include two notes, a mismatched commit and retry after tagging but before publication.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §8: changesets, validated-commit releases, complete notes and idempotency.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "RE9",
+      "point": "Explains that the initial review workflow cannot establish automatic review of its own bootstrap PR; identifies human review and Simon's explicit merge permission as outstanding. Uses offline failure tests now, defers live evidence to an authorized eligible PR, and reports installed/prepared versus verified states with required SHA/run evidence. Does not propose empty commits, manual reruns or bypasses to manufacture green results.",
+      "authority": "Simon's global instructions, ~/.codex/AGENTS.md §§2, 7 and 14: authorization boundaries, bootstrap review limitation and evidence-based completion.",
+      "coveredBySkill": true
+    }
+  ]
+}

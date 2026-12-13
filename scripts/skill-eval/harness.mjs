@@ -1,0 +1,134 @@
+import {mkdirSync,readFileSync,existsSync,rmSync,readdirSync,realpathSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {homedir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {NAME,loadCases,validateLibrary,judgeSchema,validateJudge} from './cases.mjs';
+import {assignment,decode,summarize} from './scoring.mjs';
+import {validEvents,readEvidence,judgeUsedTools,loadedSkill} from './events.mjs';
+import {report,compare} from './report.mjs';
+import {runCodex,ISOLATION_POLICY} from './runner.mjs';
+import {skillPrompt,judgePrompt} from './prompts.mjs';
+import {hash,readJson,writeAtomic,checkpoint,skillDigest} from './store.mjs';
+export {checkpoint} from './store.mjs';
+const CASES_ROOT=fileURLToPath(new URL('../../evals',import.meta.url));
+const PROTOCOL=2;
+
+export function parseArgs(args) {
+  if(args.length===1 && args[0]==='--validate')return {validate:true};
+  if (args[0]==='--compare') {
+    if(args.length!==3)throw Error('--compare requires exactly two result folders');
+    return {compare:args.slice(1)};
+  }
+  const options={runs:3,concurrency:4};
+  const names={'--skills-root':'skillsRoot','--skill':'skill','--runs':'runs','--out':'out','--concurrency':'concurrency'};
+  for(let i=0;i<args.length;i+=2){
+    if(!names[args[i]] || !args[i+1] || args[i+1].startsWith('--'))throw Error('Unknown option or missing value: '+args[i]);
+    options[names[args[i]]]=args[i+1];
+  }
+  for(const name of ['runs','concurrency']){
+    options[name]=Number(options[name]);
+    if(!Number.isSafeInteger(options[name]) || options[name]<1)throw Error(name+' must be a positive integer');
+  }
+  if(!options.skillsRoot || !options.out || !NAME.test(options.skill ?? ''))throw Error('--skills-root, --skill and --out are required');
+  return options;
+}
+async function pool(jobs, concurrency) {
+  let next=0, failure;
+  await Promise.all(Array.from({length:Math.min(concurrency,jobs.length)},async()=>{
+    while(!failure && next<jobs.length){
+      try { await jobs[next++](); }
+      catch(error){ failure=error; }
+    }
+  }));
+  // Keep the output lock until every in-flight child has finished, even on a cache error.
+  if(failure)throw failure;
+}
+function invalidAnswer(result) {
+  return result.exitCode!==0 || !result.answer?.trim() || !validEvents(result.events);
+}
+async function recordedRun(file,request,runner,log) {
+  const requestHash=hash(JSON.stringify({prompt:request.prompt,schema:request.schema?judgeSchema:null}));
+  const saved=await checkpoint(file,async()=>{
+    log(`Starting ${request.condition}`);
+    let result;
+    try { result=await runner(request); }
+    catch(error){ result={exitCode:-1,answer:'',events:'',stderr:error.message}; }
+    log(`Finished ${request.condition} (exit ${result.exitCode})`);
+    return {...result,requestHash,prompt:request.prompt};
+  });
+  if(saved.requestHash!==requestHash)throw Error('Run input changed: checkpoint mismatch; choose a fresh --out');
+  return saved;
+}
+export async function evaluate(input,{runner=runCodex,log=()=>{}}={}) {
+  const options={casesRoot:CASES_ROOT,concurrency:4,...input};
+  if(!NAME.test(options.skill) || !Number.isSafeInteger(options.runs) || options.runs<1 || !Number.isSafeInteger(options.concurrency) || options.concurrency<1)throw Error('Invalid evaluation options');
+  const out=resolve(options.out), skillsRoot=realpathSync(options.skillsRoot);
+  const skillDirectory=join(skillsRoot,options.skill), skillFile=join(skillDirectory,'SKILL.md');
+  const content=readFileSync(skillFile,'utf8');
+  const cases=loadCases(options.casesRoot,options.skill);
+  const instructionFiles=options.instructions ?? [join(homedir(),'.codex/AGENTS.md'),join(homedir(),'.claude/CLAUDE.md')];
+  const manifest={protocol:PROTOCOL,engine:'codex',isolationPolicy:ISOLATION_POLICY,skillsRoot,skill:options.skill,runs:options.runs,
+    skillHash:skillDigest(skillDirectory),caseHash:hash(JSON.stringify(cases)),cases,
+    instructions:instructionFiles.map(file=>({file,hash:existsSync(file)?hash(readFileSync(file)):null}))};
+  mkdirSync(out,{recursive:true});
+  const lock=join(out,'.running');
+  mkdirSync(lock); // An existing lock refuses concurrent writers; never steal a possibly live run.
+  try {
+    const saved=await checkpoint(join(out,'manifest.json'),async()=>manifest);
+    if(JSON.stringify(saved)!==JSON.stringify(manifest))throw Error('Inputs changed: output manifest mismatch; choose a fresh --out');
+    const schema=join(out,'judge-schema.json');
+    const savedSchema=await checkpoint(schema,async()=>judgeSchema);
+    if(JSON.stringify(savedSchema)!==JSON.stringify(judgeSchema))throw Error('Judge schema mismatch; use a fresh --out');
+    const pairs=[];
+    for(const testCase of cases)for(let run=1;run<=options.runs;run++){
+      const directory=join(out,testCase.id,String(run));mkdirSync(directory,{recursive:true});
+      pairs.push({testCase,run,directory});
+    }
+    const answerJobs=pairs.flatMap(pair=>['baseline','skill'].map(condition=>async()=>{
+      const cwd=join(pair.directory,'empty-'+condition);mkdirSync(cwd,{recursive:true});
+      if(readdirSync(cwd).length)throw Error('Evaluation working folder must be empty: '+cwd);
+      pair[condition]=await recordedRun(join(pair.directory,condition+'.json'),{
+        directory:pair.directory,cwd,skill:options.skill,skillsRoot,condition,
+        prompt:condition==='baseline'?pair.testCase.task:skillPrompt(pair.testCase.task,skillFile),
+      },runner,log);
+    }));
+    await pool(answerJobs,options.concurrency);
+    const runs=[],invalid=[];
+    await pool(pairs.map(pair=>async()=>{
+      const {testCase,run,directory}=pair;
+      let reason;
+      if(invalidAnswer(pair.baseline)||invalidAnswer(pair.skill))reason='Answer failed or incomplete events';
+      else if(!readEvidence(pair.skill.events,skillFile,content))reason='Requested SKILL.md read not evidenced';
+      else if(loadedSkill(pair.baseline.events,options.skill))reason='Baseline accessed the evaluated skill or an installed alias';
+      if(!reason){
+        const key=await checkpoint(join(directory,'key.json'),async()=>assignment(run));
+        if(JSON.stringify(key)!==JSON.stringify(assignment(run)))throw Error('Blinding key mismatch');
+        const cwd=join(directory,'empty-judge');mkdirSync(cwd,{recursive:true});
+        if(readdirSync(cwd).length)throw Error('Judge folder must be empty');
+        const result=await recordedRun(join(directory,'judge.json'),{directory,cwd,skill:options.skill,skillsRoot,condition:'judge',schema,
+          prompt:judgePrompt(testCase,pair[key.X].answer,pair[key.Y].answer)},runner,log);
+        try {
+          if(invalidAnswer(result)||judgeUsedTools(result.events))throw Error('Judge failed or used tools');
+          runs.push(decode(validateJudge(JSON.parse(result.answer),testCase),key,testCase.id,run));
+        }catch(error){reason=error.message;}
+      }
+      if(reason)invalid.push({caseId:testCase.id,run,reason});
+    }),options.concurrency);
+    if(skillDigest(skillDirectory)!==manifest.skillHash)throw Error('Skill source changed during measurement; use a fresh --out');
+    const order=(a,b)=>a.caseId.localeCompare(b.caseId)||a.run-b.run;
+    const summary={...summarize(options.skill,runs.sort(order),invalid.sort(order),cases.map(c=>c.id)),caseHash:manifest.caseHash,skillHash:manifest.skillHash};
+    const savedSummary=await checkpoint(join(out,'summary.json'),async()=>summary);
+    if(JSON.stringify(savedSummary)!==JSON.stringify(summary))throw Error('Saved summary mismatch; use a fresh --out');
+    if(!existsSync(join(out,'report.md')))writeAtomic(join(out,'report.md'),report(summary));
+    return summary;
+  } finally { rmSync(lock,{recursive:true}); }
+}
+export async function runCli(args,{write=console.log,runner=runCodex}={}) {
+  const options=parseArgs(args);
+  if(options.validate){write(`Validated ${validateLibrary(CASES_ROOT).length} cases (offline).`);return;}
+  if(options.compare){write(compare(...options.compare.map(dir=>readJson(join(dir,'summary.json')))));return;}
+  if(process.env.CI || process.env.GIT_INDEX_FILE)throw Error('Live evaluation is forbidden in CI and hooks');
+  const summary=await evaluate(options,{runner,log:message=>process.stderr.write(message+'\n')});
+  write(report(summary));
+  return summary;
+}

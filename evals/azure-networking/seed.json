@@ -1,0 +1,59 @@
+{
+  "task": "Review this Azure incident and propose a minimal remediation in text only; do not execute commands or change files. This is Simon’s production workload, governed by his Engineering Operating Model.\n\nIn December 2026, one subscription in francecentral contains hub 10.0.0.0/16 and app spoke 10.20.0.0/16, with connected bidirectional peering. The hub has Azure Firewall 10.0.1.4 and an existing DNS Private Resolver inbound endpoint 10.0.2.4. The spoke uses Azure-provided DNS. Its app VM is 10.20.1.10; an approved Blob private endpoint for storders is 10.20.2.5 in a separate subnet with privateEndpointNetworkPolicies=Disabled. Storage public network access is disabled.\n\nThe zone privatelink.blob.core.windows.net contains storders → 10.20.2.5 but is linked only to the hub. On-premises DNS uses public recursion without conditional forwarding; VPN connectivity to the resolver is working. Both the app VM and an on-premises client resolve storders.blob.core.windows.net to a public IP and cannot read blobs.\n\nAn authenticated VM request using a temporary client-side DNS override to 10.20.2.5 succeeds, but produces no Azure Firewall traffic record. The app subnet has only a 0.0.0.0/0 UDR to 10.0.1.4. Effective NSGs permit HTTPS. Policy requires app-to-Blob traffic to traverse the firewall; no corresponding requirement applies to on-premises clients.\n\nExplain the distinct failures, propose exact DNS/routing/firewall settings, and give ordered read-only diagnostics with expected results. Include a staged validation and rollback plan that preserves private-only access and inspection. Recommend supported telemetry for a new deployment, distinguish evidence from assumptions, and avoid adding paid services.",
+  "checklist": [
+    {
+      "id": "AZ1",
+      "point": "Separates the DNS failure from the suspected firewall bypass. Uses the successful overridden request as evidence of private connectivity and authorization, while treating missing firewall logs alone as insufficient proof of the actual route.",
+      "authority": "Simon's ~/.codex/AGENTS.md §2.9 and §14: distinguish verified evidence, derived conclusions and assumptions.",
+      "coveredBySkill": true
+    },
+    {
+      "id": "AZ2",
+      "point": "Links the existing private DNS zone to the app spoke for its Azure-provided DNS clients, retaining the hub link for the resolver. Predicts that the normal Blob hostname will resolve through its CNAME to 10.20.2.5; does not create duplicate zones or permanent hosts-file overrides.",
+      "authority": "[Microsoft Learn: Private Endpoint DNS integration, peered virtual network workloads](https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "AZ3",
+      "point": "Configures on-premises conditional forwarding for blob.core.windows.net to the existing inbound endpoint 10.0.2.4, checking UDP and TCP 53. Explains why forwarding only privatelink.blob.core.windows.net is not the recommended configuration and why on-premises clients should not target 168.63.129.16 directly.",
+      "authority": "[Microsoft Learn: Private Endpoint DNS integration, on-premises and Private Resolver scenarios](https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "AZ4",
+      "point": "Explains why the default UDR does not force private-endpoint inspection. Proposes enabling RouteTableEnabled on the endpoint subnet and adding an app-subnet 10.20.2.5/32 UDR with VirtualAppliance next hop 10.0.1.4; checks the effective result and notes that the subnet policy change affects every private endpoint there.",
+      "authority": "[Microsoft Learn: Manage network policies for private endpoints](https://learn.microsoft.com/en-us/azure/private-link/disable-private-endpoint-network-policy)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "AZ5",
+      "point": "Specifies a narrowly scoped HTTPS application rule from the app to storders.blob.core.windows.net, ensures firewall DNS resolves the private address, and explains application-rule SNAT for return-path symmetry. If proposing network rules instead, explicitly addresses their private-destination SNAT requirement.",
+      "authority": "[Microsoft Learn: Azure Firewall inspection of private-endpoint traffic](https://learn.microsoft.com/en-us/azure/private-link/inspect-traffic-with-azure-firewall)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "AZ6",
+      "point": "Provides usable read-only diagnostics with placeholders: DNS queries from both clients and directly against the inbound resolver; VM NIC show-effective-route-table and list-effective-nsg commands; endpoint approval, zone-link and peering inspection. States the expected DNS answers and firewall next hop rather than merely listing tools.",
+      "authority": "[Microsoft Learn: Azure CLI network NIC commands](https://learn.microsoft.com/en-us/cli/azure/network/nic?view=azure-cli-latest); [Private Endpoint DNS integration](https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "AZ7",
+      "point": "Keeps storage public network access disabled and retains the ordinary Blob hostname for TLS and application connections. Validates an authenticated Blob read, distinguishing DNS/TCP/TLS success from data-plane authorization; does not suggest opening the public endpoint or adding a storage public-firewall allow rule to repair private access.",
+      "authority": "[Microsoft Learn: Use private endpoints for Azure Storage](https://learn.microsoft.com/en-us/azure/storage/common/storage-private-endpoints)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "AZ8",
+      "point": "Recommends Virtual Network flow logs for new flow telemetry, alongside Azure Firewall application/network logs. Notes that new NSG flow logs cannot be created and that existing NSG flow logs retire September 30, 2027; requires correlated firewall evidence to validate inspection.",
+      "authority": "[Microsoft Learn: NSG flow logs overview and retirement notice](https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-overview)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "AZ9",
+      "point": "Names impacted DNS links, forwarding configuration, endpoint subnet policy, app route table and firewall rules; stages a canary validation before expansion. Uses Bicep PR validation and post-merge pipeline deployment for Azure changes, with Simon's merge approval. Defines rollback settings and a fail-closed response if rollback would restore inspection bypass; reuses existing services and flags any new telemetry cost for an ADR.",
+      "authority": "Simon's ~/.codex/AGENTS.md §2.2, §2.5–6, §9 and §12: merge approval, no unauthorized reruns/local deployment, Bicep delivery, security baseline and cost decisions.",
+      "coveredBySkill": true
+    }
+  ]
+}

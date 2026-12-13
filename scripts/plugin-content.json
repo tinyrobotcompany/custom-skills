@@ -1,0 +1,311 @@
+{
+  "bundles": {
+    "security-and-compliance": [
+      "ethical-hacking",
+      "eu-ai-act-compliance-review",
+      "gdpr-compliance-review"
+    ],
+    "azure-architecture-and-assurance": [
+      "assurance-engineering",
+      "azure-architecture",
+      "azure-landing-zone",
+      "azure-mcp",
+      "azure-networking",
+      "azure-security-best-practices",
+      "azure-well-architected-framework"
+    ],
+    "software-architecture": [
+      "api-design",
+      "app-design-principles",
+      "application-architecture-patterns",
+      "architecture-decision-records",
+      "clean-architecture",
+      "domain-modeling",
+      "non-functional-requirements",
+      "twelve-factor-app"
+    ],
+    "engineering-delivery": [
+      "branch-discipline",
+      "clean-code",
+      "gh-project-ops",
+      "github-mcp",
+      "production-incident-root-cause",
+      "pull-request-review",
+      "repository-bootstrap",
+      "test-driven-development"
+    ],
+    "agent-development-and-mcp": [
+      "mcp-servers",
+      "microsoft-agent-framework-mcp",
+      "microsoft-agent-framework"
+    ]
+  },
+  "assets": {
+    "ethical-hacking": [
+      "SKILL.md",
+      "references/ai-security.md",
+      "references/attack-coverage.md",
+      "references/sources.md"
+    ],
+    "eu-ai-act-compliance-review": [
+      "SKILL.md",
+      "references/assessment.md",
+      "references/classification.md",
+      "references/coverage.md",
+      "references/sources.md"
+    ],
+    "gdpr-compliance-review": [
+      "SKILL.md",
+      "references/assessment.md",
+      "references/coverage.md",
+      "references/sources.md"
+    ],
+    "assurance-engineering": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/assurance-control-checklist.md",
+      "references/cross-skill-standards.md",
+      "references/source-coverage-matrix.md",
+      "references/source-index.md",
+      "references/source-pass-protocol.md"
+    ],
+    "azure-architecture": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/architecture-review-checklist.md",
+      "references/cross-skill-standards.md",
+      "references/decision-patterns.md",
+      "references/governance-security-baseline.md",
+      "references/landing-zone-blueprint.md",
+      "references/official-docs.md",
+      "references/resource-group-separation.md"
+    ],
+    "azure-landing-zone": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/alz-implementation-guidance.md",
+      "references/cross-skill-standards.md",
+      "references/deployment-approaches.md",
+      "references/design-areas-checklist.md",
+      "references/design-principles.md",
+      "references/official-docs.md",
+      "references/resource-group-separation.md",
+      "references/source-coverage-matrix.md",
+      "references/source-pass-protocol.md"
+    ],
+    "azure-mcp": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/official-docs.md",
+      "references/safety.md",
+      "references/workflows.md"
+    ],
+    "azure-networking": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cli-recipes.md",
+      "references/cross-skill-standards.md",
+      "references/design-patterns.md",
+      "references/official-docs.md",
+      "references/troubleshooting-playbooks.md"
+    ],
+    "azure-security-best-practices": [
+      "SKILL.md",
+      "references/assessment-template.md",
+      "references/cross-skill-standards.md",
+      "references/security-domains.md",
+      "references/source-coverage-matrix.md",
+      "references/source-index.md",
+      "references/source-pass-protocol.md"
+    ],
+    "azure-well-architected-framework": [
+      "SKILL.md",
+      "references/cross-skill-standards.md",
+      "references/reliability-playbook.md",
+      "references/review-template.md",
+      "references/source-coverage-matrix.md",
+      "references/source-index.md",
+      "references/source-pass-protocol.md"
+    ],
+    "api-design": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/api-design-checklist.md",
+      "references/cross-skill-standards.md",
+      "references/examples.md"
+    ],
+    "app-design-principles": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/design-principles-checklist.md",
+      "references/examples.md"
+    ],
+    "application-architecture-patterns": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/examples.md",
+      "references/pattern-selection-matrix.md"
+    ],
+    "architecture-decision-records": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/adr-template.md",
+      "references/cross-skill-standards.md",
+      "references/examples.md"
+    ],
+    "clean-architecture": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/architecture-foundations.md",
+      "references/boundary-contracts-and-data-mapping.md",
+      "references/clean-architecture-anti-patterns.md",
+      "references/code-review-checklist.md",
+      "references/cross-skill-standards.md",
+      "references/dependency-rule-and-policies.md",
+      "references/deployment-and-runtime-concerns.md",
+      "references/entities-use-cases-and-domain-model.md",
+      "references/example-directory-shapes.md",
+      "references/frameworks-drivers-and-infrastructure.md",
+      "references/interface-adapters-and-ports.md",
+      "references/language-and-framework-notes.md",
+      "references/legacy-migration-playbook.md",
+      "references/modular-monolith-and-microservices.md",
+      "references/testing-strategy-by-layer.md",
+      "references/transaction-consistency-and-workflow.md"
+    ],
+    "domain-modeling": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/domain-modeling-canvas.md",
+      "references/examples.md"
+    ],
+    "non-functional-requirements": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/examples.md",
+      "references/nfr-catalog.md"
+    ],
+    "twelve-factor-app": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/twelve-factor-checklist.md"
+    ],
+    "branch-discipline": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md"
+    ],
+    "clean-code": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/api-and-interface-design.md",
+      "references/classes-modules-and-packages.md",
+      "references/clean-code-anti-patterns.md",
+      "references/clean-code-foundations.md",
+      "references/code-review-checklist.md",
+      "references/comments-documentation-and-communication.md",
+      "references/cross-skill-standards.md",
+      "references/error-handling-and-reliability.md",
+      "references/functions-and-methods.md",
+      "references/language-specific-notes.md",
+      "references/legacy-modernization-and-technical-debt.md",
+      "references/naming-and-domain-language.md",
+      "references/refactoring-playbook.md",
+      "references/security-performance-and-scalability.md",
+      "references/state-and-side-effects.md",
+      "references/testing-and-testability.md"
+    ],
+    "gh-project-ops": [
+      "SKILL.md",
+      "references/cross-skill-standards.md"
+    ],
+    "github-mcp": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/official-docs.md",
+      "references/safety.md",
+      "references/workflows.md"
+    ],
+    "production-incident-root-cause": [
+      "SKILL.md",
+      "agents/openai.yaml"
+    ],
+    "pull-request-review": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/checklist.md",
+      "references/comment-templates.md",
+      "references/cross-skill-standards.md",
+      "references/severity-model.md"
+    ],
+    "repository-bootstrap": [
+      "SKILL.md",
+      "agents/openai.yaml"
+    ],
+    "test-driven-development": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/flaky-tests-and-debugging.md",
+      "references/foundations-and-principles.md",
+      "references/framework-recipes.md",
+      "references/legacy-code-and-characterization.md",
+      "references/mocks-fakes-and-test-doubles.md",
+      "references/red-green-refactor-workflow.md",
+      "references/refactoring-and-design-feedback.md",
+      "references/tdd-anti-patterns.md",
+      "references/test-design-techniques.md",
+      "references/test-levels-and-architecture.md"
+    ],
+    "mcp-servers": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/azure-mcp-server.md",
+      "references/cross-skill-standards.md",
+      "references/mcp-foundations.md",
+      "references/official-docs.md",
+      "references/ops-troubleshooting.md",
+      "references/security-governance.md",
+      "references/server-integration-patterns.md"
+    ],
+    "microsoft-agent-framework-mcp": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/cross-skill-standards.md",
+      "references/governance-controls.md",
+      "references/integration-patterns.md",
+      "references/maf-mcp-architecture.md",
+      "references/official-docs.md",
+      "references/ops-troubleshooting.md"
+    ],
+    "microsoft-agent-framework": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/a2a-hosting-integration.md",
+      "references/agents-advanced.md",
+      "references/conversations-memory.md",
+      "references/cross-skill-standards.md",
+      "references/csharp-quickstart.md",
+      "references/dotnet-api-surface.md",
+      "references/framework-overview.md",
+      "references/journey-playbook.md",
+      "references/maf-production-guidance.md",
+      "references/middleware-guidance.md",
+      "references/official-docs.md",
+      "references/orchestration-patterns.md",
+      "references/providers-guidance.md",
+      "references/source-coverage-matrix.md",
+      "references/source-pass-protocol.md",
+      "references/tools-guidance.md",
+      "references/workflows-advanced.md",
+      "references/workflows-guidance.md"
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "security-and-compliance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Evidence-led ethical hacking, GDPR and EU AI Act assessments.",
   "author": { "name": "Tiny Robot Company" },
   "repository": "https://github.com/tinyrobotcompany/custom-skills",

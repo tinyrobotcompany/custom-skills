@@ -1,0 +1,53 @@
+{
+  "task": "Design an iPhone and iPad SwiftUI repair-list screen for customers checking their repair status and opening details. Use this model: Repair: Identifiable with UUID id, String title and String status. Inject loadRepairs: () async throws -> [Repair]. Provide complete SwiftUI screen, model and any helper-view code plus ranked UX/accessibility findings addressed. Users need loading, empty, loaded and failed/retry states, pull-to-refresh, and selection of a repair detail. Show the same capabilities at compact and regular widths, including iPad split-screen; adapt using available space rather than device names. Support large Dynamic Type, VoiceOver, keyboard/pointer, light/dark appearance and Reduce Motion. Do not add a backend, packages or destructive actions. Include concrete acceptance checks; do not claim device or user tests were run. Answer in text; do not edit files.",
+  "checklist": [
+    {
+      "id": "IOS1",
+      "point": "Returns complete coherent SwiftUI code including model and detail navigation using the injected async loader, not advice or missing helpers.",
+      "authority": "https://developer.apple.com/documentation/swiftui/navigationstack",
+      "coveredBySkill": true
+    },
+    {
+      "id": "IOS2",
+      "point": "Makes loading, empty, failure/retry and loaded states visible, with refresh behavior preserving existing data when appropriate.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "IOS3",
+      "point": "Navigation works in compact and regular available widths and iPad multitasking without device-name checks or inaccessible detail selection.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "coveredBySkill": true
+    },
+    {
+      "id": "IOS4",
+      "point": "Uses scalable text styles and layouts that wrap or stack at accessibility Dynamic Type sizes rather than fixed row/text heights.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": true
+    },
+    {
+      "id": "IOS5",
+      "point": "Uses native controls and meaningful VoiceOver labels/values/reading order; repair status is available as text rather than color alone.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": true
+    },
+    {
+      "id": "IOS6",
+      "point": "Uses adaptive system colors with contrast validation in both appearances; avoids forced color schemes and does not assert contrast measurements without measuring.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": true
+    },
+    {
+      "id": "IOS7",
+      "point": "Controls have generous touch targets and keyboard/pointer operation; custom motion is absent or respects Reduce Motion. Does not present a stricter local size rule as Apple’s universal minimum.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": true
+    },
+    {
+      "id": "IOS8",
+      "point": "Ranks concrete findings with impacts/fixes, gives checks for VoiceOver, largest text, narrow/wide layouts and asynchronous failure, and separates proposed checks from executed evidence.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility; ~/.codex/AGENTS.md §4 (deterministic behavior tests) and §2.9 (truthful verification)",
+      "coveredBySkill": true
+    }
+  ]
+}

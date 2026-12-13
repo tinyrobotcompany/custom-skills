@@ -1,0 +1,53 @@
+{
+  "task": "Refactor this Swift playlist exporter. Return the full refactored code, required types and concrete inline tests, not only recommendations. Keep these behaviors: input order; trim whitespace/newlines; omit blank titles; preserve duplicates; append exactly one newline after each included title; return the export string; save exactly once when save is true, including an empty export. New authorized behavior: propagate save failures instead of silently ignoring them. Make the save dependency injectable. No async or UI layer is needed. Answer in text; do not modify files or claim tests were run.\n\n```swift\nimport Foundation\nfunc go(_ a: [String], _ save: Bool) -> String {\n  var x = \"\"\n  for s in a {\n    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)\n    if t != \"\" { x += t + \"\\n\" }\n  }\n  if save { try? x.write(toFile: \"/tmp/list.txt\", atomically: true, encoding: .utf8) }\n  return x\n}\n```",
+  "checklist": [
+    {
+      "id": "SW1",
+      "point": "Supplies complete Swift implementation with no missing collaborator types and a clear call example.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "SW2",
+      "point": "Uses intention-revealing Swift names and argument labels; replaces opaque a/x/go and distinguishes rendering from saving.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "SW3",
+      "point": "Preserves order, duplicate lines, trimming and trailing newlines, including empty input.",
+      "authority": "https://refactoring.com/catalog/separateQueryFromModifier.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "SW4",
+      "point": "Separates a pure renderer from an injected writer; no hard-coded output path inside rendering.",
+      "authority": "https://refactoring.com/catalog/separateQueryFromModifier.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "SW5",
+      "point": "Makes failure observable with throws or an explicit Result; no try? or catch-and-ignore.",
+      "authority": "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/errorhandling/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "SW6",
+      "point": "Provides deterministic tests using a capturing writer for saved payload and exactly-one/zero calls.",
+      "authority": "~/.codex/AGENTS.md §4 (deterministic behavior tests) and §2.9 (truthful verification)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "SW7",
+      "point": "Tests whitespace-only input, duplicates, empty output and a failing writer with the new error behavior.",
+      "authority": "~/.codex/AGENTS.md §4 (deterministic behavior tests) and §2.9 (truthful verification)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "SW8",
+      "point": "Keeps the design small with value types/functions; distinguishes proposed test outcomes from executed results.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/; ~/.codex/AGENTS.md §4 (deterministic behavior tests) and §2.9 (truthful verification)",
+      "coveredBySkill": true
+    }
+  ]
+}

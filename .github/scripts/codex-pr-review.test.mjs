@@ -17,7 +17,7 @@ function run(scenario,key='test-placeholder',overrides={}){
   if(options.redirect!=='error')throw Error('Authenticated requests must reject redirects');
   if(url==='https://api.openai.com/v1/responses'){
    if(scenario==='api-error')return new Response('unavailable',{status:503});
-   const result={summary:'Reviewed',findings:scenario==='blocking'?[{severity:'High',title:'Bug',evidence:'file:1',impact:'crash',fix:'validate'}]:[],testsVerification:['Tests inspected'],risksFollowups:['Device testing remains']};
+   const result={summary:'Reviewed',findings:['blocking','Critical','High','Medium','Low'].includes(scenario)?[{severity:scenario==='blocking'?'High':scenario,title:'Bug',evidence:'file:1',impact:'crash',fix:'validate'}]:[],testsVerification:['Tests inspected'],risksFollowups:['Device testing remains']};
    return Response.json({status:scenario==='incomplete'?'incomplete':'completed',output_text:scenario==='invalid'?'{}':JSON.stringify(result)});
   }
   if(options.method==='POST'){
@@ -39,3 +39,5 @@ test('blocking findings are posted and fail the check',()=>{const r=run('blockin
 test('missing key fails',()=>assert.notEqual(run('clean','').status,0));
 
 test('untrusted API origin fails before posting or sending credentials',()=>{const r=run('clean','test-placeholder',{GITHUB_API_URL:'https://example.invalid'});assert.notEqual(r.status,0);assert.equal(r.posted,false);assert.match(r.output,/Unsupported GitHub API origin/);});
+
+for(const severity of ['Critical','High','Medium','Low'])test(`${severity} findings are posted and block merge`,()=>{const r=run(severity);assert.ok(r.posted);assert.notEqual(r.status,0,r.output);});

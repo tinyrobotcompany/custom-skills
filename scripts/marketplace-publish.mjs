@@ -1,10 +1,10 @@
-import {validateSkills} from './security-plugin-content.mjs';
+import {validatePluginSkills,pluginSkills} from './plugin-content.mjs';
+import {publicationDiffSize} from './publication-diff.mjs';
 import { createHash } from 'node:crypto';
 import { AUTO_MERGE_MUTATION, PLUGINS_PR_QUERY } from './github-api.mjs';
 
 const destination = '/repos/tinyrobotcompany/plugins';
-const packageRoot = 'plugins/security-and-compliance/';
-const allowed = /^(?:plugin\.json|\.(?:claude|codex)-plugin\/plugin\.json|README\.md|LICENSE|skills\/[a-z0-9-]+\/(?:SKILL\.md|references\/[a-z0-9-]+\.md))$/;
+const allowed = /^(?:plugin\.json|\.(?:claude|codex)-plugin\/plugin\.json|README\.md|LICENSE|skills\/[a-z0-9-]+\/(?:SKILL\.md|references\/[a-z0-9-]+\.md|agents\/openai\.yaml))$/;
 const json = value => JSON.stringify(value, null, 2) + '\n';
 // Git's blob object ID for a file, so destination contents can be verified without downloading them.
 export const gitBlobSha = content => { const body=Buffer.from(content,'utf8'); return createHash('sha1').update(`blob ${body.length}\0`).update(body).digest('hex'); };
@@ -26,7 +26,7 @@ const requiredFiles=['plugin.json','.claude-plugin/plugin.json','.codex-plugin/p
 function validatePackageContract(packageFiles) {
   for(const path of requiredFiles)if(!packageFiles[path]?.trim())throw Error(`Package is missing required file: ${path}`);
   const manifest=JSON.parse(packageFiles['plugin.json']);
-  if(manifest.name!=='security-and-compliance')throw Error('Unexpected plugin identity');
+  pluginSkills(manifest.name,manifest.version);
   for(const host of ['claude','codex']){
     const native=JSON.parse(packageFiles[`.${host}-plugin/plugin.json`]);
     for(const field of ['name','version','description'])if(native[field]!==manifest[field])throw Error(`The ${host} manifest ${field} does not match plugin.json`);
@@ -38,9 +38,10 @@ function validatePackageContract(packageFiles) {
 export function prepareUpdate(packageFiles, sourceCommit, existing) {
   if(!/^[a-f0-9]{40}$/.test(sourceCommit)) throw Error('Invalid source commit');
   for(const path of Object.keys(packageFiles)) if(!allowed.test(path)) throw Error(`Unmanaged package path: ${path}`);
-  validateSkills(packageFiles);
   const manifest=validatePackageContract(packageFiles);
   versionParts(manifest.version);
+  validatePluginSkills(packageFiles,manifest.name,manifest.version);
+  const packageRoot=`plugins/${manifest.name}/`;
   const current=Object.fromEntries(Object.entries(existing).filter(([p])=>p.startsWith(packageRoot)&&!p.endsWith('/provenance.json')).map(([p,c])=>[p.slice(packageRoot.length),c]));
   const contentHash=digest(packageFiles);
   const unchanged=Object.keys(current).length>0 && digest(current)===contentHash;
@@ -54,18 +55,25 @@ export function prepareUpdate(packageFiles, sourceCommit, existing) {
     && priorProvenance?.sourceRepositoryId===1205062519
     && /^[a-f0-9]{40}$/.test(priorProvenance?.sourceCommit??'')
     && priorProvenance?.contentSha256===contentHash;
-  if(!unchanged||!validProvenance)files[packageRoot+'provenance.json']=json({sourceRepository:'tinyrobotcompany/custom-skills',sourceRepositoryId:1205062519,sourceCommit,contentSha256:contentHash});
   const catalogPaths=['.claude-plugin/marketplace.json','.agents/plugins/marketplace.json'];
   for(const path of catalogPaths){
     const claude=path.startsWith('.claude-plugin');
     const catalog=existing[path]?JSON.parse(existing[path]):{name:'tinyrobot-plugins',...(claude?{owner:{name:'Tiny Robot Company'},description:'Tiny Robot Company plugins for Claude Code and Codex'}:{interface:{displayName:'Tiny Robot Company Plugins'}}),plugins:[]};
-    const entry={name:manifest.name,description:manifest.description,...(claude?{source:'./plugins/security-and-compliance'}:{source:{source:'local',path:'./plugins/security-and-compliance'},policy:{installation:'AVAILABLE',authentication:'ON_INSTALL'},category:'Productivity'})};
-    catalog.plugins=[...catalog.plugins.filter(p=>p.name!==manifest.name),entry];
+    const entry={name:manifest.name,description:manifest.description,...(claude?{source:`./plugins/${manifest.name}`}:{source:{source:'local',path:`./plugins/${manifest.name}`},policy:{installation:'AVAILABLE',authentication:'ON_INSTALL'},category:'Productivity'})};
+    const index=catalog.plugins.findIndex(p=>p.name===manifest.name);
+    if(index<0)catalog.plugins.push(entry);else catalog.plugins[index]=entry;
     if(existing[path]!==json(catalog))files[path]=json(catalog);
   }
-  if(!Object.keys(files).length)return null;
-  files[`.changeset/security-compliance-${sourceCommit.slice(0,12)}.md`]=`---\n"plugins": patch\n---\n\nPublish Security and Compliance ${manifest.version} from custom-skills commit ${sourceCommit}. Includes ethical hacking, GDPR and EU AI Act review skills.\n`;
-  return {branch:`chore/sync-plugins-${sourceCommit.slice(0,12)}`,version:manifest.version,sourceCommit,files};
+  // A newer source SHA alone must never create a PR or replace valid historical provenance.
+  // Catalog/provenance repairs remain explicit reasons to update otherwise unchanged content.
+  if(unchanged&&validProvenance&&Object.keys(files).length===0)return null;
+  if(!unchanged||!validProvenance)files[packageRoot+'provenance.json']=json({sourceRepository:'tinyrobotcompany/custom-skills',sourceRepositoryId:1205062519,sourceCommit,contentSha256:contentHash});
+  const legacy=manifest.name==='security-and-compliance';
+  const label=legacy?'Security and Compliance':manifest.name;
+  files[`.changeset/${legacy?'security-compliance':manifest.name}-${sourceCommit.slice(0,12)}.md`]=`---\n"plugins": patch\n---\n\nPublish ${label} ${manifest.version} from custom-skills commit ${sourceCommit}. ${manifest.description}\n`;
+  const diffSize=publicationDiffSize(files,existing);
+  if(diffSize>110000)throw Error(`Publication review diff exceeds the 110000-character safety limit (${diffSize}); split the source release`);
+  return {branch:`chore/sync-${legacy?'plugins':manifest.name}-${sourceCommit.slice(0,12)}`,name:manifest.name,version:manifest.version,sourceCommit,files,diffSize};
 }
 
 async function blobsAt(api, treeSha) {
@@ -138,11 +146,11 @@ export async function publishUpdate(plan, api) {
   }else{
     const baseTree=(await api('GET',`${destination}/git/commits/${base}`)).tree.sha;
     const tree=await api('POST',`${destination}/git/trees`,{base_tree:baseTree,tree:Object.entries(plan.files).map(([path,content])=>({path,mode:'100644',type:'blob',...(content===null?{sha:null}:{content})}))});
-    const commit=await api('POST',`${destination}/git/commits`,{message:`chore: publish security and compliance ${plan.version}`,tree:tree.sha,parents:[base]});
+    const commit=await api('POST',`${destination}/git/commits`,{message:`chore: publish ${plan.name??'security-and-compliance'} ${plan.version}`,tree:tree.sha,parents:[base]});
     await api('POST',`${destination}/git/refs`,{ref:`refs/heads/${plan.branch}`,sha:commit.sha});
     headSha=commit.sha;
   }
-  const pr=await api('POST',`${destination}/pulls`,{title:`chore: publish security and compliance ${plan.version}`,head:plan.branch,base:'main',body:`Publish the tested plugin package from tinyrobotcompany/custom-skills@${plan.sourceCommit}.\n\nGenerated files include the complete skills, both host manifests, catalogs and content provenance. Source CI and security checks passed before transfer; destination checks validate this PR. No application services or credentials are bundled.\n\nGitHub auto-merge is enabled: this PR merges itself (squash) once every required check passes. A failing check leaves it open for a human to resolve. No linked issue; automated distribution update.`});
+  const pr=await api('POST',`${destination}/pulls`,{title:`chore: publish ${plan.name??'security-and-compliance'} ${plan.version}`,head:plan.branch,base:'main',body:`Publish the tested plugin package from tinyrobotcompany/custom-skills@${plan.sourceCommit}.\n\nGenerated files include the complete skills, both host manifests, catalogs and content provenance. Source CI and security checks passed before transfer; destination checks validate this PR. No application services or credentials are bundled.\n\nGitHub auto-merge is enabled: this PR merges itself (squash) once every required check passes. A failing check leaves it open for a human to resolve. No linked issue; automated distribution update.`});
   // The branch could change between verification and PR creation; the PR must show what was checked.
   if(pr.head?.sha!==headSha)throw Error(`Publication PR head changed after verification; review ${pr.html_url} manually`);
   await enableAutoMerge(api,pr,headSha);

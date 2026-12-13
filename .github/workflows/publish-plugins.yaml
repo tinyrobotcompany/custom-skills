@@ -3,9 +3,35 @@ on:
   push:
     branches: [main]
     paths:
+      - 'api-design/**'
+      - 'app-design-principles/**'
+      - 'application-architecture-patterns/**'
+      - 'architecture-decision-records/**'
+      - 'assurance-engineering/**'
+      - 'azure-architecture/**'
+      - 'azure-landing-zone/**'
+      - 'azure-mcp/**'
+      - 'azure-networking/**'
+      - 'azure-security-best-practices/**'
+      - 'azure-well-architected-framework/**'
+      - 'branch-discipline/**'
+      - 'clean-architecture/**'
+      - 'clean-code/**'
+      - 'domain-modeling/**'
       - 'ethical-hacking/**'
       - 'eu-ai-act-compliance-review/**'
       - 'gdpr-compliance-review/**'
+      - 'gh-project-ops/**'
+      - 'github-mcp/**'
+      - 'mcp-servers/**'
+      - 'microsoft-agent-framework/**'
+      - 'microsoft-agent-framework-mcp/**'
+      - 'non-functional-requirements/**'
+      - 'production-incident-root-cause/**'
+      - 'pull-request-review/**'
+      - 'repository-bootstrap/**'
+      - 'test-driven-development/**'
+      - 'twelve-factor-app/**'
       - 'plugins/**'
       - 'scripts/**'
       - '.github/workflows/publish-plugins.yaml'
@@ -20,7 +46,7 @@ jobs:
   publish:
     name: Prepare Marketplace Update
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

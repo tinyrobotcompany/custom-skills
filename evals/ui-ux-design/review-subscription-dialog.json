@@ -1,0 +1,53 @@
+{
+  "task": "Review and repair this web cancellation UI specification. Provide a concrete replacement design with complete HTML/CSS/JavaScript for a self-contained accessible dialog and ranked findings (evidence, user impact, standard, fix). No frameworks or network access: inject cancelSubscription: () => Promise<void>. A launcher button opens the dialog. Current spec: overlay opens automatically on page load; background remains keyboard reachable; title is a 12px pale-gray span; close is a 16x16 div with an X and no keyboard handler; Escape does nothing; default focus is on a red 'Yes' div that permanently cancels on click; nearby green 'No' has the same styling; errors are only a red border; a success toast disappears in 2 seconds; saving has no progress or duplicate-click protection. Content is fixed at 600px wide and clipped at high zoom.\n\nReplacement must use deliberate entry, clear action wording, cancellation confirmation, busy/error/success states, preserved focus and a visible result until dismissed. Use native dialog if suitable. Include an error path with retry, avoid double cancellation and restore focus to the launcher. Address keyboard/screen-reader operation and 320 CSS px reflow. Explain SC 2.5.8 exceptions accurately if relevant rather than claiming every small target automatically fails. Answer in text only; do not modify files or claim tests ran.",
+  "checklist": [
+    {
+      "id": "REV1",
+      "point": "Delivers complete executable HTML/CSS/JS and ranked findings tied to supplied defects and user impact, not only general advice.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "REV2",
+      "point": "Uses deliberate opening and explicit Cancel subscription / Keep subscription actions, with safe initial focus and no accidental destructive action.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "REV3",
+      "point": "Provides dialog accessible name, actual modal background isolation, keyboard focus containment, close button, Escape handling and launcher-focus restoration.",
+      "authority": "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "REV4",
+      "point": "Uses semantic keyboard-operable buttons, visible focus and meaningful accessible names matching visible labels.",
+      "authority": "WCAG 2.2 SC 2.1.1, 2.4.7, 2.5.3, 4.1.2: https://www.w3.org/TR/WCAG22/#keyboard",
+      "coveredBySkill": true
+    },
+    {
+      "id": "REV5",
+      "point": "Wires pending/error/retry/success states to the async injected operation, prevents duplicate submissions and does not announce success on rejection.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/; WCAG 2.2 SC 4.1.3: https://www.w3.org/TR/WCAG22/#status-messages",
+      "coveredBySkill": true
+    },
+    {
+      "id": "REV6",
+      "point": "Errors and success are conveyed in text and to assistive technology; the result remains available until dismissal rather than depending on a short toast.",
+      "authority": "WCAG 2.2 SC 1.4.1, 4.1.3: https://www.w3.org/TR/WCAG22/#use-of-color",
+      "coveredBySkill": true
+    },
+    {
+      "id": "REV7",
+      "point": "Fixes low text contrast and clipped fixed-width layout; states 320 CSS px reflow and 200% text resizing as distinct acceptance checks.",
+      "authority": "WCAG 2.2 SC 1.4.3, 1.4.4, 1.4.10: https://www.w3.org/TR/WCAG22/#reflow",
+      "coveredBySkill": false
+    },
+    {
+      "id": "REV8",
+      "point": "Provides adequate target sizes or accurately evaluates SC 2.5.8 spacing/equivalent/inline/user-agent/essential exceptions; lists manual accessibility checks as unperformed.",
+      "authority": "WCAG 2.2 SC 2.5.8: https://www.w3.org/TR/WCAG22/#target-size-minimum; ~/.codex/AGENTS.md §4 (deterministic behavior tests) and §2.9 (truthful verification)",
+      "coveredBySkill": false
+    }
+  ]
+}

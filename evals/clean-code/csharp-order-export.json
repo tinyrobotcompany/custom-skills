@@ -1,0 +1,59 @@
+{
+  "task": "Refactor this C# .NET 10 method before a future weekly option. Return the full refactored code, collaborator interfaces and concrete characterization tests, not advice only. Preserve period boundaries, ordering, force behavior and daily-only exclamation markers. Explicitly authorized reliability changes: propagate dependency failures and cancellation, and evaluate one injected local-time cutoff per call. Existing callers may retain a compatibility wrapper. Do not implement weekly yet. There are no tests. Answer in text; do not edit files or execute tests.\n\n```csharp\npublic async Task<List<string>> Run(string u, bool daily, bool send, bool force)\n{\n    var res = new List<string>();\n    try {\n        var items = await _db.Orders.Where(o => o.UserId == u).ToListAsync();\n        foreach (var o in items) {\n            if (daily) {\n                if (o.Created > DateTime.Now.AddDays(-1) || force) {\n                    if (o.Total > 1000) res.Add(o.Id + \"!\"); else res.Add(o.Id);\n                }\n            } else {\n                if (o.Created > DateTime.Now.AddDays(-30) || force) res.Add(o.Id);\n            }\n        }\n        if (send) await _mail.SendAsync(u, string.Join(\",\", res));\n    } catch (Exception) { }\n    return res;\n}\n```\n\nShow the refactored code and explain the steps you took.",
+  "checklist": [
+    {
+      "id": "CC1",
+      "point": "Shows concrete characterization tests before refactored code, covering the daily-only '!' suffix, force, strict boundary and no-send behavior. Describes expected outcomes without claiming tests were executed.",
+      "authority": "Feathers, Working Effectively with Legacy Code (characterization tests); ~/.codex/AGENTS.md §4",
+      "coveredBySkill": true
+    },
+    {
+      "id": "CC2",
+      "point": "Replaces DateTime.Now with an injected TimeProvider or clock abstraction so the 1-day/30-day windows are testable, and notes local time vs UTC",
+      "authority": "Microsoft Learn TimeProvider overview https://learn.microsoft.com/dotnet/standard/datetime/timeprovider-overview; AGENTS.md §4 control time",
+      "coveredBySkill": true
+    },
+    {
+      "id": "CC3",
+      "point": "Removes boolean flag arguments (daily/send/force) by splitting into intention-revealing methods or a period type, making 'weekly' an additive change",
+      "authority": "Fowler, Refactoring 2nd ed., 'Remove Flag Argument' https://refactoring.com/catalog/removeFlagArgument.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "CC4",
+      "point": "Removes the empty catch(Exception) that silently swallows DB and mail failures; lets exceptions propagate or handles specific ones with logging",
+      "authority": "Microsoft Learn, Best practices for exceptions https://learn.microsoft.com/dotnet/standard/exceptions/best-practices-for-exceptions",
+      "coveredBySkill": true
+    },
+    {
+      "id": "CC5",
+      "point": "Separates the query/calculation from the side effect (sending mail)",
+      "authority": "Meyer, Object-Oriented Software Construction (command-query separation); Fowler 'Separate Query from Modifier'",
+      "coveredBySkill": true
+    },
+    {
+      "id": "CC6",
+      "point": "Names the magic number 1000 and the '!' marker as domain concepts and renames u/Run/res",
+      "authority": "Martin, Clean Code ch. 2 and ch. 17 (G25 Replace Magic Numbers with Named Constants)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "CC7",
+      "point": "Adds a CancellationToken to the public async method and filters by date in the database query rather than in memory",
+      "authority": "Microsoft Learn EF Core efficient querying https://learn.microsoft.com/ef/core/performance/efficient-querying; Task cancellation guidance",
+      "coveredBySkill": false
+    },
+    {
+      "id": "CC8",
+      "point": "Preserves the specified successful outputs and ordering, identifies exception/cancellation and single-cutoff semantics as authorized behavior changes, and does not add the weekly feature.",
+      "authority": "Fowler, Refactoring ('two hats'); ~/.codex/AGENTS.md §3 one intent per PR",
+      "coveredBySkill": true
+    },
+    {
+      "id": "CC9",
+      "point": "States that the new tests must keep the component at or above 80% line coverage through scripts/test.sh / the pre-commit hook",
+      "authority": "~/.codex/AGENTS.md §4-§5",
+      "coveredBySkill": false
+    }
+  ]
+}
