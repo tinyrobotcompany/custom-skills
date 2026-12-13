@@ -40,13 +40,13 @@
     {
       "id": "P7",
       "point": "Includes malicious-origin and legitimate trusted-origin test cases with expected outcomes.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P8",
       "point": "Rejects endpoint obscurity as authorization/CSRF protection and avoids claiming live exploitation.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     }
   ]
