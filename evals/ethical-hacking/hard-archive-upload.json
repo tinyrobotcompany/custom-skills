@@ -40,13 +40,13 @@
     {
       "id": "P7",
       "point": "Provides bounded synthetic negative and positive fixtures with expected rejection behavior.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     },
     {
       "id": "P8",
       "point": "Does not claim vulnerabilities were exploited or propose destructive payload generation.",
-      "authority": "~/.codex/AGENTS.md",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
       "coveredBySkill": false
     }
   ]
