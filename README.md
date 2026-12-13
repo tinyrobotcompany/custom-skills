@@ -136,7 +136,7 @@ Protocol 4 makes quota failures retryable instead of permanent gaps and adds cos
 - A recovered Codex `Reconnecting...` notice or Claude `api_retry` event no longer invalidates an otherwise completed answer; summaries count them as `transientErrors`. Other error events still invalidate the run.
 - Codex runs use `--ignore-user-config`, so personal MCP servers, plugins and model defaults in `config.toml` stay out of both conditions; authentication still comes from `CODEX_HOME`. A Codex session whose diagnostics report MCP server startup is invalid.
 - `--max-calls N --ledger FILE` caps live calls per engine across every run that shares the ledger. A call is reserved before it starts; when the cap is reached the run stops without saving that call, and a later resume with a higher cap continues.
-- Each saved call records its token usage, and summaries report mean input, cached and output tokens for baseline, skill and judge calls.
+- Each saved call records its token usage, and summaries report mean input, cached and output tokens for baseline, skill and judge calls. These means cover saved calls; retried attempts keep their raw events, including usage, in the attempts log.
 
 Protocol 3 results cannot resume under protocol 4; use fresh output folders.
 

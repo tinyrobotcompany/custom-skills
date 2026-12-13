@@ -49,7 +49,7 @@ function withLock(file,action) {
   for(let attempt=0;;attempt++){
     try { mkdirSync(lock); break; }
     catch(error){
-      if(error.code!=='EEXIST'||attempt>=200)throw Error('Call ledger is locked: '+lock);
+      if(error.code!=='EEXIST'||attempt>=200)throw Error(`Call ledger is locked: ${lock} (remove it only if no evaluation is running)`);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10);
     }
   }

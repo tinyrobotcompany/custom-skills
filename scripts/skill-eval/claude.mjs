@@ -28,7 +28,7 @@ export function claudeArgs(request) {
 export function claudeValid(raw) {
   const events=parse(raw),result=events.at(-1);
   return result?.type==='result' && result.subtype==='success' && result.is_error===false &&
-    !events.some(e=>e.type==='error'||(e.error&&!isClaudeRetry(e))||e.is_error===true);
+    !events.some(e=>e.type==='error'||e.is_error===true||((e.error||e.subtype==='api_retry')&&!isClaudeRetry(e)));
 }
 export function claudeSessionIsolated(raw,condition) {
   const events=parse(raw);
