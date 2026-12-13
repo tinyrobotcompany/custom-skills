@@ -27,6 +27,9 @@ test('a completed answer, or an ordinary failure, is never retried',()=>{
  assert.equal(retryLater('codex',{exitCode:1,answer:'',events:lines([{type:'turn.failed'}]),stderr:'bad request'}),null);
  assert.equal(retryLater('claude',{exitCode:0,answer:'Answer',events:lines([{type:'result',subtype:'success',is_error:false,result:'Answer'}]),stderr:''}),null);
  assert.equal(retryLater('codex',{exitCode:-1,answer:'partial',events:'',stderr:'Codex timeout'}),null);
+ assert.equal(retryLater('codex',{exitCode:0,answer:'',events:lines([reconnect,codexDone]),stderr:''}),null,'a completed turn with an empty answer is saved as invalid, not retried');
+ assert.equal(retryLater('codex',{exitCode:-1,answer:'',events:lines([codexDone]),stderr:'Codex timeout'}),null,'a timeout after a completed turn is not retried');
+ assert.equal(retryLater('claude',{exitCode:-1,answer:'',events:lines([{type:'result',subtype:'success',is_error:false,result:''}]),stderr:'Claude timeout'}),null,'a timeout after a Claude result is not retried');
 });
 
 test('token usage is read from each runtime event stream',()=>{

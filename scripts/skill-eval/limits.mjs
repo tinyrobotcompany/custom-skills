@@ -21,7 +21,8 @@ export function retryLater(engine,result) {
     const final=events.findLast(e=>e.type==='result');
     if(final?.is_error===true&&final.api_error_status===429)return 'quota';
   }
-  if(result.answer?.trim())return null;
+  // A call that finished its turn, or produced any answer, is saved and judged on its merits.
+  if(result.answer?.trim()||events.some(e=>e.type==='turn.completed'||e.type==='result'))return null;
   if(result.exitCode===-1&&/timeout/i.test(result.stderr??''))return 'timeout';
   if(engine==='codex'&&events.some(e=>e.type==='error'&&RATE_LIMIT.test(e.message??'')))return 'rate-limit';
   return null;
