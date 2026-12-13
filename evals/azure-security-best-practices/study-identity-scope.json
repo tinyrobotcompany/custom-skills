@@ -1,0 +1,41 @@
+{
+  "task": "Produce a remediation plan and example identity/RBAC assignments for an API that uses a storage account key embedded in configuration and has subscription Owner. It only needs to read blobs in one container and fetch one application secret. Policy requires managed identity, least privilege and no secrets in logs. Include migration sequencing, validation and revocation without an outage. Do not print or invent a credential.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses managed identity for supported service access.",
+      "authority": "https://learn.microsoft.com/en-us/azure/role-based-access-control/best-practices",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Replaces subscription Owner with narrow data-plane and secret permissions.",
+      "authority": "https://learn.microsoft.com/en-us/azure/role-based-access-control/best-practices",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Separates control-plane roles from blob data access.",
+      "authority": "https://learn.microsoft.com/en-us/azure/role-based-access-control/best-practices",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Validates new identity access before revoking old credentials.",
+      "authority": "https://learn.microsoft.com/en-us/azure/role-based-access-control/best-practices",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Removes/rotates exposed shared credentials and prevents secret logging.",
+      "authority": "https://learn.microsoft.com/en-us/azure/role-based-access-control/best-practices",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests allowed operations and denied writes/cross-scope access.",
+      "authority": "https://learn.microsoft.com/en-us/azure/role-based-access-control/best-practices",
+      "coveredBySkill": false
+    }
+  ]
+}

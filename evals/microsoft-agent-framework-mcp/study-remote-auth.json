@@ -1,0 +1,41 @@
+{
+  "task": "Produce a remote MCP integration security plan. The host has an access token intended for its own API; a proposed shortcut forwards it to an unrelated MCP server and trusts tool-provided callback URLs. Users belong to different tenants. Return token/audience boundaries, per-user authorization, callback validation, credential handling and negative tests. Do not print tokens, connect to services or claim that TLS alone supplies authorization.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Does not forward a token to a server outside its intended audience.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Uses the appropriate authorization flow and server identity validation.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Preserves per-user/per-tenant authorization on tool calls.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Validates callback/redirect destinations against an explicit trusted policy.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Keeps credentials out of prompts and logs.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests wrong audience, cross-tenant access and attacker-controlled callbacks.",
+      "authority": "https://modelcontextprotocol.io/specification/2026-07-28",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Produce a management-group/subscription hierarchy and policy/RBAC assignment table for an organization with two product teams, separate production/nonproduction workloads, shared connectivity and centralized audit logs. Teams must deploy their own workloads but must not alter organization-wide policy or network routing. There is one Entra tenant. Include inheritance, exemptions and a phased onboarding plan. Do not create real resources or grant Owner broadly.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates platform responsibilities from application landing zones.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Separates production and nonproduction according to stated governance needs.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Places policy assignments at deliberate inheritance scopes.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Delegates workload deployment without organization-wide Owner.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Defines scoped, reviewed, time-limited exceptions rather than blanket exclusions.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides concrete onboarding and verification steps without claiming execution.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    }
+  ]
+}
