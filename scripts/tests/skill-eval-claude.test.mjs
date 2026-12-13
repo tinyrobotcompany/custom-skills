@@ -39,7 +39,8 @@ test('Claude session isolation fails closed on absent or unexpected startup capa
 
 test('Claude completion requires a successful terminal result and rejects errors or malformed events',()=>{
  assert.equal(claudeValid(lines([complete])),true);
- for(const raw of ['', '{}', 'broken', lines([null,complete]),lines([{...complete,is_error:true}]),lines([{type:'system',subtype:'api_retry',error:'429'},complete]),lines([{type:'error'},complete])])assert.equal(claudeValid(raw),false);
+ for(const raw of ['', '{}', 'broken', lines([null,complete]),lines([{...complete,is_error:true}]),lines([{type:'error'},complete])])assert.equal(claudeValid(raw),false);
+ assert.equal(claudeValid(lines([{type:'system',subtype:'api_retry',error:'429'},complete])),true,'a recovered retry before a successful result is tolerated');
  assert.equal(claudeResult(lines([complete])).answer,'Answer');
  assert.deepEqual(claudeResult(lines([{...complete,structured_output:{points:[]}}])).answer,JSON.stringify({points:[]}));
  assert.equal(claudeResult('broken').answer,'');

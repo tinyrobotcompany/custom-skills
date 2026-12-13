@@ -9,7 +9,7 @@ export function codexArgs(request, output) {
   const prefixes=['security-and-compliance','engineering-delivery','software-architecture','azure-architecture-and-assurance','agent-development-and-mcp'];
   const names=[request.skill,...prefixes.map(prefix=>prefix+':'+request.skill)];
   const disabled = `skills.config=[${names.map(name=>`{name=${JSON.stringify(name)},enabled=false}`).join(',')}]`;
-  return ['exec','--ephemeral','--skip-git-repo-check','-s','read-only','--json','-C',request.cwd,'-c',disabled,
+  return ['exec','--ephemeral','--ignore-user-config','--skip-git-repo-check','-s','read-only','--json','-C',request.cwd,'-c',disabled,
     '-c',`developer_instructions=${JSON.stringify(ISOLATION_POLICY)}`,
     '-o',output,...(request.model?['--model',request.model]:[]),
     ...(request.effort?['-c',`model_reasoning_effort=${JSON.stringify(request.effort)}`]:[]),

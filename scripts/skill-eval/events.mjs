@@ -1,3 +1,4 @@
+import {TRANSIENT_CODEX} from './limits.mjs';
 function parseEvents(raw) {
   try { return raw.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)); }
   catch { return []; }
@@ -5,7 +6,7 @@ function parseEvents(raw) {
 export function validEvents(raw) {
   const events = parseEvents(raw);
   return events.some(event => event.type === 'turn.completed') &&
-    !events.some(event => ['error','turn.failed'].includes(event.type));
+    !events.some(event => event.type === 'turn.failed' || (event.type === 'error' && !TRANSIENT_CODEX.test(event.message ?? '')));
 }
 export function readEvidence(raw, file, content) {
   if (!validEvents(raw) || !content.trim()) return false;

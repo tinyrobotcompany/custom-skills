@@ -1,6 +1,7 @@
 const fixed = value => value === null ? '—' : value.toFixed(2);
 const signed = value => value === null ? '—' : `${value >= 0 ? '+' : ''}${fixed(value)}`;
 const safe = value => String(value).replaceAll('|','\\|').replaceAll('\n',' ');
+const tokens = u => u ? `${Math.round(u.input)} / ${Math.round(u.cachedInput)} / ${Math.round(u.output)}` : '—';
 const engineName = value => value === 'claude' ? 'Claude' : 'Codex';
 export function report(summary) {
   const lines = [
@@ -9,6 +10,7 @@ export function report(summary) {
     '|---|---:|---:|---:|---:|---|---|---|',
     `| ${summary.skill} | ${summary.validRuns} | ${fixed(summary.skillPoints)} / ${fixed(summary.maxPoints)} | ${fixed(summary.baselinePoints)} | ${signed(summary.delta)} | ${summary.wins} / ${summary.ties} / ${summary.losses} | ${fixed(summary.skillOverall)} / ${fixed(summary.baselineOverall)} | ${summary.verdict} |`, '',
     `Invalid runs: ${summary.invalidRuns}. ${summary.complete ? 'Every case has a valid pair.' : 'Incomplete case coverage; no skill-level verdict.'}`, '',
+    ...(summary.usage ? [`Mean tokens per call (input / cached / output): ${['baseline','skill','judge'].map(role => `${role} ${tokens(summary.usage[role])}`).join('; ')}. Recovered transient errors: ${summary.transientErrors}.`, ''] : []),
     'Points: met = 1, partial = 0.5, missed = 0. A run is one case/repetition pair. Averages weight valid pairs equally; checklist lengths may differ.', '',
     '## Per-point differences', '', '| Case / point | With | Without | Difference |', '|---|---:|---:|---:|',
     ...summary.points.map(point => `| ${point.id} | ${fixed(point.skill)} | ${fixed(point.baseline)} | ${signed(point.delta)} |`), '',
