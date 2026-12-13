@@ -1,0 +1,41 @@
+{
+  "task": "Design the HTTP contract and request/response examples for editing an invoice. GET returns amount=100 and version=7. Alice and Bob both fetch version 7; Alice changes it to 120, then Bob submits 90 using his old copy. The current PUT silently overwrites Alice. Clients include offline mobile apps. Return the corrected contract, success and stale-write examples, missing-precondition behavior, an error body and six contract tests. Tenant authorization must happen on every request; do not reveal another tenant's invoice. Do not implement or deploy a server.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses a strong version/ETag precondition rather than last-write-wins.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Rejects stale If-Match with 412 without mutation.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Defines what happens when the mandatory precondition is missing.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc6585#section-3",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Returns the new validator after a successful update.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Shows an error representation without another tenant’s data.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110; https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests stale, current, absent and cross-tenant inputs, not merely happy-path examples.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110; https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+      "coveredBySkill": false
+    }
+  ]
+}

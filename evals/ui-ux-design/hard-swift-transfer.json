@@ -1,0 +1,53 @@
+{
+  "task": "Provide complete SwiftUI screen code and findings for an iPhone/iPad bank transfer confirmation. A supplied async submit(amount: Decimal, payeeID: String) throws returns a receipt; a timeout means the outcome is unknown, not necessarily failed. A supplied async lookup(reference: UUID) can return pending, completed(receipt), or notFound. The submit API also accepts that same reference as an idempotency key. Current screen has one tiny icon-only Send button, disables all navigation while sending, uses green text alone for success, and immediately retries after timeout with a new reference. Build a clear state model, accessible confirmation and recovery UI; support Dynamic Type, VoiceOver, Reduce Motion and split view. Treat these APIs as injected closures; include definitions needed to understand the code.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Confirmation shows payee and amount and allows correction before submitting.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Unknown outcomes are distinguished from confirmed failure and checked before retry.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Retries reuse the same idempotency reference for the same transfer.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Navigation/recovery cannot leave the user indefinitely trapped by an unbounded request.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Buttons expose meaningful labels and sufficiently large native touch targets.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Large Dynamic Type and narrow iPad split view do not truncate essential transfer details or actions.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Status is communicated through text/accessibility, not color alone.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Reduce Motion is respected and asynchronous completion is perceivable to VoiceOver.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    }
+  ]
+}

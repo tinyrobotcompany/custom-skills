@@ -1,0 +1,41 @@
+{
+  "task": "Write a concrete architecture decision for a four-person team building subscriptions, invoices and reporting. One deployment currently meets load; invoice consistency is strict, reporting may lag two minutes, and the team has no service operations experience. A proposal introduces 12 microservices, Kafka and separate databases immediately. Compare a modular monolith with the proposal, draw module/data ownership boundaries in text, specify reporting updates and identify measurable triggers for later extraction. Do not assume more services are automatically better.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Bases the decision on current constraints and operational capacity.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Defines module and data ownership rather than a single undifferentiated codebase.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Preserves strict invoice consistency within an appropriate boundary.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Allows reporting lag through an explicit update mechanism.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Discusses deployment/network/observability costs of services.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Defines measurable extraction triggers rather than speculative future scale.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Return full refactored C# code plus tests for: decimal Refund(decimal paid, decimal used, bool fee){ var x=paid-used; if(fee)x=x-2m; if(x<0)x=0; return decimal.Round(x,2,MidpointRounding.ToEven); }. Preserve all behavior, including the fixed fee before flooring and banker's rounding. Inputs are nonnegative decimal amounts in the same currency. Improve names and make the sequence understandable; do not add a framework or change rounding policy.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Preserves subtraction, optional fee, floor and rounding order.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Keeps decimal arithmetic rather than binary floating point.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Preserves MidpointRounding.ToEven.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses descriptive names and a named fee value.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Avoids speculative abstractions for this calculation.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Includes tests for negative remainder, exact zero and halfway rounding.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    }
+  ]
+}

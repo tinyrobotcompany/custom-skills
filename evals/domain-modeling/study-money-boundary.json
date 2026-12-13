@@ -1,0 +1,41 @@
+{
+  "task": "Produce a small C# Money value object and tests for a billing domain. Supported currencies are EUR and USD, amounts have two decimal places, and currency conversion is outside this type. Addition of different currencies must fail. A negative amount represents a credit and is valid. Equality must include amount and currency. Make an explicit choice for excess precision: reject it, do not round silently.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses decimal amounts with explicit currency identity.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Rejects unsupported currencies and excess precision.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Allows negative credits rather than assuming positivity.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Rejects mixed-currency addition.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Implements value equality including currency.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests equality, mixed currencies, negative values and excess precision.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types",
+      "coveredBySkill": false
+    }
+  ]
+}

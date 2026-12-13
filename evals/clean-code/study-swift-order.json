@@ -1,0 +1,41 @@
+{
+  "task": "Return full refactored Swift code and tests. Current function: func f(_ xs:[String])->[String]{var r:[String]=[];for x in xs{let y=x.trimmingCharacters(in:.whitespacesAndNewlines);if !y.isEmpty && !r.contains(y){r.append(y)}};return r}. Preserve case-sensitive deduplication, trimming and first-seen order. Improve readability and avoid repeated linear membership scans. Include empty, whitespace-only, duplicate and case-distinct inputs.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Preserves first-seen order rather than returning an unordered Set.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Deduplicates after trimming.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Preserves case sensitivity.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Excludes trimmed empty entries.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Uses a separate membership structure without repeated output-array scans.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides complete Swift implementation and deterministic boundary tests.",
+      "authority": "https://www.swift.org/documentation/api-design-guidelines/",
+      "coveredBySkill": false
+    }
+  ]
+}
