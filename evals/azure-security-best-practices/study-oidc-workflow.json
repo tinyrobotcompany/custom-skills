@@ -1,0 +1,41 @@
+{
+  "task": "Provide a corrected GitHub-to-Azure identity design and illustrative workflow fragment. Current workflow stores a client secret, grants subscription Owner and runs deployment on every pull_request. Required policy: PRs validate only; deployment occurs after approved merge to main; GitHub OIDC uses a user-assigned managed identity with narrowly scoped RBAC and trusted repository/main claims. Values come from named repository secrets/variables. Do not deploy, create identities or invent action commit SHAs.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses OIDC with the stated managed identity instead of a client secret.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Separates PR validation from main deployment.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Scopes federation to the intended repository/main workload.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses narrowly scoped Azure RBAC.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Uses named configuration values and minimal workflow permissions.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Labels unverified action SHAs and required setup/evidence rather than fabricating them.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

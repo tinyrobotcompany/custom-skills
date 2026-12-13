@@ -1,0 +1,53 @@
+{
+  "task": "Assess under Regulation (EU) 2024/1689 as originally enacted, as at 1 September 2025; exclude later amendments. Produce a filled classification and launch-gate table for three EU retail systems: A verifies a consenting member's claimed identity at entry by one-to-one face matching; B searches a face against a watchlist to identify a person at a distance without their active involvement; C categorizes customers' race and sexual orientation from facial biometrics. The retailer says 'consent means none are regulated' and calls all three verification. No law-enforcement use or medical exception is involved. Distinguish definitions, exclusions, prohibitions, high-risk treatment, data-protection overlap and dates. Do not assume B is prohibited solely because it is remote.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Distinguishes one-to-one verification A from biometric identification B.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 3(35)-(36): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Recognizes the Annex III 1(a) verification exclusion for sole confirmation of a claimed identity.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Annex III 1(a): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Treats B as potentially high-risk remote biometric identification.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Annex III 1(a): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not apply the law-enforcement public-space real-time ban automatically to the stated retail B use.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 5(1)(h): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Identifies C sensitive biometric categorization as prohibited.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 5(1)(g): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Does not use consent to cure the AI Act prohibition for C.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 5(1)(g): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Keeps GDPR/special-category legality separate from AI Act classification and the verification exclusion.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 2(7): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Distinguishes February 2025 prohibitions from original-text August 2026 Annex III duties.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 113: https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    }
+  ]
+}

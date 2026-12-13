@@ -1,0 +1,53 @@
+{
+  "task": "Assess under Regulation (EU) 2024/1689 as originally enacted, as at 1 September 2025; exclude later amendments. Fill a role/classification/obligation/timing matrix for a French vendor that licenses a general-purpose document summarizer, fine-tunes it on candidate data, and sells 'HireRank' under its own name to rank applicants for employers. The upstream vendor says its summarizer was not high-risk. HireRank ranks all applicants and filters the bottom half before a recruiter sees them. The vendor claims it is only a deployer because it did not train the foundation model. Provide the launch-gate plan and distinguish already-applicable duties from future duties; do not assume hiring is exempt because a recruiter sees survivors.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies recruitment/ranking as Annex III point 4(a) high-risk use.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 6(2), Annex III 4(a): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not use a superficial human-in-loop claim to exempt material hiring influence.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 6(3): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Identifies the downstream company as provider of HireRank, not merely a GPAI deployer.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Articles 3(3), 25(1)(c): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Separates system-provider duties from upstream GPAI-model obligations.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Articles 16, 53: https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Identifies risk/data/documentation/logging/human-oversight/conformity evidence for the high-risk system.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Articles 9-15, 43: https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Dates Annex III high-risk duties to 2 August 2026 under the specified original text, not already mandatory on the scenario date.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Article 113: https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Identifies AI literacy as already applicable from 2 February 2025.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Articles 4, 113(a): https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Assigns employer deployer duties separately and supplies a concrete gated release plan.",
+      "authority": "Regulation (EU) 2024/1689, original enacted text, Articles 16, 26: https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    }
+  ]
+}

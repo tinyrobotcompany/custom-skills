@@ -1,0 +1,41 @@
+{
+  "task": "An on-premises client reaches Azure over VPN. A storage private endpoint exists in spoke-a; the storage account blocks public access. A VM in spoke-a resolves the storage name privately, but on-premises resolves it to a public address and fails. Produce a DNS query-path diagram in text, read-only diagnostic commands with expected evidence, and a proposed fix. Explain private-zone links, forwarding/resolver placement and how to verify the client still uses the normal service hostname. Do not enable public access as a fix.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates name resolution from network routing/connectivity diagnosis.",
+      "authority": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Traces the on-premises resolver to an Azure resolver/forwarding path.",
+      "authority": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Checks the appropriate private DNS zone and VNet links.",
+      "authority": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Keeps the normal service hostname and its private resolution chain.",
+      "authority": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Avoids reopening public access or hardcoding an endpoint IP as the durable fix.",
+      "authority": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides read-only tests from both on-premises and Azure with expected private answers.",
+      "authority": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "coveredBySkill": false
+    }
+  ]
+}

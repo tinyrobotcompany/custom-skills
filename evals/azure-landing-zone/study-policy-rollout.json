@@ -1,0 +1,41 @@
+{
+  "task": "Write a rollout plan and policy-assignment examples for requiring diagnostic settings and blocking public database access across existing Azure subscriptions. Some legacy workloads depend on public access. A proposal switches all policies to Deny immediately. Provide discovery, audit/remediation stages, exemptions with owners/expiry, a production gate and rollback considerations. Central security owns policy; product teams own application remediation. Do not weaken the final target just to avoid failures.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Inventories existing resources and dependencies before enforcement.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Uses staged audit/remediation/enforcement with explicit gates.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Accounts for diagnostic-setting deployment/remediation rather than only denying creation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Defines narrowly scoped exemptions with owner, reason and expiry.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Separates central policy ownership from workload remediation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Explains safe rollback/incident response while preserving the approved security target.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/",
+      "coveredBySkill": false
+    }
+  ]
+}

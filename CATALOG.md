@@ -1,6 +1,6 @@
 # Skills Catalog
 
-Updated: 2026-12-09
+Updated: 2026-12-10
 
 ## Grouped Skills
 
@@ -35,6 +35,7 @@ Updated: 2026-12-09
 
 ### engineering-practice
 - `branch-discipline` (subdomain: `delivery-quality`)
+- `production-incident-root-cause` (subdomain: not declared in skill metadata)
 - `pull-request-review` (subdomain: `delivery-quality`)
 - `test-driven-development` (subdomain: `delivery-quality`)
 
@@ -72,3 +73,4 @@ Azure and Engineering Delivery now declare their full 0.2.x bundles after the fo
 
 - Metadata is stored in each skill frontmatter under `metadata.category`, `metadata.subdomain`, and `metadata.owner`.
 - This catalog can be regenerated after adding or renaming skills.
+- Keep this inventory and the skill routing table in `global-instructions/AGENTS.md` aligned with every top-level `SKILL.md`. `global-instructions/CLAUDE.md` imports the shared instructions, including that complete routing table.

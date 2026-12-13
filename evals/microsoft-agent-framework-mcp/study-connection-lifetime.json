@@ -1,0 +1,41 @@
+{
+  "task": "Write a concrete .NET integration design and cancellation/disposal tests. Each web request currently creates an MCP client, discovers tools, starts a long-running tool call and then disposes the client before awaiting the result. Sometimes request cancellation is swallowed and the call continues. Return corrected lifetime pseudocode, cancellation propagation, safe error handling and an ownership diagram. Do not guess SDK method names where interfaces suffice.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Keeps the client/session alive until dependent calls complete or cancel.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Makes ownership and disposal responsibility explicit.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Propagates request cancellation to tool operations.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not convert cancellation into an uncontrolled retry.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Avoids leaking cross-user conversation state through client reuse.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests disposal order and cancellation with fakes, identifying pseudocode where needed.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    }
+  ]
+}

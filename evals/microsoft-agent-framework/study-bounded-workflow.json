@@ -1,0 +1,41 @@
+{
+  "task": "Provide a concrete .NET workflow design for an agent that drafts a support reply, calls a policy checker, and revises if rejected. Current orchestration loops forever until the checker accepts and retries every exception. Set a maximum of three revisions, a total deadline and a manual-review outcome. Distinguish cancellation, transient failure and policy rejection. Return state transitions, C# pseudocode and deterministic tests. Do not invent successful test execution.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Bounds revision count and total elapsed budget.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Separates policy rejection from transient infrastructure errors.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Propagates cancellation without retrying it.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Provides a manual-review/terminal failure result when limits are reached.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Preserves useful trace/correlation metadata without logging sensitive content.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests always-rejected, transient recovery, timeout and cancellation paths.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    }
+  ]
+}

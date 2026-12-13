@@ -1,0 +1,41 @@
+{
+  "task": "Review a proposed Azure design: SQL, storage and Key Vault all have private endpoints, so developers want to disable application authorization and give the API broad contributor access. They also retain public endpoints. Return a findings table, corrected identity/network/data controls, and a negative-test plan. Explain which problems private endpoints do and do not solve. No live cloud changes are authorized.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates private connectivity from authentication and authorization.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Retains application-level tenant/user authorization.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Narrows managed-identity permissions to needed operations.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Addresses public-network access independently of private-endpoint creation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Includes private DNS and reachability validation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests unauthorized principals and public access as well as approved private paths.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/security/",
+      "coveredBySkill": false
+    }
+  ]
+}
