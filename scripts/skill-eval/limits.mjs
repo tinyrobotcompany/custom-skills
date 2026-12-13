@@ -3,6 +3,8 @@ import {dirname} from 'node:path';
 
 // A reconnect notice that the CLI recovered from; any other error event still invalidates the answer.
 export const TRANSIENT_CODEX=/^Reconnecting\.\.\./;
+// The one Claude retry-notice shape that validity tolerates and summaries count.
+export const isClaudeRetry=event=>event?.type==='system'&&event.subtype==='api_retry';
 const RATE_LIMIT=/\b429\b|rate.?limit|usage limit|quota/i;
 
 function parse(raw) {
@@ -40,7 +42,7 @@ export function usage(engine,raw) {
   return total;
 }
 export function transientErrors(engine,raw) {
-  return parse(raw).filter(e=>engine==='codex'?e.type==='error'&&TRANSIENT_CODEX.test(e.message??''):e.type==='system'&&e.subtype==='api_retry').length;
+  return parse(raw).filter(e=>engine==='codex'?e.type==='error'&&TRANSIENT_CODEX.test(e.message??''):isClaudeRetry(e)).length;
 }
 function withLock(file,action) {
   const lock=file+'.lock';

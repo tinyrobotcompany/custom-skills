@@ -41,6 +41,7 @@ test('Claude completion requires a successful terminal result and rejects errors
  assert.equal(claudeValid(lines([complete])),true);
  for(const raw of ['', '{}', 'broken', lines([null,complete]),lines([{...complete,is_error:true}]),lines([{type:'error'},complete])])assert.equal(claudeValid(raw),false);
  assert.equal(claudeValid(lines([{type:'system',subtype:'api_retry',error:'429'},complete])),true,'a recovered retry before a successful result is tolerated');
+ assert.equal(claudeValid(lines([{type:'assistant',subtype:'api_retry',error:'429'},complete])),false,'only the counted system retry shape is tolerated');
  assert.equal(claudeResult(lines([complete])).answer,'Answer');
  assert.deepEqual(claudeResult(lines([{...complete,structured_output:{points:[]}}])).answer,JSON.stringify({points:[]}));
  assert.equal(claudeResult('broken').answer,'');
