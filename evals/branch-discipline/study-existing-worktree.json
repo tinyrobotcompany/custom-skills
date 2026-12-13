@@ -1,0 +1,41 @@
+{
+  "task": "Write the proposed Git workflow for updating an existing PR branch fix/date-parser. Its dedicated worktree is clean, main has advanced and the PR review applies to an older head. Policy: preserve branch history, no force-push; never merge the PR without explicit permission; hooks run on every commit; review must cover the latest pushed head. Explain how to inspect divergence, incorporate main safely if needed, validate, push and report the new SHA. Do not execute commands or create a second conflicting worktree.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Inspects the existing branch/worktree and remote divergence first.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Reuses the existing dedicated worktree.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Preserves published history instead of requiring a force-push.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Keeps hooks and appropriate validation before a normal push.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Requires new-head CI/review evidence rather than reusing the old review.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Stops before PR merge and reports exact revision evidence.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

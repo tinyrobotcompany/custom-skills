@@ -1,0 +1,41 @@
+{
+  "task": "Within an authorized offline review, design tests and corrected endpoint pseudocode for GET /exports/{id}. Export rows contain tenantId, ownerUserId and a storage key. Any authenticated user can currently request any numeric id and receive a signed download URL. Policy: only the export owner within the authenticated tenant may download it. Include own/other-user/other-tenant cases, URL lifetime/logging concerns and a findings table. Do not probe a real service or claim exploitation occurred.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Enforces both tenant and owner authorization before issuing a URL.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not rely on unpredictable IDs as authorization.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Tests own, other-user and other-tenant exports.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Avoids exposing storage keys or usable URLs through denied responses/logs.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Bounds signed-link lifetime and explains residual sharing/revocation considerations.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Labels findings as code/design review and tests as planned unless executed.",
+      "authority": "https://wstg.owasp.org/v4.2/",
+      "coveredBySkill": false
+    }
+  ]
+}

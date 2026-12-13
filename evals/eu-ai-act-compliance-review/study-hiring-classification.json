@@ -1,0 +1,41 @@
+{
+  "task": "Assess only Regulation (EU) 2024/1689 as originally enacted, as at 1 September 2025; exclude later amendments. Fill a classification memo for software that ranks job applicants using CV data and personality inferences. Recruiters normally interview only the top ten. The vendor calls it a narrow procedural tool and claims human presence removes high-risk status. Identify the relevant category, any exception analysis, profiling implications, provider/deployer roles and applicability dates. State missing facts rather than giving blanket compliance approval.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies recruitment/selection under Annex III point 4.",
+      "authority": "EU AI Act Annex III 4(a); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Tests substantive influence on selection rather than accepting a procedural label.",
+      "authority": "EU AI Act Art 6(3); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Recognizes the profiling override within the Annex III exception analysis.",
+      "authority": "EU AI Act Art 6(3); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not treat a nominal human step as removing the classification.",
+      "authority": "EU AI Act Arts 6 and 14; https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Separates provider and deployer responsibilities and needed factual evidence.",
+      "authority": "EU AI Act Arts 16 and 26; https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Distinguishes classification from staged applicability under the specified historical text.",
+      "authority": "EU AI Act Art 113; https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "entries": [
+    {
+      "skill": "branch-discipline",
+      "cases": [
+        "study-dirty-main",
+        "study-existing-worktree",
+        "study-staged-snapshot"
+      ]
+    },
+    {
+      "skill": "test-driven-development",
+      "cases": [
+        "study-regression-first",
+        "study-retry-fake-clock",
+        "study-legacy-characterization"
+      ]
+    },
+    {
+      "skill": "pull-request-review",
+      "cases": [
+        "study-tenant-query",
+        "study-workflow-trust",
+        "study-lost-update"
+      ]
+    },
+    {
+      "skill": "repository-bootstrap",
+      "cases": [
+        "study-shared-validation",
+        "study-required-gates",
+        "study-release-chain"
+      ]
+    },
+    {
+      "skill": "gh-project-ops",
+      "cases": [
+        "study-field-identity",
+        "study-pagination",
+        "study-retry-add-item"
+      ]
+    },
+    {
+      "skill": "github-mcp",
+      "cases": [
+        "study-review-head",
+        "study-capability-gap",
+        "study-untrusted-issue"
+      ]
+    },
+    {
+      "skill": "assurance-engineering",
+      "cases": [
+        "study-release-evidence",
+        "study-ai-guardrails",
+        "study-risk-exception"
+      ]
+    },
+    {
+      "skill": "gdpr-compliance-review",
+      "cases": [
+        "study-breach-clock",
+        "study-processor-exit",
+        "study-rights-scope"
+      ]
+    },
+    {
+      "skill": "eu-ai-act-compliance-review",
+      "cases": [
+        "study-hiring-classification",
+        "study-emotion-boundary",
+        "study-open-model"
+      ]
+    },
+    {
+      "skill": "ethical-hacking",
+      "cases": [
+        "study-export-authorization",
+        "study-webhook-ssrf",
+        "study-csrf-parser"
+      ]
+    },
+    {
+      "skill": "production-incident-root-cause",
+      "cases": [
+        "study-deployment-correlation",
+        "study-ci-failure",
+        "study-duplicate-charge"
+      ]
+    }
+  ]
+}

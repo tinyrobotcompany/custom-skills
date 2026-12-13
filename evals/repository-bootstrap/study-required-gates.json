@@ -1,0 +1,41 @@
+{
+  "task": "Produce a GitHub check matrix and aggregate truth table. Policy requires exactly Branch Name, PR Title (Conventional Commits), CI Required, Security Audit Required and Codex Review; at most eight visible checks on a typical PR and ten on any PR, counting skipped jobs and CodeQL's summary. Selected child jobs must succeed; canceled/missing selected results cannot pass. Cheap checks run on docs-only changes. Avoid duplicate push/PR checks. Supply executable aggregate pseudocode and tests; do not execute workflows.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Names exactly the five required checks.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Counts all visible jobs and the CodeQL summary within budget.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Rejects canceled, missing and unexpectedly skipped selected children.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Allows intentionally unselected expensive work without disabling cheap checks.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Avoids duplicate identically named push/PR checks on a head.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides executable logic and tests covering the truth table.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

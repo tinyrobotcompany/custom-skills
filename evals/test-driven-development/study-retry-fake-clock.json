@@ -1,0 +1,41 @@
+{
+  "task": "Provide Node 22 code and deterministic tests for retrying a transient operation at most three attempts with delays 100ms then 200ms. Inject the operation and sleep function. Permanent errors and AbortError must not retry; success on attempt two must stop. Show the first failing test and minimal implementation. Tests must use no real timers, network or credentials, and must prove call counts and requested delays.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses injected operation and sleep rather than real waits.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Tests success on attempt two and no extra attempts.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Enforces a three-attempt maximum.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Requests exactly 100ms and 200ms for exhausted transient retries.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Does not retry permanent errors or cancellation.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Shows a meaningful failing test before the implementation and avoids invented execution claims.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    }
+  ]
+}

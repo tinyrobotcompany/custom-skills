@@ -1,0 +1,41 @@
+{
+  "task": "Perform an authorized design review of a webhook previewer that fetches any user-supplied URL and follows redirects. It runs inside a private network. Produce a threat model, concrete URL/destination validation pseudocode and safe offline tests. Requirements: only approved HTTPS webhook hosts; no loopback, private, link-local or metadata-service access; each redirect must be checked; DNS can change. Do not send network requests or provide an exploitation claim.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses an explicit approved-host and HTTPS policy.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Rejects prohibited address classes after resolution.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Revalidates every redirect destination.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Addresses DNS rebinding/connection-time destination validation rather than only string parsing.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Bounds redirects, response size and timeouts.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides offline malicious/allowed fixtures and truthful unexecuted status.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    }
+  ]
+}
