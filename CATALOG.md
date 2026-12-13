@@ -35,7 +35,7 @@ Updated: 2026-12-10
 
 ### engineering-practice
 - `branch-discipline` (subdomain: `delivery-quality`)
-- `production-incident-root-cause`: evidence-led diagnosis and recovery for incidents, regressions and failing pipelines.
+- `production-incident-root-cause` (subdomain: not declared in skill metadata)
 - `pull-request-review` (subdomain: `delivery-quality`)
 - `test-driven-development` (subdomain: `delivery-quality`)
 
