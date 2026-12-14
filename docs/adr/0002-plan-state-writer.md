@@ -39,8 +39,11 @@ the command still succeeds and warns the planner to run `replies` again; a reply
 `history` is then only set aside, so the retry is clean. An archived reply is never overwritten: a
 duplicate is set aside beside it under a unique name.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
-same result. Only Simon's reply ends a wait: while the plan waits for him in a step, the
-planner cannot change that step.
+same result. Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
+in that step changes (no new question, no other wait, no change of step), so a reply he writes is never
+made stale by the planner. A wait for answers ends once no question in the step is open; one he left
+for later counts as his reply. Steps only move forward (not started, working, done, or not
+applicable); reopening a step comes with the A7 changes in Switchboard PL3.
 
 The schema and rules belong to Switchboard. `plan/contracts/` holds unchanged copies of
 `plan-state.schema.json`, `plan-reply.schema.json`, `plan-contracts.mjs` and `json-schema-lite.mjs`, and

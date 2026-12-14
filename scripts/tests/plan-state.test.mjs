@@ -97,6 +97,7 @@ test('every step from S1 to S4 leaves a sound plan file, and a refused change le
   ok(sb(planDir, 'ask', 'Q-01', '--proposed', 'Forgetting to water plants', '--option', 'Forgetting to water plants'));
   ok(sb(planDir, 'ask', 'Q-02'));
   refused(sb(planDir, 'step', 'S3', 'done'), /S3 is done but base question Q-03 is missing/);
+  for (const q of workflow.questions.slice(2)) ok(sb(planDir, 'ask', q.id));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
   assert.deepEqual(sound(planDir), []);
   assert.equal(plan(planDir).questions[0].text, workflow.questions[0].text);
@@ -107,9 +108,10 @@ test('every step from S1 to S4 leaves a sound plan file, and a refused change le
   refused(sb(planDir, 'ask', 'F-01', '--text', 'Which plants?'), /follow-up questions come after every base question is answered/);
   refused(sb(planDir, 'ask', 'Q-99'), /Q-99 is not a base question/);
   refused(sb(planDir, 'step', 'S6', 'notApplicable'), /needs --reason and --by/);
+  refused(sb(planDir, 'ask', 'Q-01'), /S3 waits for Simon's answers: nothing in it changes until his reply/);
+  refused(sb(planDir, 'wait', 'followUpsDone'), /S3 waits for Simon's answers: nothing in it changes until his reply/);
   assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
 
-  for (const q of workflow.questions.slice(2)) ok(sb(planDir, 'ask', q.id));
   for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
   assert.equal(plan(planDir).waitingFor, null, 'the wait ends with the last open question');
   ok(sb(planDir, 'step', 'S3', 'done'));
@@ -117,6 +119,7 @@ test('every step from S1 to S4 leaves a sound plan file, and a refused change le
   ok(sb(planDir, 'ask', 'F-01', '--text', 'Which plants?', '--not-blocking'));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
   ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  assert.equal(plan(planDir).waitingFor, null, 'a question left for later is a reply too: the wait ends');
   ok(sb(planDir, 'wait', 'followUpsDone'));
   refused(sb(planDir, 'step', 'S4', 'done'), /S4 waits for Simon's followUpsDone: only his reply ends the wait/);
   assert.deepEqual(sound(planDir), []);
@@ -426,4 +429,12 @@ test('approval and comment replies are left in place for the approval skills tha
   assert.match(result.out, /A2-r\d+\.json: left for the approval skills \(PL3\)/);
   assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before, 'nothing was recorded');
   assert.ok(existsSync(path.join(planDir, 'replies', replyFileName(approve))), 'the reply stays where Switchboard wrote it');
+});
+
+test('steps only move forward: a finished step does not go back, and a step is done only once started', () => {
+  const planDir = started('forward');
+  refused(sb(planDir, 'step', 'S2', 'done'), /S2 has not started/);
+  ok(sb(planDir, 'step', 'S1', 'done'));
+  refused(sb(planDir, 'step', 'S1', 'working'), /S1 is done: reopening a step comes with the A7 changes \(PL3\)/);
+  refused(sb(planDir, 'step', 'S1', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S1 is done: reopening a step comes with the A7 changes/);
 });

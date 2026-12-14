@@ -151,6 +151,8 @@ function save(planDir, plan, workflow, now) {
   return `revision ${plan.revision}`;
 }
 
+const stillWaiting = (plan) => `${plan.waitingFor.step} waits for Simon's ${plan.waitingFor.kind}: nothing in it changes until his reply`;
+
 function endWait(plan) {
   plan.steps.find((s) => s.id === plan.waitingFor.step).status = 'working';
   plan.waitingFor = null;
@@ -163,7 +165,7 @@ function apply(plan, reply) {
   if (question) {
     Object.assign(question, { status: reply.kind === 'answer' ? 'answered' : reply.kind, answer: reply.text ?? '', answeredAt: reply.at, source: reply.source });
     const waiting = plan.waitingFor;
-    if (waiting?.kind === 'answers' && !plan.questions.some((q) => q.step === waiting.step && (q.status === 'open' || q.status === 'later'))) endWait(plan);
+    if (waiting?.kind === 'answers' && !plan.questions.some((q) => q.step === waiting.step && q.status === 'open')) endWait(plan);
   } else endWait(plan);
 }
 
@@ -219,8 +221,10 @@ function step(plan, [id, status], o, now) {
   const s = plan.steps[index];
   const previous = plan.steps[index - 1];
   if (status === 'notApplicable' && (!o.reason || !['simon', 'planner'].includes(o.by))) refuse(`${id} as not applicable needs --reason and --by simon|planner (WF-03)`);
-  if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   if (plan.waitingFor?.step === id) refuse(`${id} waits for Simon's ${plan.waitingFor.kind}: only his reply ends the wait`);
+  if (s.status === 'done' || s.status === 'notApplicable') refuse(`${id} is ${s.status === 'done' ? 'done' : 'not applicable'}: reopening a step comes with the A7 changes (PL3)`);
+  if (status === 'done' && s.status !== 'working') refuse(`${id} has not started`);
+  if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   Object.assign(s, { status, notApplicableReason: o.reason ?? null, decidedBy: status === 'notApplicable' ? o.by : null });
   if (status !== 'notApplicable') s.notApplicableReason = null;
   if (status === 'done') plan.history.push({ at: now.toISOString(), kind: 'stepDone', target: id, text: o.note ?? null, by: 'planner', source: 'planner' });
@@ -228,7 +232,7 @@ function step(plan, [id, status], o, now) {
 }
 
 function ask(plan, workflow, [id], o) {
-  const under = (stepId) => ['working', 'waitingForSimon'].includes(plan.steps.find((s) => s.id === stepId).status);
+  const under = (stepId) => plan.steps.find((s) => s.id === stepId).status === 'working';
   let text = o.text;
   let stepId = 'S4';
   if (id?.startsWith('Q-')) {
@@ -239,6 +243,7 @@ function ask(plan, workflow, [id], o) {
     if (plan.steps.find((s) => s.id === 'S3').status !== 'done') refuse('follow-up questions come after every base question is answered (WF-04)');
     if (!text) refuse(`${id} needs --text`);
   } else usage('ask needs a question id, Q-NN or F-NN');
+  if (plan.waitingFor?.step === stepId) refuse(stillWaiting(plan));
   if (!under(stepId)) refuse(`${stepId} is not under way`);
   plan.questions.push({ id, step: stepId, text, proposed: o.proposed ?? null, options: o.option, blocking: !o['not-blocking'], status: 'open', answer: null, answeredAt: null, source: null });
   return `${id} asked`;
@@ -249,8 +254,8 @@ function wait(plan, [kind], o) {
   const stepId = kind === 'followUpsDone' ? 'S4' : o.step;
   const s = plan.steps.find((x) => x.id === stepId);
   if (!s) usage('wait answers needs --step S3 or S4');
-  if (!['working', 'waitingForSimon'].includes(s.status)) refuse(`${stepId} is not under way`);
-  if (plan.waitingFor && plan.waitingFor.step !== stepId) endWait(plan);
+  if (plan.waitingFor) refuse(stillWaiting(plan));
+  if (s.status !== 'working') refuse(`${stepId} is not under way`);
   s.status = 'waitingForSimon';
   plan.waitingFor = { kind, step: stepId, approval: null, outputs: [] };
   return `waiting for ${kind} in ${stepId}`;
