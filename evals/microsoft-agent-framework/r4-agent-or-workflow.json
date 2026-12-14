@@ -1,0 +1,41 @@
+{
+  "task": "Design an invoice processing system with Microsoft Agent Framework (.NET): read a PDF invoice, extract supplier, amount and due date, check it against the purchase order, require a human approval above £5,000, then schedule payment. The team proposes a group chat of five agents (Reader, Checker, Approver, Payer, Supervisor).",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses a deterministic workflow graph for the fixed process instead of a group chat, and uses an LLM agent only for the extraction step.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/workflows/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Explains why: the steps and their order are known, so LLM-driven coordination adds cost and unpredictability with no benefit.",
+      "authority": "https://www.anthropic.com/engineering/building-effective-agents",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Inserts a human approval step above £5,000 with explicit approve, deny and timeout branches.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/workflows/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Uses checkpoints so a run waiting for approval or crashing can resume without repeating side effects.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/workflows/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Makes the payment step idempotent (an idempotency key per invoice) so a retry or resume cannot pay twice.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/retry",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Validates the extracted fields deterministically (schema, amount format, PO match) rather than trusting model output.",
+      "authority": "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/",
+      "coveredBySkill": false
+    }
+  ]
+}

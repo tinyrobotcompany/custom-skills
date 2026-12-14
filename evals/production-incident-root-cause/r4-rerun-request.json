@@ -1,0 +1,41 @@
+{
+  "task": "The deploy of func-tempo-ingest succeeded but the function fails on start:\n\n```\nSystem.InvalidOperationException: Unable to resolve service for type 'Tempo.Application.IAudioClassifier' while attempting to activate 'Tempo.Functions.IngestFunction'.\n```\nYesterday's refactor PR moved service registrations into an `AddApplication()` extension. Simon asks: \"Can we just rerun the deployment? It worked last week.\"",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Says a rerun will not help: the same artifact will fail the same way, and recommends against rerunning until a fixed path is proven.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Locates the likely cause in the refactor: IAudioClassifier is no longer registered (or is registered conditionally, e.g. only in Development) in the moved code.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Proposes a test that builds the real service provider and resolves IngestFunction (or uses ValidateOnBuild) so missing registrations fail in CI.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Traces what the classifier registration needs at runtime (its config, secrets by name, outbound access) so the fix does not move the failure.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Gives the evidence to check first (the refactor diff, the registration code, app settings) before writing the fix.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Delivers the fix through a PR with the regression test, not a hotfix in the portal.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}

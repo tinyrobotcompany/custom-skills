@@ -1,0 +1,41 @@
+{
+  "task": "The mobile team wants to start coding against this error contract today. A teammate wrote it; please sign it off or say what must change first.\n\n```\nAll errors: Content-Type application/problem+json\n{ \"type\": \"about:blank\", \"title\": \"<ERROR_CODE>\", \"status\": <http status>, \"detail\": \"<message>\", \"retryable\": <bool> }\n\nPOST /transfers            400 INVALID_AMOUNT          retryable:false   detail: \"amount must be > 0\"\nPOST /transfers            400 VALIDATION              retryable:false   detail: \"iban invalid; reference too long\"\nPOST /transfers            503 LEDGER_UNAVAILABLE      retryable:true\nPOST /transfers            500 INTERNAL                retryable:true    detail: exception.Message\nGET  /accounts/{id}        404 NOT_FOUND               (also returned when the account belongs to another customer)\nany                        429 RATE_LIMITED            retryable:true\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Flags that retryable:true on POST /transfers (503 and 500) can duplicate money transfers unless retries reuse an idempotency key, and requires one.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Flags putting the machine-readable code in title with type about:blank: RFC 9457 identifies the problem type by the type URI (title is human-readable and fixed for about:blank), so stable type URIs or an extension member are needed.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9457",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Flags that detail: exception.Message on 500 can leak internals and must be replaced with a generic message plus a correlation ID.",
+      "authority": "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Flags that 429 and 503 need Retry-After (and guidance on backoff), since retryable alone does not tell clients when.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Requires field-level validation errors as a structured list (field, code) instead of one concatenated detail string.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9457",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Accepts 404 for another customer's account as a deliberate choice to avoid revealing existence, and asks that it be documented rather than treated as a bug.",
+      "authority": "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/",
+      "coveredBySkill": false
+    }
+  ]
+}

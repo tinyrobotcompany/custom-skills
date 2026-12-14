@@ -1,4 +1,4 @@
-import {expectedLibraryCount,studyEntries} from './skill-eval-study-fixture.mjs';
+import {expectedLibraryCount,studyEntries,round4Entries} from './skill-eval-study-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs';
@@ -122,7 +122,7 @@ test('CLI live path remains injectable and refuses CI execution',async t=>{
   process.env.CI='true';await assert.rejects(runCli(args,{runner:fakeRunner([])}),/forbidden/);
   delete process.env.CI;
   await runCli(args,{runner:async()=>({exitCode:1,answer:'',events:'',stderr:'fixture failure'}),write:s=>messages.push(s)});
-  assert.ok(messages.join('').includes(`Invalid runs: ${1+(studyEntries().find(entry=>entry.skill==='branch-discipline')?.cases.length??0)}.`));
+  assert.ok(messages.join('').includes(`Invalid runs: ${1+[...studyEntries(),...round4Entries()].filter(entry=>entry.skill==='branch-discipline').reduce((sum,entry)=>sum+entry.cases.length,0)}.`));
  } finally {if(prior===undefined)delete process.env.CI;else process.env.CI=prior;}
 });
 test('an integrity error waits for already-started workers before releasing the output lock',async t=>{
