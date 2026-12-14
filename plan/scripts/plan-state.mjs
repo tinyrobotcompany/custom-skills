@@ -16,14 +16,14 @@ const replySchema = readJson(path.join(here, '../contracts/plan-reply.schema.jso
 
 const USAGE = `usage: plan-state <command> --plan <folder> [options]
   start --idea <text> --repo-path <path|-> --repo-name <owner/name|-> (--new|--existing)
-        --agent claudeCode|codex --terminal <name|-> [--workflow <file>]
+        --agent claudeCode|codex --terminal <name|->   (follows this skill's own workflow.json)
   step <S#> working|done|notApplicable [--note <text>] [--reason <text> --by simon|planner]
   ask <Q-NN|F-NN> [--text <text>] [--proposed <text>] [--option <text>]... [--not-blocking]
   wait answers --step S3|S4 | wait followUpsDone
   answer <Q-NN|F-NN> [--status answered|later|notApplicable] [--text <text>]   (typed in the terminal)
   replies                                                                      (act on the Plan tab's replies)`;
 
-const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'workflow', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
+const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
 
@@ -91,18 +91,11 @@ function apply(plan, reply) {
 function start(planDir, o, now) {
   if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
   if (!o.idea || !o.agent || !('repo-path' in o) || !('repo-name' in o) || !('terminal' in o) || o.new === o.existing) usage('start needs --idea, --repo-path, --repo-name, --new or --existing, --agent and --terminal');
-  const source = o.workflow ?? path.join(here, '../workflow.json');
+  const source = path.join(here, '../workflow.json');
   const text = readFileSync(source, 'utf8');
   const workflow = JSON.parse(text);
-  const plans = path.dirname(planDir);
-  mkdirSync(path.join(plans, '_workflows'), { recursive: true, mode: 0o700 });
-  const copy = path.join(plans, workflowFileName(workflow));
-  if (!existsSync(copy)) {
-    try { writePrivate(copy, text, 'wx'); } catch (error) { if (error.code !== 'EEXIST') throw error; }
-  }
-  if (readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
-  mkdirSync(planDir, { recursive: true, mode: 0o700 });
-  chmodSync(planDir, 0o700);
+  const workflows = path.join(path.dirname(planDir), '_workflows');
+  const copy = path.join(path.dirname(planDir), workflowFileName(workflow));
   const plan = {
     schemaVersion: 1,
     workflow: { name: workflow.name, version: workflow.version },
@@ -118,10 +111,21 @@ function start(planDir, o, now) {
     outputs: [],
     history: [],
   };
+  const problems = [...validate(planSchema, { ...plan, revision: 1 }), ...planProblems(plan, workflow, [])];
+  if (problems.length) refuse(...problems);
+  if (existsSync(copy) && readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
+  mkdirSync(workflows, { recursive: true, mode: 0o700 });
+  if (!existsSync(copy)) {
+    try { writePrivate(copy, text, 'wx'); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+    if (readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
+  }
+  mkdirSync(planDir, { recursive: true, mode: 0o700 });
+  chmodSync(planDir, 0o700);
   return `plan ${plan.id} started; ${save(planDir, plan, workflow, now)}`;
 }
 
 function step(plan, [id, status], o, now) {
+  if (!id) usage('step needs a step id, S1 to S12');
   if (!['working', 'done', 'notApplicable'].includes(status)) usage('status must be one of working, done, notApplicable');
   const index = plan.steps.findIndex((s) => s.id === id);
   if (index < 0) refuse(`there is no step ${id}`);
@@ -165,6 +169,7 @@ function wait(plan, [kind], o) {
 }
 
 function answer(plan, [id], o, now) {
+  if (!id) usage('answer needs a question id, Q-NN or F-NN');
   const status = o.status ?? 'answered';
   if (!['answered', 'later', 'notApplicable'].includes(status)) usage('--status must be answered, later or notApplicable');
   const kind = status === 'answered' ? 'answer' : status;
@@ -218,6 +223,7 @@ export function run(argv, { now = () => new Date() } = {}) {
     if (!['start', 'step', 'ask', 'wait', 'answer', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
+    if (path.basename(path.dirname(planDir)) !== 'plans') usage('--plan must be a folder inside <state>/plans');
     const at = now();
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
     const { plan, workflow } = load(planDir);

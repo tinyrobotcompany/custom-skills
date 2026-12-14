@@ -15,6 +15,10 @@ The skills therefore never edit `plan.json` themselves. They run `plan/scripts/p
 terminal) and `replies` (Simon's replies from the Plan tab). Each command reads the file, makes one
 change, raises `revision`, checks the result against the schema and plan rules, and only then writes
 it (a temporary file, then rename, mode 0600). A refused change leaves the file as it was and prints why.
+Because Switchboard may allow this one command to run unprompted, the script keeps to its boundary: it
+writes only in a plan folder inside `<state>/plans/` and in `<state>/plans/_workflows/`, follows only
+its own `plan/workflow.json` (never a file passed in), and checks a new plan in full before writing
+anything.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
 same result.
 

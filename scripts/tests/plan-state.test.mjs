@@ -179,3 +179,21 @@ test('the command line reports its usage and refuses unknown commands', () => {
   refused(sb(planDir, 'step', 'S2', 'sleeping'), /status must be one of/);
   refused(run(['step', 'S2', 'working'], { now }), /--plan <folder> is required/);
 });
+
+test('start follows only the skill\'s own workflow file, so no other file can name where the copy goes', () => {
+  refused(sb(path.join(newState(), 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-', '--workflow', '/elsewhere.json'), /unknown or incomplete option --workflow/);
+});
+
+test('start checks the whole new plan before writing anything', () => {
+  const plans = newState();
+  refused(sb(path.join(plans, 'Not-An-Id'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /\/id: must match/);
+  assert.equal(existsSync(plans), false, 'nothing was written');
+});
+
+test('the plan folder must be inside a plans folder, and commands need their ids', () => {
+  refused(sb(path.join(scratch, 'elsewhere', 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /must be a folder inside <state>\/plans/);
+  const planDir = started('ids');
+  refused(sb(planDir, 'answer', '--text', 'x'), /answer needs a question id/);
+  refused(sb(planDir, 'step'), /step needs a step id/);
+  refused(sb(planDir, 'ask'), /ask needs a question id/);
+});
