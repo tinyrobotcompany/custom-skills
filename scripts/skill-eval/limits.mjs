@@ -14,7 +14,8 @@ function parse(raw) {
   });
 }
 // Returns why a call produced no scoreable answer for reasons unrelated to its content, or null.
-// Such calls are retried later instead of being saved; an answer that exists is always kept.
+// Such calls are retried later instead of being saved. A real answer is always kept; Claude's 429 quota
+// notice is not an answer even though the CLI returns its text in the answer field.
 export function retryLater(engine,result) {
   const events=parse(result.events);
   if(engine==='claude'){
