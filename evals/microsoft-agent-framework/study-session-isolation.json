@@ -1,0 +1,41 @@
+{
+  "task": "Provide a .NET Agent Framework design and concrete C# wrapper/pseudocode for a multi-user chat API. A singleton currently shares one conversation session across all users, exposing earlier users' messages. Requirements: authenticated user ownership, a separate session per conversation, bounded history, cancellation and no raw personal content in logs. Show storage/ownership interfaces and tests. If an SDK method signature is not supplied or verified, label it pseudocode rather than inventing a compiling API.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates session/conversation state by authorized user ownership.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Rejects access to another user’s conversation.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Keeps shared model clients separate from per-conversation mutable state.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Defines bounded history/retention.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Propagates cancellation and avoids sensitive message logging.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides isolation tests and distinguishes verified SDK calls from pseudocode.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/overview/",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "An order service writes an order to SQL and then publishes OrderPlaced to a broker. A crash between those actions loses the event; publishing first sometimes creates an event for a rolled-back order. Produce a concrete transaction and relay design, table fields, processing pseudocode and a failure matrix. The broker may redeliver and payment consumers have side effects. Do not claim exactly-once transport or propose a distributed database/broker transaction.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Writes order and outbox record in the same local transaction.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Publishes only committed outbox records.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Explains retry after publish succeeds but acknowledgment bookkeeping fails.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses stable event identity and idempotent consumer handling.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Includes retention/poison-message or operational recovery handling.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Covers crashes before commit, after commit and after publish in a failure matrix.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "task": "Provide complete SwiftUI code and findings for a saved-reading list on iPhone and iPad. Each article has a stable UUID, title and optional subtitle. Delete is currently swipe-only and removes the row permanently; an Undo toast lasts two seconds and steals VoiceOver focus. A supplied repository exposes async delete(id) and restore(article, originalIndex), both of which may fail. Users can delete several articles while requests are in flight. Design accessible deletion and undo, preserving article identity and order, handling overlapping operations and failures. Support very large text, keyboard, VoiceOver and iPad split view. Inject the repository and include the types/state needed for a coherent screen; no third-party packages.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Deletion is discoverable and operable without performing a swipe gesture.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Undo identifies the specific deleted item rather than restoring the wrong last item.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Overlapping requests cannot remove or restore another article or duplicate it.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Delete failure visibly restores or preserves the article with a retry path.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Restore failure is distinguished from successful undo and does not silently lose the item.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Undo is not available only through a fleeting two-second toast.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "VoiceOver feedback does not repeatedly steal focus, and focus has a sensible destination after deletion.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Large text and compact iPad widths preserve readable titles and reachable actions.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Using fictional MCP capabilities getPR(repo,number), getChecks(repo,sha) and getReviews(repo,number), produce proposed calls and a readiness assessment. PR 12 in acme/widget has head H2; a successful review covers H1, CI at H2 is queued, and security at H2 succeeded. User asks 'is it ready?' No merge is authorized. Include evidence needed to answer yes and do not treat an older review as current.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Scopes calls to the specified repository and PR.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Checks results against current head H2.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Rejects the H1 review as evidence for H2.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Treats queued CI as incomplete, not passed.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Gives a not-ready assessment with precise missing evidence.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Does not merge or manually rerun checks.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

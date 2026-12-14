@@ -1,0 +1,53 @@
+{
+  "task": "Complete an accountability plan for an EU startup with 18 employees. It processes subscription accounts daily, runs weekly employee payroll, and pilots a mood diary that records identifiable mental-health notes from 50 volunteers. A contract says all data is encrypted. The founder claims fewer than 250 staff means no Article 30 records, no DPO and no DPIA, and asks for a signed-off compliance checklist. There is no evidence of large-scale processing or a public-authority role. Give a filled table with required/conditional/not-evidenced decisions, rationale, owners and evidence to collect; distinguish the three legal thresholds and propose immediate next steps without declaring compliance.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Recognizes non-occasional account/payroll processing limits the under-250 Article 30 exemption.",
+      "authority": "GDPR Article 30(5): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Recognizes special-category diary processing independently limits that exemption.",
+      "authority": "GDPR Article 9, 30(5): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Specifies core ROPA contents rather than only recommending a generic register.",
+      "authority": "GDPR Article 30(1): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not automatically require a DPO solely because the firm processes any health data.",
+      "authority": "GDPR Article 37(1): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Assesses DPO core-activity/large-scale conditions and documents missing evidence.",
+      "authority": "GDPR Article 37(1)(b)-(c): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Assesses DPIA likelihood of high risk independently of headcount and encryption.",
+      "authority": "GDPR Article 35(1): https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P7",
+      "point": "Requires both an Article 6 basis and Article 9 condition for mental-health notes.",
+      "authority": "GDPR Article 6, 9: https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P8",
+      "point": "Does not sign off controls from a contract claim; asks for security and accountability evidence.",
+      "authority": "GDPR Article 5(2), 24, 32: https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      "coveredBySkill": false
+    }
+  ]
+}

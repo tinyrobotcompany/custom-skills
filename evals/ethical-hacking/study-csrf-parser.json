@@ -1,0 +1,41 @@
+{
+  "task": "Review an authorized offline API design. POST /email changes the signed-in user's email using a session cookie marked Secure; SameSite=None. It accepts JSON-shaped text/plain bodies and reflects any Origin with credentials. Return corrected policy/pseudocode, browser attack reasoning and positive/negative tests. Require exact allowed origin https://app.example.test, a session-bound CSRF token and strict JSON content handling. Do not make live requests.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Explains why simple cross-origin text/plain requests can reach mutation logic.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not treat CORS response blocking as server-side CSRF prevention.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Requires a validated session-bound CSRF token before mutation.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses the exact trusted origin rather than arbitrary credentialed reflection.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Rejects unexpected content types and validates parsed input before side effects.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests allowed requests and attacker-origin/missing-token/simple-request cases offline.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    }
+  ]
+}

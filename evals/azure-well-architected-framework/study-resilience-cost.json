@@ -1,0 +1,41 @@
+{
+  "task": "Write a decision brief comparing a single-region service with regional recovery versus active-active deployment. Business target is RTO four hours, RPO one hour; a restore test achieved 70 minutes and 20 minutes respectively. Active-active would double the quoted baseline spend and add conflict-resolution work. No requirement for zero downtime exists. Give a recommendation, risks, improvement priorities and triggers for revisiting the choice. Do not assume the more expensive design is inherently better.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Compares measured recovery with both business targets correctly.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not invent a zero-downtime requirement.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Weighs active-active cost and consistency/operations complexity.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Retains residual regional and test-validity risks.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Proposes targeted validation/monitoring rather than unnecessary complexity.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Defines concrete business or reliability triggers for reconsideration.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/",
+      "coveredBySkill": false
+    }
+  ]
+}

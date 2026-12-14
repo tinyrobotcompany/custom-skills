@@ -1,0 +1,41 @@
+{
+  "task": "Write an incident analysis and regression-test plan. A payment API times out after the provider records a successful charge. The client retries with a new operation ID and a second charge succeeds. Logs contain both IDs and provider receipt times; there is no evidence of provider double-processing a single ID. Give the causal chain, immediate containment options, a durable fix and deterministic failure-injection tests. Do not refund or contact customers; those actions require separate authorization.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Attributes duplication to retry identity/unknown-outcome handling supported by the logs.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not blame provider idempotency without evidence.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Preserves stable operation identity and request fingerprint across retries.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests; https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Adds reconciliation for an unknown result before a new side effect.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests; https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Tests success-with-lost-response and retry across process restart.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests; https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Separates proposed containment/refund actions from authorized execution and verification.",
+      "authority": "https://sre.google/workbook/incident-response/",
+      "coveredBySkill": false
+    }
+  ]
+}

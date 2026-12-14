@@ -1,0 +1,41 @@
+{
+  "task": "Write a read-only project-report algorithm and example output. Project items are paginated: page 1 has 100 items and hasNextPage=true/endCursor=C1; page 2 contains 20 more and ends pagination. Some nodes are draft items, some refer to issues, and deleted/inaccessible content can be null. The report must count all project items and separately list accessible issue titles. Include partial-error behavior and avoid reporting the first page as the full project.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Follows endCursor while hasNextPage is true.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Counts 120 items from the supplied successful pages.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Distinguishes draft items from linked issues.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Handles null/inaccessible content without inventing titles or crashing.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Reports partial retrieval honestly if a later page fails.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Keeps the algorithm read-only and scoped to the intended project.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    }
+  ]
+}

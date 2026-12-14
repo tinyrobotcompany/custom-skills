@@ -1,0 +1,41 @@
+{
+  "task": "Produce a concrete load-test specification for a search API. Normal load is 20 requests/s, peak is 200 requests/s for ten minutes, target p95 <=300ms and error rate <1%. The product allows £100/day infrastructure spend. Cache hit ratio varies and one downstream dependency can throttle. Include workloads, datasets, instrumentation, failure scenarios and acceptance thresholds. No tests have been executed; do not invent results or prices.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Tests sustained normal and defined peak duration.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/performance-test; https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Varies cache state and realistic query/data distributions.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/performance-test; https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Measures latency percentiles and error rate under load.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/performance-test; https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Includes throttling behavior and bounded recovery rather than unlimited retries.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/performance-test; https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Defines cost measurement against the budget without invented prices.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/performance-test; https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Separates planned test criteria from unmeasured results.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/performance-test; https://sre.google/workbook/implementing-slos/",
+      "coveredBySkill": false
+    }
+  ]
+}

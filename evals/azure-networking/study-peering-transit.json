@@ -1,0 +1,41 @@
+{
+  "task": "Plan connectivity for spokes A and B peered only to hub H. There is no A-B peering and no router/firewall forwarding configured. A team assumes A can reach B through H automatically. Return a route-flow explanation, two valid architecture options, required route/security controls and a verification table. A shared firewall may be proposed but requires a cost decision. Keep private endpoint DNS considerations separate from packet routing.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "States that VNet peering is not automatically transitive.",
+      "authority": "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Offers explicit direct peering or correctly configured routed transit.",
+      "authority": "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Describes UDR/forwarding and return-path requirements for the routed option.",
+      "authority": "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Includes security controls without confusing them with route creation.",
+      "authority": "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Treats private DNS resolution as a separate dependency.",
+      "authority": "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides concrete verification and cost/approval gaps before deployment.",
+      "authority": "https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview",
+      "coveredBySkill": false
+    }
+  ]
+}

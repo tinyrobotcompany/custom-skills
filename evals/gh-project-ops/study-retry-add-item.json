@@ -1,0 +1,41 @@
+{
+  "task": "Design a safe automation plan to add issue node I2 to project P2 and set Priority to High. A previous add request timed out after the server may have succeeded. Field/option IDs are not supplied, and the token may only have read:project scope. Return the preflight queries, idempotent reconciliation steps, permission stop condition and final verification. Do not create a duplicate item, guess IDs or perform a mutation now.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Checks authentication/project write permissions before mutation.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Discovers the correct field and option IDs.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Reconciles existing project membership after the uncertain add result.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Uses the resulting project item ID for field updates.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Stops for missing write access rather than broadening permissions silently.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Verifies both membership and field value without claiming unperformed changes.",
+      "authority": "https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects",
+      "coveredBySkill": false
+    }
+  ]
+}

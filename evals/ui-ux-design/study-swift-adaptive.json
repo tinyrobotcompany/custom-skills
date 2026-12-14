@@ -1,0 +1,41 @@
+{
+  "task": "Produce complete SwiftUI screen code and findings for an appointment list on iPhone and iPad. Each appointment has id, title, time and location. Existing rows are fixed at height 44, truncate titles, and use an unlabeled trash icon that deletes immediately. Requirements: Dynamic Type, VoiceOver labels, keyboard access on iPad, clear selection/navigation in wide and narrow layouts, and confirmation or undo for deletion. Use injected in-memory data and callbacks; no backend code.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Allows large text to expand without fixed-height clipping.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Labels deletion actions with their appointment context.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Provides confirmation or a usable undo path.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Supports a coherent compact/wide navigation and selection model.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Keeps actions accessible to VoiceOver and keyboard users.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Supplies concrete SwiftUI code and identifies the original defects.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": false
+    }
+  ]
+}

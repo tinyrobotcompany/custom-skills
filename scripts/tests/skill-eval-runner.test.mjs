@@ -1,3 +1,4 @@
+import {expectedLibraryCount,studyEntries} from './skill-eval-study-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs';
@@ -81,7 +82,7 @@ test('real runner adapter constructs sandboxed JSON arguments and handles proces
  assert.notEqual(failure.exitCode,0);assert.match(failure.stderr,/missing executable/);
 });
 test('offline validation CLI works without invoking Codex and cached judges cannot survive changed answers',async t=>{
- const messages=[];await runCli(['--validate'],{write:s=>messages.push(s),runner:()=>{throw Error('offline only');}});assert.match(messages.join(''),/11 cases/);
+ const messages=[];await runCli(['--validate'],{write:s=>messages.push(s),runner:()=>{throw Error('offline only');}});assert.equal(messages.join(''),`Validated ${expectedLibraryCount()} cases (offline).`);
  const {options}=fixture(t);options.runs=1;await evaluate(options,{runner:fakeRunner([])});
  const path=join(options.out,'a/1/baseline.json');const saved=JSON.parse(readFileSync(path,'utf8'));saved.answer='Different answer';writeFileSync(path,JSON.stringify(saved));
  await assert.rejects(evaluate(options,{runner:fakeRunner([])}),/changed|mismatch/i);
@@ -121,7 +122,7 @@ test('CLI live path remains injectable and refuses CI execution',async t=>{
   process.env.CI='true';await assert.rejects(runCli(args,{runner:fakeRunner([])}),/forbidden/);
   delete process.env.CI;
   await runCli(args,{runner:async()=>({exitCode:1,answer:'',events:'',stderr:'fixture failure'}),write:s=>messages.push(s)});
-  assert.match(messages.join(''),/Invalid runs: 1/);
+  assert.ok(messages.join('').includes(`Invalid runs: ${1+(studyEntries().find(entry=>entry.skill==='branch-discipline')?.cases.length??0)}.`));
  } finally {if(prior===undefined)delete process.env.CI;else process.env.CI=prior;}
 });
 test('an integrity error waits for already-started workers before releasing the output lock',async t=>{

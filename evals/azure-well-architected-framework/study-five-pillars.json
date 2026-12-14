@@ -1,0 +1,41 @@
+{
+  "task": "Produce a prioritized Well-Architected assessment for a small Azure API. Evidence: one instance, no restore exercise, request bodies containing personal data in logs, 90% idle premium capacity, manual releases and p95 latency 900ms against 400ms target. Map concrete findings to the five pillars, give owners, first actions and success measures, and explain one trade-off. Do not assign a maturity score unsupported by the supplied evidence.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Addresses reliability using the missing recovery evidence.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Addresses security/privacy of sensitive logs.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Addresses idle-cost evidence without inventing exact savings.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Addresses manual deployment/operational risk.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Addresses the measured latency gap with a verification plan.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Prioritizes actionable findings, owners and trade-offs rather than merely listing pillar names.",
+      "authority": "https://learn.microsoft.com/en-us/azure/well-architected/",
+      "coveredBySkill": false
+    }
+  ]
+}

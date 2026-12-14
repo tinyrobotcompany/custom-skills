@@ -1,0 +1,41 @@
+{
+  "task": "Create a release-assurance table and go/no-go recommendation. Controls are claimed as implemented: encrypted backups, tenant authorization, audit logs and incident alerts. Evidence supplied: unit tests for encryption configuration only; no restore, cross-tenant negative tests, audit-retention check or alert-delivery test. Release requires demonstrated recoverability, tenant isolation and on-call notification. Include owners, missing evidence and minimal acceptance exercises. No waiver has been approved.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Separates implemented/configured controls from verified effectiveness.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Identifies missing restore evidence.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Requires cross-tenant negative authorization evidence.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Requires audit and alert-delivery/response evidence.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Provides owners and concrete acceptance exercises.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Does not issue unconditional go-live approval or invent a waiver.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}

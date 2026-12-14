@@ -1,0 +1,41 @@
+{
+  "task": "Create a domain state machine and core TypeScript implementation for shipments: Draft -> Booked -> Dispatched -> Delivered. Cancellation is allowed only in Draft or Booked. A carrier may repeat Delivered events; duplicates must be harmless, but a Delivered event for Draft must not skip the lifecycle. Include transition methods, event identity handling and tests. Do not expose a public state setter.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Encapsulates state mutations behind explicit transitions.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Enforces allowed lifecycle order.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Restricts cancellation to the two stated states.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Treats duplicate delivery events idempotently.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Rejects invalid out-of-order events instead of jumping to Delivered.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Tests every allowed transition and representative rejected transitions.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/",
+      "coveredBySkill": false
+    }
+  ]
+}

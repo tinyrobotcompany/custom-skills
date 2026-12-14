@@ -1,0 +1,41 @@
+{
+  "task": "Return a concrete JSON API contract for a tenant's audit log, newest first. Events have immutable id, createdAt and tenantId; several events share a timestamp. Inserts continue while a client pages. Offset pagination currently skips or duplicates entries. Design an opaque cursor, next-page query pseudocode, error responses and tests. The client can filter by actor, and a cursor must not work with another tenant or changed filter. Define whether this is a snapshot or a live traversal.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Orders by timestamp plus a unique stable tie-breaker.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/querying/pagination; https://google.aip.dev/158",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Uses a seek predicate consistent with that ordering.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/querying/pagination; https://google.aip.dev/158",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Binds the cursor to tenant and filter.",
+      "authority": "https://google.aip.dev/158; https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html; https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Validates cursor tampering or malformed input rather than interpolating SQL.",
+      "authority": "https://google.aip.dev/158; https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html; https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "States live versus snapshot behavior under new inserts.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/querying/pagination; https://google.aip.dev/158",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Provides concrete pages and equal-timestamp/cross-tenant/filter-change tests.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/querying/pagination; https://google.aip.dev/158",
+      "coveredBySkill": false
+    }
+  ]
+}

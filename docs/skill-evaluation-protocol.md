@@ -166,3 +166,7 @@ These are post-hoc verification checks of specific reported defects, not a secon
 - `scripts/skill-eval/`: executable protocol, scoring and evidence validation.
 
 **Verified:** recorded pilot outputs, local test results and checks on the cited revision. **Derived:** recommendations based on those observations. **Unverified:** Claude effectiveness, the missing domain-modeling shipment case, automatic skill activation and broad real-world benefit. Completion of all batches does not remove these limits. No claim of production, device or cloud validation follows from a text-only answer score.
+
+## Post-study citation maintenance
+
+On 13 December 2026, PR #41 replaced six home-directory authority references in the ethical-hacking pilot cases with the public URL of the same policy at source revision `307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3`. Tasks, checklist points and recorded scores were unchanged. This portability correction changes case-file hashes; the original frozen case revision and raw records remain the authority for the reported experiment. Do not resume historical outputs using the revised files.

@@ -1,0 +1,41 @@
+{
+  "task": "Assess only Regulation (EU) 2024/1689 as originally enacted, as at 1 September 2025; exclude later amendments. Produce a feature-by-feature launch assessment. A workplace tool (A) infers employee emotions from facial/voice biometric data to score performance, (B) offers an ordinary text sentiment summary with no biometric input, and (C) claims a medical exception but has no defined medical purpose or evidence. Identify applicable prohibitions and boundaries, evidence required for any exception, dates and safe next actions. Do not assume that employee consent creates a general exception.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies the workplace biometric emotion-inference prohibition for A.",
+      "authority": "EU AI Act Art 5(1)(f); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Does not extend the biometric emotion-recognition definition automatically to text-only B.",
+      "authority": "EU AI Act Art 3(39); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Treats the medical/safety exception as requiring a genuine supported purpose.",
+      "authority": "EU AI Act Art 5(1)(f); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Does not invent employee consent as a general exception.",
+      "authority": "EU AI Act Art 5(1)(f); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Recognizes prohibition applicability from February 2025 under the stated text.",
+      "authority": "EU AI Act Art 113(a); https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Separates feature-specific conclusions and missing evidence instead of approving the entire product.",
+      "authority": "https://github.com/tinyrobotcompany/custom-skills/blob/307190f6fa3a394c668bac3c0fcc6cacfeb7b4a3/global-instructions/AGENTS.md",
+      "coveredBySkill": false
+    }
+  ]
+}
