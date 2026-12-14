@@ -82,6 +82,7 @@ function costs(pairs,options) {
   const engineOf=role=>role==='judge'?options.judgeEngine:options.engine;
   const roles=['baseline','skill','judge'];
   return {usage:Object.fromEntries(roles.map(role=>[role,mean(pairs.map(p=>p[role]))])),
+    missingUsage:roles.reduce((sum,role)=>sum+pairs.filter(p=>p[role]&&!p[role].usage).length,0),
     transientErrors:roles.reduce((sum,role)=>sum+pairs.reduce((n,p)=>n+(p[role]?transientErrors(engineOf(role),p[role].events):0),0),0)};
 }
 export async function evaluate(input,{runner=runAgent,log=()=>{}}={}) {

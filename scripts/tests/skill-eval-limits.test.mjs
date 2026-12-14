@@ -37,7 +37,8 @@ test('token usage is read from each runtime event stream',()=>{
  assert.deepEqual(usage('codex',lines([codexDone,codexDone])),{input:200,cachedInput:80,output:14});
  const claude=lines([{type:'result',subtype:'success',is_error:false,result:'A',usage:{input_tokens:5,cache_read_input_tokens:30,cache_creation_input_tokens:10,output_tokens:9}}]);
  assert.deepEqual(usage('claude',claude),{input:45,cachedInput:30,output:9});
- assert.deepEqual(usage('codex','broken'),{input:0,cachedInput:0,output:0});
+ assert.equal(usage('codex','broken'),null,'missing usage is unknown, not zero');
+ assert.equal(usage('claude',lines([{type:'result',subtype:'success',is_error:false,result:'A'}])),null);
 });
 
 test('transient reconnect and retry notices are counted and tolerated only when the answer completed',()=>{
@@ -104,6 +105,14 @@ test('summaries report mean tokens per role and recovered transient errors',asyn
  assert.equal(summary.transientErrors,2);
  assert.equal(JSON.parse(readFileSync(join(options.out,'manifest.json'))).protocol,4);
  assert.match(readFileSync(join(options.out,'report.md'),'utf8'),/Mean tokens/);
+});
+
+test('calls without usage data are excluded from token means and counted as missing',async t=>{
+ const {options}=fixture(t);const base=fake([]);
+ const summary=await evaluate(options,{runner:async request=>{const result=await base(request);if(request.condition==='baseline')result.events=result.events.replace(/,"usage":\{[^}]*\}/,'');return result;}});
+ assert.equal(summary.usage.baseline,null);assert.deepEqual(summary.usage.skill,{input:100,cachedInput:40,output:7});
+ assert.equal(summary.missingUsage,1);
+ assert.match(readFileSync(join(options.out,'report.md'),'utf8'),/baseline —.*Calls without usage data: 1/);
 });
 
 test('the shared budget stops a run before the cap is passed and leaves the call unsaved',async t=>{

@@ -30,19 +30,22 @@ export function retryLater(engine,result) {
   return null;
 }
 export function usage(engine,raw) {
-  const total={input:0,cachedInput:0,output:0};
+  // Null means the stream carried no usage data: unknown, never counted as zero.
+  const total={input:0,cachedInput:0,output:0};let found=false;
   for(const event of parse(raw)){
     const u=event.usage;
     if(!u)continue;
     if(engine==='codex'&&event.type==='turn.completed'){
+      found=true;
       total.input+=u.input_tokens??0;total.cachedInput+=u.cached_input_tokens??0;total.output+=u.output_tokens??0;
     }
     if(engine==='claude'&&event.type==='result'){
+      found=true;
       const cached=u.cache_read_input_tokens??0;
       total.input+=(u.input_tokens??0)+cached+(u.cache_creation_input_tokens??0);total.cachedInput+=cached;total.output+=u.output_tokens??0;
     }
   }
-  return total;
+  return found?total:null;
 }
 export function transientErrors(engine,raw) {
   return parse(raw).filter(e=>engine==='codex'?e.type==='error'&&TRANSIENT_CODEX.test(e.message??''):isClaudeRetry(e)).length;
