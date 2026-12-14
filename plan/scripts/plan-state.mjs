@@ -14,6 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const planSchema = readJson(path.join(here, '../contracts/plan-state.schema.json'));
 const replySchema = readJson(path.join(here, '../contracts/plan-reply.schema.json'));
+const workflowSchema = readJson(path.join(here, '../workflow.schema.json'));
 
 const USAGE = `usage: plan-state <command> --plan <folder> [options]
   start --idea <text> --repo-path <path|-> --repo-name <owner/name|-> (--new|--existing)
@@ -24,6 +25,7 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   answer <Q-NN|F-NN> [--status answered|later|notApplicable] [--text <text>]   (typed in the terminal)
   replies                                                                      (act on the Plan tab's replies)`;
 
+const WORKFLOW_LIMIT = 256 * 1024; // a workflow version file (docs/contracts/plan-state.md in Switchboard)
 const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
@@ -68,7 +70,14 @@ function load(planDir) {
   const plan = readJson(file);
   const problems = validate(planSchema, plan);
   if (problems.length) refuse('plan.json does not match its schema:', ...problems);
-  return { plan, workflow: readJson(path.join(path.dirname(planDir), workflowFileName(plan.workflow))) };
+  const workflowFile = path.join(path.dirname(planDir), workflowFileName(plan.workflow));
+  notLink(path.dirname(workflowFile));
+  notLink(workflowFile);
+  if (statSync(workflowFile).size > WORKFLOW_LIMIT) refuse(`${workflowFile} is over ${WORKFLOW_LIMIT} bytes`);
+  const workflow = readJson(workflowFile);
+  const shape = validate(workflowSchema, workflow);
+  if (shape.length) refuse(`${workflowFile} does not match the workflow schema:`, ...shape);
+  return { plan, workflow };
 }
 
 function save(planDir, plan, workflow, now) {
@@ -144,8 +153,8 @@ function step(plan, [id, status], o, now) {
   if (index < 0) refuse(`there is no step ${id}`);
   const s = plan.steps[index];
   const previous = plan.steps[index - 1];
-  if (status !== 'notApplicable' && previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   if (status === 'notApplicable' && (!o.reason || !['simon', 'planner'].includes(o.by))) refuse(`${id} as not applicable needs --reason and --by simon|planner (WF-03)`);
+  if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   if (plan.waitingFor?.step === id) plan.waitingFor = null;
   Object.assign(s, { status, notApplicableReason: o.reason ?? null, decidedBy: status === 'notApplicable' ? o.by : null });
   if (status !== 'notApplicable') s.notApplicableReason = null;

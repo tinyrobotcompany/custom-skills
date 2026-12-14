@@ -287,3 +287,37 @@ test('the plan can wait only in a step that is under way', () => {
   const planDir = inS3();
   refused(sb(planDir, 'wait', 'answers', '--step', 'S4'), /S4 is not under way/);
 });
+
+test('a step is marked not applicable only in order, like any other change of step', () => {
+  const planDir = inS3();
+  refused(sb(planDir, 'step', 'S4', 'notApplicable', '--reason', 'No follow-ups', '--by', 'simon'), /S3 is not finished/);
+});
+
+test('later commands refuse a workflow copy, or its folder, that is a link or too big', () => {
+  const planDir = inS3();
+  const plans = path.dirname(planDir);
+  const copy = path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`);
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  const elsewhere = path.join(scratch, `workflow-copy-${count}.json`);
+  copyFileSync(copy, elsewhere);
+  rmSync(copy);
+  symlinkSync(elsewhere, copy);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json is a link/);
+  rmSync(copy);
+  writeFileSync(copy, readFileSync(elsewhere, 'utf8') + ' '.repeat(256 * 1024));
+  refused(sb(planDir, 'ask', 'Q-01'), /is over 262144 bytes/);
+  rmSync(path.join(plans, '_workflows'), { recursive: true });
+  const folder = path.join(scratch, `workflows-folder-${count}`);
+  mkdirSync(folder);
+  copyFileSync(elsewhere, path.join(folder, `${workflow.name}-${workflow.version}.json`));
+  symlinkSync(folder, path.join(plans, '_workflows'));
+  refused(sb(planDir, 'ask', 'Q-01'), /_workflows is a link/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+});
+
+test('later commands refuse a workflow copy edited out of shape', () => {
+  const planDir = inS3();
+  const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
+  writeFileSync(copy, JSON.stringify({ ...workflow, steps: 'none' }));
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json does not match the workflow schema.*\/steps: must be array/s);
+});
