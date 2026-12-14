@@ -6,7 +6,7 @@ The engineering operating model shared by all agents lives in one file. It is im
 
 Everything in that file applies to Claude as written. The notes below only translate tool-specific details and add Claude-specific behaviour. If a repository has its own `CLAUDE.md` or `AGENTS.md`, read both. The repo-local rules refine the global ones. If they conflict, show Simon both rules and wait for his decision. Simon gives the final OK.
 
-This file is maintained in `simonholmes001/custom-skills` (`global-instructions/CLAUDE.md`) and linked into `~/.claude/CLAUDE.md` by `scripts/sync-local.sh`. Change it there through a PR, never in place.
+This file is maintained in `tinyrobotcompany/custom-skills` (`global-instructions/CLAUDE.md`) and linked into `~/.claude/CLAUDE.md` by `scripts/sync-local.sh`. Change it there through a PR, never in place.
 
 ## Using the skills in Claude Code
 
