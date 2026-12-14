@@ -415,3 +415,15 @@ test('a lock that is not a file with a process number is refused with what to do
   rmSync(lockFile);
   ok(sb(planDir, 'ask', 'Q-01'));
 });
+
+test('approval and comment replies are left in place for the approval skills that come with PL3', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  const approve = replyFrom(planDir, { kind: 'approve', target: 'A2' });
+  const result = ok(sb(planDir, 'replies'));
+  assert.match(result.out, /A2-r\d+\.json: left for the approval skills \(PL3\)/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before, 'nothing was recorded');
+  assert.ok(existsSync(path.join(planDir, 'replies', replyFileName(approve))), 'the reply stays where Switchboard wrote it');
+});

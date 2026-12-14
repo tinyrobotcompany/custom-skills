@@ -29,7 +29,9 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
 const WORKFLOW_LIMIT = 256 * 1024; // a workflow version file (docs/contracts/plan-state.md in Switchboard)
 const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
-const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
+const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone' };
+// Replies on approvals (S5 onwards) are acted on by the approval skills that come with Switchboard PL3.
+const FOR_APPROVAL_SKILLS = new Set(['approve', 'requestChanges', 'comment']);
 
 class Refusal extends Error {
   constructor(problems, code = 1) { super(problems.join('\n')); this.code = code; }
@@ -162,7 +164,7 @@ function apply(plan, reply) {
     Object.assign(question, { status: reply.kind === 'answer' ? 'answered' : reply.kind, answer: reply.text ?? '', answeredAt: reply.at, source: reply.source });
     const waiting = plan.waitingFor;
     if (waiting?.kind === 'answers' && !plan.questions.some((q) => q.step === waiting.step && (q.status === 'open' || q.status === 'later'))) endWait(plan);
-  } else if (reply.kind !== 'comment') endWait(plan);
+  } else endWait(plan);
 }
 
 function start(planDir, o, now) {
@@ -275,22 +277,24 @@ function replies(planDir, plan) {
   expect(path.join(folder, 'done'), 'folder');
   const names = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.json')).map((e) => e.name) : [];
   if (!names.length) return { report: ['no replies'], names };
-  const seen = plan.revision;
+  const asSeen = structuredClone(plan);
   const report = [];
   const readable = [];
+  const unreadable = [];
   for (const name of names) {
     let reply = null;
     try { reply = statSync(path.join(folder, name)).size <= LIMITS.replyFile ? readJson(path.join(folder, name)) : null; } catch { reply = null; }
-    if (reply === null || validate(replySchema, reply).length) report.push(`${name}: could not be read`);
+    if (reply === null || validate(replySchema, reply).length) { report.push(`${name}: could not be read`); unreadable.push(name); }
+    else if (FOR_APPROVAL_SKILLS.has(reply.kind)) report.push(`${name}: left for the approval skills (PL3)`);
     else readable.push({ name, reply });
   }
   readable.sort((a, b) => a.reply.at.localeCompare(b.reply.at) || a.name.localeCompare(b.name));
   let changed = false;
   for (const { reply } of readable) {
-    const recorded = plan.history.some((h) => h.by === 'simon' && h.at === reply.at && h.target === reply.target && h.source === reply.source && (h.kind === HISTORY[reply.kind] || h.kind === 'refused'));
+    const recorded = plan.history.some((h) => h.by === 'simon' && h.at === reply.at && h.target === reply.target && h.source === reply.source && (h.kind === 'refused' || h.text === reply.text) && (h.kind === HISTORY[reply.kind] || h.kind === 'refused'));
     if (recorded) { report.push(`${reply.target}: already recorded`); continue; }
     changed = true;
-    const problems = replyProblems(reply, { ...plan, revision: seen });
+    const problems = replyProblems(reply, asSeen);
     if (problems.length) {
       plan.history.push({ at: reply.at, kind: 'refused', target: reply.target, text: problems[0], by: 'simon', source: reply.source });
       report.push(`${reply.target}: refused, ${problems[0]}`);
@@ -299,7 +303,7 @@ function replies(planDir, plan) {
       report.push(`${reply.target}: ${HISTORY[reply.kind]}`);
     }
   }
-  return { report, names, changed };
+  return { report, names: [...unreadable, ...readable.map((r) => r.name)], changed };
 }
 
 /** Moves a file into a folder without ever replacing a file there: a hard link fails if the name is
