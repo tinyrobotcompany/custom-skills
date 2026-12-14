@@ -321,3 +321,24 @@ test('later commands refuse a workflow copy edited out of shape', () => {
   writeFileSync(copy, JSON.stringify({ ...workflow, steps: 'none' }));
   refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json does not match the workflow schema.*\/steps: must be array/s);
 });
+
+test('text that is not JSON in plan.json or the workflow copy is refused, not a crash', () => {
+  const planDir = inS3();
+  const file = path.join(planDir, 'plan.json');
+  const good = readFileSync(file, 'utf8');
+  writeFileSync(file, '{ half');
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json could not be read as JSON/);
+  writeFileSync(file, good);
+  writeFileSync(path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`), '{ half');
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json could not be read as JSON/);
+});
+
+test('start refuses a workflow copy that is a link, even to the same content, and writes no plan', () => {
+  const plans = newState();
+  mkdirSync(path.join(plans, '_workflows'), { recursive: true });
+  const elsewhere = path.join(scratch, `same-${count}.json`);
+  copyFileSync(path.join(root, 'plan/workflow.json'), elsewhere);
+  symlinkSync(elsewhere, path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`));
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /standard-1.json is a link/);
+  assert.equal(existsSync(path.join(plans, 'p')), false);
+});

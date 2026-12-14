@@ -62,22 +62,25 @@ function writePrivate(file, text, flag = 'w') {
   chmodSync(file, 0o600);
 }
 
+/** Reads a JSON file the planner's file tools could also have written: not a link, within its size
+ * limit, valid JSON and matching its schema, or refused. */
+function readChecked(file, limit, schema, name) {
+  notLink(file);
+  if (statSync(file).size > limit) refuse(`${file} is over ${limit} bytes`);
+  let value;
+  try { value = readJson(file); } catch (error) { refuse(`${file} could not be read as JSON: ${error.message}`); }
+  const problems = validate(schema, value);
+  if (problems.length) refuse(`${file} does not match ${name}:`, ...problems);
+  return value;
+}
+
 function load(planDir) {
   const file = path.join(planDir, 'plan.json');
   if (!existsSync(file)) refuse(`${planDir} has no plan.json: start the plan first`);
-  notLink(file);
-  if (statSync(file).size > LIMITS.planFile) refuse(`plan.json is over ${LIMITS.planFile} bytes`);
-  const plan = readJson(file);
-  const problems = validate(planSchema, plan);
-  if (problems.length) refuse('plan.json does not match its schema:', ...problems);
+  const plan = readChecked(file, LIMITS.planFile, planSchema, 'its schema');
   const workflowFile = path.join(path.dirname(planDir), workflowFileName(plan.workflow));
   notLink(path.dirname(workflowFile));
-  notLink(workflowFile);
-  if (statSync(workflowFile).size > WORKFLOW_LIMIT) refuse(`${workflowFile} is over ${WORKFLOW_LIMIT} bytes`);
-  const workflow = readJson(workflowFile);
-  const shape = validate(workflowSchema, workflow);
-  if (shape.length) refuse(`${workflowFile} does not match the workflow schema:`, ...shape);
-  return { plan, workflow };
+  return { plan, workflow: readChecked(workflowFile, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema') };
 }
 
 function save(planDir, plan, workflow, now) {
@@ -113,11 +116,12 @@ function start(planDir, o, now) {
   if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
   if (!o.idea || !o.agent || !('repo-path' in o) || !('repo-name' in o) || !('terminal' in o) || o.new === o.existing) usage('start needs --idea, --repo-path, --repo-name, --new or --existing, --agent and --terminal');
   const source = path.join(here, '../workflow.json');
+  const workflow = readChecked(source, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema');
   const text = readFileSync(source, 'utf8');
-  const workflow = JSON.parse(text);
   const workflows = path.join(path.dirname(planDir), '_workflows');
   const copy = path.join(path.dirname(planDir), workflowFileName(workflow));
   notLink(workflows);
+  notLink(copy);
   const plan = {
     schemaVersion: 1,
     workflow: { name: workflow.name, version: workflow.version },
@@ -139,6 +143,7 @@ function start(planDir, o, now) {
   mkdirSync(workflows, { recursive: true, mode: 0o700 });
   if (!existsSync(copy)) {
     try { writePrivate(copy, text, 'wx'); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+    notLink(copy);
     if (readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
   }
   mkdirSync(planDir, { recursive: true, mode: 0o700 });
