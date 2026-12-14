@@ -3,11 +3,12 @@
 // makes one change, raises the revision and writes the file whole (a temporary file, then rename),
 // but only when the result passes Switchboard's schema and plan rules, copied in ../contracts/.
 // A refused change leaves the file as it was and says why.
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, statSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../contracts/json-schema-lite.mjs';
-import { planProblems, replyProblems, workflowFileName } from '../contracts/plan-contracts.mjs';
+import { LIMITS, planProblems, replyProblems, workflowFileName } from '../contracts/plan-contracts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
@@ -49,6 +50,11 @@ function parse(argv) {
   return { positional, options };
 }
 
+/** The plan folder and its replies folders must be real folders, so no write goes through a link. */
+function notLink(folder) {
+  if (lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink()) refuse(`${folder} is a link`);
+}
+
 function writePrivate(file, text, flag = 'w') {
   writeFileSync(file, text, { mode: 0o600, flag });
   chmodSync(file, 0o600);
@@ -57,7 +63,11 @@ function writePrivate(file, text, flag = 'w') {
 function load(planDir) {
   const file = path.join(planDir, 'plan.json');
   if (!existsSync(file)) refuse(`${planDir} has no plan.json: start the plan first`);
+  notLink(file);
+  if (statSync(file).size > LIMITS.planFile) refuse(`plan.json is over ${LIMITS.planFile} bytes`);
   const plan = readJson(file);
+  const problems = validate(planSchema, plan);
+  if (problems.length) refuse('plan.json does not match its schema:', ...problems);
   return { plan, workflow: readJson(path.join(path.dirname(planDir), workflowFileName(plan.workflow))) };
 }
 
@@ -66,8 +76,10 @@ function save(planDir, plan, workflow, now) {
   plan.updatedAt = now.toISOString();
   const problems = [...validate(planSchema, plan), ...planProblems(plan, workflow, readdirSync(planDir))];
   if (problems.length) refuse(...problems);
-  const temporary = path.join(planDir, `.plan.json.${process.pid}.tmp`);
-  writePrivate(temporary, `${JSON.stringify(plan, null, 2)}\n`);
+  const text = `${JSON.stringify(plan, null, 2)}\n`;
+  if (Buffer.byteLength(text) > LIMITS.planFile) refuse(`plan.json would be over ${LIMITS.planFile} bytes`);
+  const temporary = path.join(planDir, `.plan.json.${randomBytes(6).toString('hex')}.tmp`);
+  writePrivate(temporary, text, 'wx');
   renameSync(temporary, path.join(planDir, 'plan.json'));
   return `revision ${plan.revision}`;
 }
@@ -96,6 +108,7 @@ function start(planDir, o, now) {
   const workflow = JSON.parse(text);
   const workflows = path.join(path.dirname(planDir), '_workflows');
   const copy = path.join(path.dirname(planDir), workflowFileName(workflow));
+  notLink(workflows);
   const plan = {
     schemaVersion: 1,
     workflow: { name: workflow.name, version: workflow.version },
@@ -162,6 +175,7 @@ function wait(plan, [kind], o) {
   const stepId = kind === 'followUpsDone' ? 'S4' : o.step;
   const s = plan.steps.find((x) => x.id === stepId);
   if (!s) usage('wait answers needs --step S3 or S4');
+  if (!['working', 'waitingForSimon'].includes(s.status)) refuse(`${stepId} is not under way`);
   if (plan.waitingFor && plan.waitingFor.step !== stepId) endWait(plan);
   s.status = 'waitingForSimon';
   plan.waitingFor = { kind, step: stepId, approval: null, outputs: [] };
@@ -185,6 +199,8 @@ function answer(plan, [id], o, now) {
  * replies/done/. Replies written while Simon saw the same revision are all checked against it. */
 function replies(planDir, plan) {
   const folder = path.join(planDir, 'replies');
+  notLink(folder);
+  notLink(path.join(folder, 'done'));
   const names = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.json')).map((e) => e.name) : [];
   if (!names.length) return { report: ['no replies'], names };
   const seen = plan.revision;
@@ -192,12 +208,16 @@ function replies(planDir, plan) {
   const readable = [];
   for (const name of names) {
     let reply = null;
-    try { reply = readJson(path.join(folder, name)); } catch { reply = null; }
+    try { reply = statSync(path.join(folder, name)).size <= LIMITS.replyFile ? readJson(path.join(folder, name)) : null; } catch { reply = null; }
     if (reply === null || validate(replySchema, reply).length) report.push(`${name}: could not be read`);
     else readable.push({ name, reply });
   }
   readable.sort((a, b) => a.reply.at.localeCompare(b.reply.at) || a.name.localeCompare(b.name));
+  let changed = false;
   for (const { reply } of readable) {
+    const recorded = plan.history.some((h) => h.by === 'simon' && h.at === reply.at && h.target === reply.target && h.source === reply.source && (h.kind === HISTORY[reply.kind] || h.kind === 'refused'));
+    if (recorded) { report.push(`${reply.target}: already recorded`); continue; }
+    changed = true;
     const problems = replyProblems(reply, { ...plan, revision: seen });
     if (problems.length) {
       plan.history.push({ at: reply.at, kind: 'refused', target: reply.target, text: problems[0], by: 'simon', source: reply.source });
@@ -207,7 +227,7 @@ function replies(planDir, plan) {
       report.push(`${reply.target}: ${HISTORY[reply.kind]}`);
     }
   }
-  return { report, names, changed: readable.length > 0 };
+  return { report, names, changed };
 }
 
 function setAside(planDir, names) {
@@ -224,13 +244,14 @@ export function run(argv, { now = () => new Date() } = {}) {
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     if (path.basename(path.dirname(planDir)) !== 'plans') usage('--plan must be a folder inside <state>/plans');
+    notLink(planDir);
     const at = now();
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
     const { plan, workflow } = load(planDir);
     if (command === 'replies') {
       const { report, names, changed } = replies(planDir, plan);
       if (changed) report.push(save(planDir, plan, workflow, at));
-      if (names.length) setAside(planDir, names);
+      try { if (names.length) setAside(planDir, names); } catch (error) { refuse(`${report.join('\n')}\ncould not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
       return { code: 0, out: report.join('\n') };
     }
     const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(plan, positional, options, at) }[command]();

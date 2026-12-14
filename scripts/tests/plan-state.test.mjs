@@ -5,7 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { run } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
@@ -196,4 +196,94 @@ test('the plan folder must be inside a plans folder, and commands need their ids
   refused(sb(planDir, 'answer', '--text', 'x'), /answer needs a question id/);
   refused(sb(planDir, 'step'), /step needs a step id/);
   refused(sb(planDir, 'ask'), /ask needs a question id/);
+});
+
+test('a plan folder, replies folder or done folder that is a link is refused, and nothing is written through it', () => {
+  const plans = newState();
+  const outside = path.join(scratch, `outside-${count}`);
+  mkdirSync(outside, { recursive: true });
+  mkdirSync(plans, { recursive: true });
+  symlinkSync(outside, path.join(plans, 'linked'));
+  refused(sb(path.join(plans, 'linked'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /is a link/);
+  assert.deepEqual(readdirSync(outside), []);
+  const planDir = inS3('real');
+  symlinkSync(planDir, path.join(path.dirname(planDir), 'alias'));
+  refused(sb(path.join(path.dirname(planDir), 'alias'), 'step', 'S3', 'done'), /is a link/);
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
+  symlinkSync(outside, path.join(planDir, 'replies', 'done'));
+  refused(sb(planDir, 'replies'), /replies\/done is a link/);
+  assert.deepEqual(readdirSync(outside), []);
+  assert.equal(plan(planDir).questions[0].status, 'open', 'nothing was recorded');
+});
+
+test('a reply already recorded is only set aside when seen again, so a retry after a failed move is clean', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const reply = replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'Forgetting to water plants' });
+  const name = replyFileName(reply, '0a1b2c3d');
+  ok(sb(planDir, 'replies'));
+  const recorded = plan(planDir);
+  copyFileSync(path.join(planDir, 'replies', 'done', name), path.join(planDir, 'replies', name));
+  assert.match(ok(sb(planDir, 'replies')).out, /Q-01: already recorded/);
+  assert.deepEqual(plan(planDir), recorded, 'the plan is unchanged');
+  assert.deepEqual(readdirSync(path.join(planDir, 'replies')), ['done']);
+});
+
+test('a reply over 16 KiB is not read', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const reply = replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
+  const file = path.join(planDir, 'replies', replyFileName(reply, '0a1b2c3d'));
+  writeFileSync(file, JSON.stringify(reply) + ' '.repeat(17 * 1024));
+  assert.match(ok(sb(planDir, 'replies')).out, /Q-01-r\d+\.json: could not be read/);
+  assert.equal(plan(planDir).questions[0].status, 'open');
+});
+
+test('when a reply cannot be set aside, the planner is told to run replies again, and the retry is clean', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
+  writeFileSync(path.join(planDir, 'replies', 'done'), 'not a folder');
+  refused(sb(planDir, 'replies'), /could not set aside the replies.*run replies again/s);
+  assert.equal(plan(planDir).questions[0].status, 'answered');
+  rmSync(path.join(planDir, 'replies', 'done'));
+  assert.match(ok(sb(planDir, 'replies')).out, /Q-01: already recorded/);
+  assert.equal(plan(planDir).history.filter((h) => h.target === 'Q-01').length, 1);
+});
+
+test('a plan.json edited by hand is checked before anything in it is used', () => {
+  const planDir = inS3();
+  const file = path.join(planDir, 'plan.json');
+  const good = readFileSync(file, 'utf8');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(good), workflow: { name: '../../elsewhere', version: 1 } }));
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json does not match its schema.*\/workflow\/name/s);
+  writeFileSync(file, good + ' '.repeat(1024 * 1024));
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json is over 1048576 bytes/);
+  const elsewhere = path.join(scratch, `elsewhere-${count}.json`);
+  writeFileSync(elsewhere, good);
+  rmSync(file);
+  symlinkSync(elsewhere, file);
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json is a link/);
+});
+
+test('start refuses a _workflows folder that is a link', () => {
+  const plans = newState();
+  const outside = path.join(scratch, `workflows-${count}`);
+  mkdirSync(outside, { recursive: true });
+  mkdirSync(plans, { recursive: true });
+  symlinkSync(outside, path.join(plans, '_workflows'));
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /_workflows is a link/);
+  assert.deepEqual(readdirSync(outside), []);
+});
+
+test('the plan can wait only in a step that is under way', () => {
+  const planDir = inS3();
+  refused(sb(planDir, 'wait', 'answers', '--step', 'S4'), /S4 is not under way/);
 });
