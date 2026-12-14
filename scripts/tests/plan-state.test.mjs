@@ -1,0 +1,181 @@
+// The plan state writer (plan/scripts/plan-state.mjs): every file it writes passes Switchboard's
+// schema and plan rules (plan/contracts/), and answers typed in the terminal and replies from the Plan
+// tab give the same result (Switchboard PRD SKL-12, SKL-13; ADR 0002).
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { run } from '../../plan/scripts/plan-state.mjs';
+import { validate } from '../../plan/contracts/json-schema-lite.mjs';
+import { planProblems, replyFileName } from '../../plan/contracts/plan-contracts.mjs';
+
+const root = path.resolve(import.meta.dirname, '../..');
+const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+const schema = read('plan/contracts/plan-state.schema.json');
+const workflow = read('plan/workflow.json');
+mkdirSync(path.join(root, '.artifacts'), { recursive: true });
+const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-state-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+let clock = Date.parse('2026-12-14T10:00:00Z');
+const now = () => new Date((clock += 60_000));
+let count = 0;
+const newState = () => path.join(scratch, `state-${++count}`, 'plans');
+const sb = (planDir, ...args) => run([...args, '--plan', planDir], { now });
+const plan = (planDir) => JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
+const sound = (planDir) => {
+  const p = plan(planDir);
+  return [...validate(schema, p), ...planProblems(p, workflow, readdirSync(planDir))];
+};
+const ok = (result) => { assert.equal(result.code, 0, result.out); return result; };
+const refused = (result, text) => { assert.notEqual(result.code, 0); assert.match(result.out, text); };
+
+function started(id = 'plant-care') {
+  const planDir = path.join(newState(), id);
+  ok(sb(planDir, 'start', '--idea', 'Remind me to water my plants', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', 'sb-plan-1'));
+  return planDir;
+}
+
+function inS3(id) {
+  const planDir = started(id);
+  ok(sb(planDir, 'step', 'S1', 'done'));
+  ok(sb(planDir, 'step', 'S2', 'working'));
+  ok(sb(planDir, 'step', 'S2', 'done', '--note', 'No repository yet'));
+  ok(sb(planDir, 'step', 'S3', 'working'));
+  return planDir;
+}
+
+const replyFrom = (planDir, fields) => {
+  const p = plan(planDir);
+  const reply = { schemaVersion: 1, planId: p.id, revision: p.revision, at: now().toISOString(), source: 'tab', text: null, part: null, ...fields };
+  mkdirSync(path.join(planDir, 'replies'), { recursive: true });
+  writeFileSync(path.join(planDir, 'replies', replyFileName(reply, '0a1b2c3d')), JSON.stringify(reply));
+  return reply;
+};
+
+test('the contract files are unchanged copies of the Switchboard commit named in SOURCE.json', () => {
+  const source = read('plan/contracts/SOURCE.json');
+  assert.equal(source.repository, 'tinyrobotcompany/Switchboard');
+  assert.match(source.commit, /^[0-9a-f]{40}$/);
+  const files = readdirSync(path.join(root, 'plan/contracts')).filter((f) => f !== 'SOURCE.json').sort();
+  assert.deepEqual(Object.keys(source.files).sort(), files);
+  for (const [file, { sha256 }] of Object.entries(source.files)) {
+    assert.equal(createHash('sha256').update(readFileSync(path.join(root, 'plan/contracts', file))).digest('hex'), sha256, file);
+  }
+});
+
+test('start writes a sound plan in S1, private to its owner, and keeps one copy of the workflow version', () => {
+  const planDir = started();
+  assert.deepEqual(sound(planDir), []);
+  const p = plan(planDir);
+  assert.equal(p.revision, 1);
+  assert.deepEqual(p.workflow, { name: workflow.name, version: workflow.version });
+  assert.deepEqual(p.steps.map((s) => s.status).slice(0, 2), ['working', 'notStarted']);
+  assert.equal(statSync(planDir).mode & 0o777, 0o700);
+  assert.equal(statSync(path.join(planDir, 'plan.json')).mode & 0o777, 0o600);
+  const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
+  assert.equal(readFileSync(copy, 'utf8'), readFileSync(path.join(root, 'plan/workflow.json'), 'utf8'));
+  const second = path.join(path.dirname(planDir), 'second');
+  ok(sb(second, 'start', '--idea', 'Another', '--repo-path', '/Users/example/demo', '--repo-name', 'example/demo', '--existing', '--agent', 'claudeCode', '--terminal', '-'));
+  assert.deepEqual(readdirSync(path.join(path.dirname(planDir), '_workflows')), [`${workflow.name}-${workflow.version}.json`]);
+  refused(sb(planDir, 'start', '--idea', 'Again', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /already has a plan/);
+});
+
+test('start refuses a workflow copy of the same version that differs from this one', () => {
+  const plans = newState();
+  mkdirSync(path.join(plans, '_workflows'), { recursive: true });
+  writeFileSync(path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`), '{"changed":true}');
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /differs/);
+  assert.equal(existsSync(path.join(plans, 'p', 'plan.json')), false);
+});
+
+test('every step from S1 to S4 leaves a sound plan file, and a refused change leaves it as it was', () => {
+  const planDir = inS3();
+  assert.deepEqual(sound(planDir), []);
+  ok(sb(planDir, 'ask', 'Q-01', '--proposed', 'Forgetting to water plants', '--option', 'Forgetting to water plants'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  assert.deepEqual(sound(planDir), []);
+  assert.equal(plan(planDir).questions[0].text, workflow.questions[0].text);
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  refused(sb(planDir, 'step', 'S3', 'done'), /S3 is done but base question Q-03 is missing/);
+  refused(sb(planDir, 'step', 'S5', 'working'), /S4 is not finished/);
+  refused(sb(planDir, 'ask', 'F-01', '--text', 'Which plants?'), /follow-up questions come after every base question is answered/);
+  refused(sb(planDir, 'ask', 'Q-99'), /Q-99 is not a base question/);
+  refused(sb(planDir, 'step', 'S6', 'notApplicable'), /needs --reason and --by/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+
+  for (const q of workflow.questions.slice(2)) ok(sb(planDir, 'ask', q.id));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  assert.equal(plan(planDir).waitingFor, null, 'the wait ends with the last open question');
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Which plants?', '--not-blocking'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  assert.deepEqual(sound(planDir), []);
+  replyFrom(planDir, { kind: 'followUpsDone', target: 'S4' });
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'step', 'S4', 'done'));
+  assert.deepEqual(sound(planDir), []);
+  const p = plan(planDir);
+  assert.deepEqual(p.steps.slice(0, 4).map((s) => s.status), ['done', 'done', 'done', 'done']);
+  assert.deepEqual(p.history.map((h) => h.kind).filter((k) => k !== 'answered'), ['stepDone', 'stepDone', 'stepDone', 'later', 'followUpsDone', 'stepDone']);
+});
+
+test('an answer typed in the terminal and the same answer from the Plan tab give the same result', () => {
+  const viaTerminal = inS3('via-terminal');
+  const viaTab = inS3('via-tab');
+  for (const planDir of [viaTerminal, viaTab]) { ok(sb(planDir, 'ask', 'Q-01')); ok(sb(planDir, 'ask', 'Q-02')); ok(sb(planDir, 'wait', 'answers', '--step', 'S3')); }
+  ok(sb(viaTerminal, 'answer', 'Q-01', '--text', 'Forgetting to water plants'));
+  ok(sb(viaTerminal, 'answer', 'Q-02', '--status', 'notApplicable', '--text', 'Only Simon'));
+  replyFrom(viaTab, { kind: 'answer', target: 'Q-01', text: 'Forgetting to water plants' });
+  replyFrom(viaTab, { kind: 'notApplicable', target: 'Q-02', text: 'Only Simon' });
+  const result = ok(sb(viaTab, 'replies'));
+  assert.match(result.out, /Q-01: answered/);
+  const shape = (planDir) => {
+    const p = plan(planDir);
+    return {
+      questions: p.questions.map(({ id, status, answer }) => ({ id, status, answer })),
+      history: p.history.filter((h) => h.by === 'simon').map(({ kind, target, text }) => ({ kind, target, text })),
+      waitingFor: p.waitingFor,
+    };
+  };
+  assert.deepEqual(shape(viaTab), shape(viaTerminal));
+  assert.deepEqual(plan(viaTab).questions.map((q) => q.source), ['tab', 'tab']);
+  assert.deepEqual(plan(viaTerminal).questions.map((q) => q.source), ['terminal', 'terminal']);
+  assert.deepEqual(readdirSync(path.join(viaTab, 'replies')), ['done']);
+  assert.equal(readdirSync(path.join(viaTab, 'replies', 'done')).length, 2);
+});
+
+test('a reply the plan has moved past, or one that cannot be read, is set aside and the plan stays sound', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const stale = replyFrom(planDir, { kind: 'answer', target: 'Q-02', text: 'Simon' });
+  ok(sb(planDir, 'answer', 'Q-01', '--text', 'Typed in the terminal'));
+  writeFileSync(path.join(planDir, 'replies', 'broken.json'), '{ not json');
+  const result = ok(sb(planDir, 'replies'));
+  assert.match(result.out, /Q-02: refused, the plan has moved on/);
+  assert.match(result.out, /broken.json: could not be read/);
+  const p = plan(planDir);
+  assert.equal(p.questions[1].status, 'open');
+  assert.deepEqual(p.history.at(-1), { at: stale.at, kind: 'refused', target: 'Q-02', text: 'the plan has moved on: reload it', by: 'simon', source: 'tab' });
+  assert.deepEqual(sound(planDir), []);
+  assert.deepEqual(readdirSync(path.join(planDir, 'replies')), ['done']);
+  assert.match(ok(sb(planDir, 'replies')).out, /no replies/);
+});
+
+test('the command line reports its usage and refuses unknown commands', () => {
+  const cli = path.join(root, 'plan/scripts/plan-state.mjs');
+  assert.throws(() => execFileSync(process.execPath, [cli, 'fly'], { stdio: 'pipe' }), (e) => e.status === 2 && /usage: plan-state/.test(e.stderr.toString()));
+  const planDir = started('via-cli');
+  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--plan', planDir]).toString();
+  assert.match(out, /revision 2/);
+  refused(sb(planDir, 'step', 'S2', 'sleeping'), /status must be one of/);
+  refused(run(['step', 'S2', 'working'], { now }), /--plan <folder> is required/);
+});

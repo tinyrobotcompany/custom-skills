@@ -1,0 +1,53 @@
+# ADR 0002: The planner skills change plan state only through a writer script
+
+Date: 2026-12-14. Status: accepted by Simon on 2026-12-14.
+
+## Context and decision
+
+Switchboard's Plan tab and the planner skills share a plan through `<state>/plans/<plan-id>/plan.json`
+(Switchboard ADR-0011, ADR-0013). Switchboard PRD SKL-12 asks that every state file a skill writes
+passes Switchboard's schema, and SKL-13 that the file is kept up to date as the skill works. A skill is
+instructions an agent follows. An agent editing JSON by hand cannot be relied on to keep a valid file
+at every step, and a bad file is refused whole by the Plan tab.
+
+The skills therefore never edit `plan.json` themselves. They run `plan/scripts/plan-state.mjs` (Node.js
+22 standard library), one command per change: `start`, `step`, `ask`, `wait`, `answer` (typed in the
+terminal) and `replies` (Simon's replies from the Plan tab). Each command reads the file, makes one
+change, raises `revision`, checks the result against the schema and plan rules, and only then writes
+it (a temporary file, then rename, mode 0600). A refused change leaves the file as it was and prints why.
+Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
+same result.
+
+The schema and rules belong to Switchboard. `plan/contracts/` holds unchanged copies of
+`plan-state.schema.json`, `plan-reply.schema.json`, `plan-contracts.mjs` and `json-schema-lite.mjs`, and
+`plan/contracts/SOURCE.json` names the Switchboard commit and the SHA-256 of each file. A test fails if
+a copy is edited without updating `SOURCE.json`.
+
+## Options considered
+
+- The agent writes the JSON and then runs a checker: needs the same copies, and a bad file must be
+  repaired by hand.
+- Switchboard ships the writer as a command: no copies, but it is .NET backend work and would hold the
+  skills back until then.
+- A writer script in custom-skills with pinned copies (chosen): fully testable offline with
+  `node --test`, available to Claude Code and Codex alike.
+
+## Consequences
+
+- A change to Switchboard's plan contracts must be copied here by hand: copy the files at the new
+  commit and update `SOURCE.json` in the same PR. Neither repository's CI can see the other, so this is
+  not checked automatically. Switchboard's contract PRs should say when a copy is due.
+- Claude Code's `--add-dir` grants its file tools, not a command it runs. The planner writes through
+  the script, so when Switchboard starts the planner it must allow that one command (for Claude Code, an
+  allow rule for `node <skills>/plan/scripts/plan-state.mjs`) rather than rely on `--add-dir` alone.
+  This also lets the planner write the workflow copy in `<state>/plans/_workflows/`, which is outside
+  the plan folder. Recorded for Switchboard #168.
+- A "later" answer is recorded with an empty `answer` and its date, because the plan rules require both
+  on every question that is not open.
+
+## Validation and review triggers
+
+`scripts/tests/plan-state.test.mjs` checks that every step from S1 to S4 leaves a sound file, that
+refused changes leave it unchanged, that terminal answers and Plan tab replies match, and that stale or
+unreadable replies are set aside. Revisit when Switchboard's contracts change, when the Codex planner
+arrives (Switchboard PL5), or if Switchboard gains its own writer command.

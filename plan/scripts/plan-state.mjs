@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+// The only way the planner skills change a plan state file (ADR 0002). Each command reads plan.json,
+// makes one change, raises the revision and writes the file whole (a temporary file, then rename),
+// but only when the result passes Switchboard's schema and plan rules, copied in ../contracts/.
+// A refused change leaves the file as it was and says why.
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validate } from '../contracts/json-schema-lite.mjs';
+import { planProblems, replyProblems, workflowFileName } from '../contracts/plan-contracts.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const planSchema = readJson(path.join(here, '../contracts/plan-state.schema.json'));
+const replySchema = readJson(path.join(here, '../contracts/plan-reply.schema.json'));
+
+const USAGE = `usage: plan-state <command> --plan <folder> [options]
+  start --idea <text> --repo-path <path|-> --repo-name <owner/name|-> (--new|--existing)
+        --agent claudeCode|codex --terminal <name|-> [--workflow <file>]
+  step <S#> working|done|notApplicable [--note <text>] [--reason <text> --by simon|planner]
+  ask <Q-NN|F-NN> [--text <text>] [--proposed <text>] [--option <text>]... [--not-blocking]
+  wait answers --step S3|S4 | wait followUpsDone
+  answer <Q-NN|F-NN> [--status answered|later|notApplicable] [--text <text>]   (typed in the terminal)
+  replies                                                                      (act on the Plan tab's replies)`;
+
+const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'workflow', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
+const FLAGS = new Set(['new', 'existing', 'not-blocking']);
+const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
+
+class Refusal extends Error {
+  constructor(problems, code = 1) { super(problems.join('\n')); this.code = code; }
+}
+const refuse = (...problems) => { throw new Refusal(problems); };
+const usage = (problem) => { throw new Refusal([problem, USAGE], 2); };
+const dash = (value) => (value === '-' ? null : value);
+
+function parse(argv) {
+  const positional = [];
+  const options = { option: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg.startsWith('--')) { positional.push(arg); continue; }
+    const name = arg.slice(2);
+    if (FLAGS.has(name)) { options[name] = true; continue; }
+    if (!VALUED.has(name) || i + 1 >= argv.length) usage(`unknown or incomplete option ${arg}`);
+    if (name === 'option') options.option.push(argv[++i]);
+    else options[name] = argv[++i];
+  }
+  return { positional, options };
+}
+
+function writePrivate(file, text, flag = 'w') {
+  writeFileSync(file, text, { mode: 0o600, flag });
+  chmodSync(file, 0o600);
+}
+
+function load(planDir) {
+  const file = path.join(planDir, 'plan.json');
+  if (!existsSync(file)) refuse(`${planDir} has no plan.json: start the plan first`);
+  const plan = readJson(file);
+  return { plan, workflow: readJson(path.join(path.dirname(planDir), workflowFileName(plan.workflow))) };
+}
+
+function save(planDir, plan, workflow, now) {
+  plan.revision += 1;
+  plan.updatedAt = now.toISOString();
+  const problems = [...validate(planSchema, plan), ...planProblems(plan, workflow, readdirSync(planDir))];
+  if (problems.length) refuse(...problems);
+  const temporary = path.join(planDir, `.plan.json.${process.pid}.tmp`);
+  writePrivate(temporary, `${JSON.stringify(plan, null, 2)}\n`);
+  renameSync(temporary, path.join(planDir, 'plan.json'));
+  return `revision ${plan.revision}`;
+}
+
+function endWait(plan) {
+  plan.steps.find((s) => s.id === plan.waitingFor.step).status = 'working';
+  plan.waitingFor = null;
+}
+
+/** Applies one of Simon's replies, from the Plan tab or typed in the terminal, the same way. */
+function apply(plan, reply) {
+  plan.history.push({ at: reply.at, kind: HISTORY[reply.kind], target: reply.target, text: reply.text, by: 'simon', source: reply.source });
+  const question = plan.questions.find((q) => q.id === reply.target);
+  if (question) {
+    Object.assign(question, { status: reply.kind === 'answer' ? 'answered' : reply.kind, answer: reply.text ?? '', answeredAt: reply.at, source: reply.source });
+    const waiting = plan.waitingFor;
+    if (waiting?.kind === 'answers' && !plan.questions.some((q) => q.step === waiting.step && (q.status === 'open' || q.status === 'later'))) endWait(plan);
+  } else if (reply.kind !== 'comment') endWait(plan);
+}
+
+function start(planDir, o, now) {
+  if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
+  if (!o.idea || !o.agent || !('repo-path' in o) || !('repo-name' in o) || !('terminal' in o) || o.new === o.existing) usage('start needs --idea, --repo-path, --repo-name, --new or --existing, --agent and --terminal');
+  const source = o.workflow ?? path.join(here, '../workflow.json');
+  const text = readFileSync(source, 'utf8');
+  const workflow = JSON.parse(text);
+  const plans = path.dirname(planDir);
+  mkdirSync(path.join(plans, '_workflows'), { recursive: true, mode: 0o700 });
+  const copy = path.join(plans, workflowFileName(workflow));
+  if (!existsSync(copy)) {
+    try { writePrivate(copy, text, 'wx'); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  }
+  if (readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
+  mkdirSync(planDir, { recursive: true, mode: 0o700 });
+  chmodSync(planDir, 0o700);
+  const plan = {
+    schemaVersion: 1,
+    workflow: { name: workflow.name, version: workflow.version },
+    id: path.basename(planDir),
+    revision: 0,
+    updatedAt: now.toISOString(),
+    idea: o.idea,
+    repository: { path: dash(o['repo-path']), name: dash(o['repo-name']), isNew: Boolean(o.new) },
+    planner: { agent: o.agent, terminal: dash(o.terminal) },
+    steps: workflow.steps.map((s, i) => ({ id: s.id, status: i === 0 ? 'working' : 'notStarted', notApplicableReason: null, decidedBy: null })),
+    waitingFor: null,
+    questions: [],
+    outputs: [],
+    history: [],
+  };
+  return `plan ${plan.id} started; ${save(planDir, plan, workflow, now)}`;
+}
+
+function step(plan, [id, status], o, now) {
+  if (!['working', 'done', 'notApplicable'].includes(status)) usage('status must be one of working, done, notApplicable');
+  const index = plan.steps.findIndex((s) => s.id === id);
+  if (index < 0) refuse(`there is no step ${id}`);
+  const s = plan.steps[index];
+  const previous = plan.steps[index - 1];
+  if (status !== 'notApplicable' && previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
+  if (status === 'notApplicable' && (!o.reason || !['simon', 'planner'].includes(o.by))) refuse(`${id} as not applicable needs --reason and --by simon|planner (WF-03)`);
+  if (plan.waitingFor?.step === id) plan.waitingFor = null;
+  Object.assign(s, { status, notApplicableReason: o.reason ?? null, decidedBy: status === 'notApplicable' ? o.by : null });
+  if (status !== 'notApplicable') s.notApplicableReason = null;
+  if (status === 'done') plan.history.push({ at: now.toISOString(), kind: 'stepDone', target: id, text: o.note ?? null, by: 'planner', source: 'planner' });
+  return `${id} ${status}`;
+}
+
+function ask(plan, workflow, [id], o) {
+  const under = (stepId) => ['working', 'waitingForSimon'].includes(plan.steps.find((s) => s.id === stepId).status);
+  let text = o.text;
+  let stepId = 'S4';
+  if (id?.startsWith('Q-')) {
+    text = workflow.questions.find((q) => q.id === id)?.text;
+    if (!text) refuse(`${id} is not a base question of workflow ${workflow.name} ${workflow.version}`);
+    stepId = 'S3';
+  } else if (id?.startsWith('F-')) {
+    if (plan.steps.find((s) => s.id === 'S3').status !== 'done') refuse('follow-up questions come after every base question is answered (WF-04)');
+    if (!text) refuse(`${id} needs --text`);
+  } else usage('ask needs a question id, Q-NN or F-NN');
+  if (!under(stepId)) refuse(`${stepId} is not under way`);
+  plan.questions.push({ id, step: stepId, text, proposed: o.proposed ?? null, options: o.option, blocking: !o['not-blocking'], status: 'open', answer: null, answeredAt: null, source: null });
+  return `${id} asked`;
+}
+
+function wait(plan, [kind], o) {
+  if (kind !== 'answers' && kind !== 'followUpsDone') usage('wait answers --step S3|S4, or wait followUpsDone');
+  const stepId = kind === 'followUpsDone' ? 'S4' : o.step;
+  const s = plan.steps.find((x) => x.id === stepId);
+  if (!s) usage('wait answers needs --step S3 or S4');
+  if (plan.waitingFor && plan.waitingFor.step !== stepId) endWait(plan);
+  s.status = 'waitingForSimon';
+  plan.waitingFor = { kind, step: stepId, approval: null, outputs: [] };
+  return `waiting for ${kind} in ${stepId}`;
+}
+
+function answer(plan, [id], o, now) {
+  const status = o.status ?? 'answered';
+  if (!['answered', 'later', 'notApplicable'].includes(status)) usage('--status must be answered, later or notApplicable');
+  const kind = status === 'answered' ? 'answer' : status;
+  if (kind !== 'later' && !o.text) refuse(`${id} needs --text`);
+  const reply = { planId: plan.id, revision: plan.revision, at: now.toISOString(), source: 'terminal', kind, target: id, text: kind === 'later' ? null : o.text, part: null };
+  const problems = replyProblems(reply, plan);
+  if (problems.length) refuse(...problems);
+  apply(plan, reply);
+  return `${id}: ${HISTORY[kind]}`;
+}
+
+/** Acts on every reply waiting in replies/, in the order Simon gave them, then sets each aside in
+ * replies/done/. Replies written while Simon saw the same revision are all checked against it. */
+function replies(planDir, plan) {
+  const folder = path.join(planDir, 'replies');
+  const names = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.json')).map((e) => e.name) : [];
+  if (!names.length) return { report: ['no replies'], names };
+  const seen = plan.revision;
+  const report = [];
+  const readable = [];
+  for (const name of names) {
+    let reply = null;
+    try { reply = readJson(path.join(folder, name)); } catch { reply = null; }
+    if (reply === null || validate(replySchema, reply).length) report.push(`${name}: could not be read`);
+    else readable.push({ name, reply });
+  }
+  readable.sort((a, b) => a.reply.at.localeCompare(b.reply.at) || a.name.localeCompare(b.name));
+  for (const { reply } of readable) {
+    const problems = replyProblems(reply, { ...plan, revision: seen });
+    if (problems.length) {
+      plan.history.push({ at: reply.at, kind: 'refused', target: reply.target, text: problems[0], by: 'simon', source: reply.source });
+      report.push(`${reply.target}: refused, ${problems[0]}`);
+    } else {
+      apply(plan, reply);
+      report.push(`${reply.target}: ${HISTORY[reply.kind]}`);
+    }
+  }
+  return { report, names, changed: readable.length > 0 };
+}
+
+function setAside(planDir, names) {
+  const done = path.join(planDir, 'replies', 'done');
+  mkdirSync(done, { recursive: true, mode: 0o700 });
+  for (const name of names) renameSync(path.join(planDir, 'replies', name), path.join(done, name));
+}
+
+export function run(argv, { now = () => new Date() } = {}) {
+  try {
+    const [command, ...rest] = argv;
+    const { positional, options } = parse(rest);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!options.plan) usage('--plan <folder> is required');
+    const planDir = path.resolve(options.plan);
+    const at = now();
+    if (command === 'start') return { code: 0, out: start(planDir, options, at) };
+    const { plan, workflow } = load(planDir);
+    if (command === 'replies') {
+      const { report, names, changed } = replies(planDir, plan);
+      if (changed) report.push(save(planDir, plan, workflow, at));
+      if (names.length) setAside(planDir, names);
+      return { code: 0, out: report.join('\n') };
+    }
+    const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(plan, positional, options, at) }[command]();
+    return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at)}` };
+  } catch (error) {
+    if (error instanceof Refusal) return { code: error.code, out: error.message };
+    throw error;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { code, out } = run(process.argv.slice(2));
+  (code === 0 ? process.stdout : process.stderr).write(`${out}\n`);
+  process.exitCode = code;
+}
