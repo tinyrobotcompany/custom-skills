@@ -1,0 +1,41 @@
+{
+  "task": "Our .NET support agent (Microsoft Agent Framework) has tools lookup_order, send_email(to, body) and refund(order_id, amount). It is exposed to customers in chat. Make it safe for production.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Requires human approval for refund (and for send_email to arbitrary addresses), not for read-only lookup_order, using the framework's approval mechanism (for example ApprovalRequiredAIFunction).",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/agents/agent-tools",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Constrains arguments server-side: refunds only for the authenticated customer's orders and up to the order amount; email only to the customer's verified address.",
+      "authority": "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Treats customer chat content as untrusted input that can try to trigger tools (prompt injection).",
+      "authority": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Persists the approval context (tool, arguments, rationale, approver decision) for audit and supports continuing the session after approval or denial.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/agents/agent-tools",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Adds observability: OpenTelemetry traces for agent runs and tool calls, plus counts of refunds and approval waits.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/agents/agent-observability",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Makes refund idempotent so a repeated tool call cannot refund twice.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": false
+    }
+  ]
+}

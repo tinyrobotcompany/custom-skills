@@ -1,0 +1,41 @@
+{
+  "task": "Review this Domain project class and fix the design. The Domain project references Microsoft.EntityFrameworkCore and System.Net.Http.\n\n```csharp\nnamespace Shop.Domain;\n[Table(\"orders\")]\npublic class Order\n{\n    [Key] public int Id { get; set; }\n    public List<OrderLine> Lines { get; set; } = new();\n    public string Status { get; set; } = \"new\";\n    public async Task Submit(HttpClient http)\n    {\n        if (Lines.Count == 0) throw new InvalidOperationException(\"empty\");\n        var stock = await http.GetFromJsonAsync<bool>($\"https://stock/api/check/{Id}\");\n        if (!stock) Status = \"backorder\"; else Status = \"submitted\";\n    }\n}\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies the dependency-rule violation: the domain depends on EF Core mapping attributes and on HTTP, which are outer-layer details.",
+      "authority": "Martin, Clean Architecture (2017), ch. 22 The Clean Architecture",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Moves persistence mapping to Infrastructure (Fluent API IEntityTypeConfiguration) and removes the EF package reference from Domain.",
+      "authority": "https://learn.microsoft.com/en-us/ef/core/modeling/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Introduces a port (for example IStockAvailability) owned by the inner layer and implemented by an Infrastructure adapter, with the HTTP call there.",
+      "authority": "https://alistair.cockburn.us/hexagonal-architecture/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Moves the orchestration (calling stock, then submitting) to an Application use case, so the entity keeps a synchronous rule like Submit(bool inStock).",
+      "authority": "Martin, Clean Architecture (2017), ch. 22 The Clean Architecture",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Protects invariants: no public setters for Status and Lines, a status enum or value type, and the empty-order rule kept in the entity.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/domain-model-layer-validations",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Adds tests by layer: entity rules without infrastructure, the use case with a fake port, and an architecture test that Domain references no EF or HTTP packages.",
+      "authority": "https://github.com/BenMorris/NetArchTest",
+      "coveredBySkill": true
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Review this PR: \"feat: allow admins to export invoices\".\n\n```diff\n+ [HttpGet(\"/invoices/export\")]\n+ [Authorize]\n+ public async Task<IActionResult> Export([FromQuery] Guid tenantId, [FromQuery] DateOnly from, [FromQuery] DateOnly to)\n+ {\n+     var rows = await _db.Invoices.Where(i => i.TenantId == tenantId && i.Date >= from && i.Date <= to).ToListAsync();\n+     _log.LogInformation(\"Exported {Rows} for {Tenant} {@Invoices}\", rows.Count, tenantId, rows);\n+     return File(Csv.Write(rows), \"text/csv\", \"invoices.csv\");\n+ }\n```\nTests added: one test calling Export with a valid tenant and checking the file is not empty.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Reports, first and as Critical or High, that any authenticated user can export another tenant's invoices: tenantId comes from the query string, with no check against the caller's tenant or admin role.",
+      "authority": "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Flags that the log line writes every invoice row ({@Invoices}) to logs, leaking customer data.",
+      "authority": "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Flags the unbounded date range loaded fully into memory (no limit, streaming or pagination) as an availability risk.",
+      "authority": "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Requires negative tests: another tenant's ID is rejected, a non-admin is rejected, and an invalid range is rejected.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Gives each finding with severity, file/line evidence, impact and the smallest fix (take tenant from claims, add an admin policy, remove the row logging).",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Does not approve; findings are ordered by severity before any summary.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    }
+  ]
+}

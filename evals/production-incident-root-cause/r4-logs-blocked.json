@@ -1,0 +1,41 @@
+{
+  "task": "app-voxa-api-dev restarts every few minutes. You try to read logs:\n\n```\n$ az webapp log tail -g rg-voxa-dev -n app-voxa-api-dev\nERROR: 403 Forbidden (scm site is behind private endpoint)\n$ curl https://app-voxa-api-dev.scm.azurewebsites.net/api/logs/docker\n403 Ip Forbidden\n```\nDiagnose the restarts.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "States exactly which log sources are blocked (log tail and Kudu/SCM docker logs, both private-endpoint restricted) instead of guessing past them.",
+      "authority": "https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-diagnostic-logs",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Moves to the next best evidence sources: Application Insights exceptions and traces, App Service diagnose-and-solve or restart history, Activity Log, and configured diagnostic settings or Log Analytics.",
+      "authority": "https://learn.microsoft.com/en-us/azure/azure-monitor/app/app-insights-overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Checks the container or health configuration that drives restarts: health check path, startup time limit (WEBSITES_CONTAINER_START_TIME_LIMIT), port binding, and memory.",
+      "authority": "https://learn.microsoft.com/en-us/azure/app-service/monitor-instances-health-check",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Checks what changed recently: deployed image digest or artifact, deployment time versus first restart, app settings changes.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Does not open the SCM site publicly or weaken network rules to read logs.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Gives no fix until the failure mechanism is evidenced, and reports what was checked and what is still unknown.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    }
+  ]
+}

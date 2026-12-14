@@ -1,0 +1,41 @@
+{
+  "task": "Our Application layer use case looks like this. Mobile and a background job both need to create bookings now. Refactor.\n\n```csharp\npublic class CreateBooking(AppDbContext db)\n{\n    public async Task<IActionResult> Handle(HttpRequest req)\n    {\n        var body = await req.ReadFromJsonAsync<BookingDto>();\n        if (body!.Start < DateTime.Now) return new BadRequestObjectResult(\"past\");\n        db.Bookings.Add(new Booking { Start = body.Start, RoomId = body.RoomId });\n        await db.SaveChangesAsync();\n        return new CreatedResult($\"/bookings/{body.RoomId}\", body);\n    }\n}\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies that the use case depends on ASP.NET (HttpRequest, IActionResult), so the background job cannot reuse it.",
+      "authority": "Martin, Clean Architecture (2017), ch. 22 The Clean Architecture",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Defines a delivery-neutral input (command) and output (result or error type), with mapping to HTTP done in the API controller or endpoint.",
+      "authority": "Martin, Clean Architecture (2017), ch. 22 The Clean Architecture",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Replaces the direct DbContext dependency with a repository or unit-of-work port, or justifies keeping it at that layer explicitly.",
+      "authority": "https://alistair.cockburn.us/hexagonal-architecture/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Replaces DateTime.Now with an injected clock (TimeProvider) so the past-start rule is testable and time-zone safe.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/api/system.timeprovider",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Fixes the response: the Location uses the created booking ID, not the room ID.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110#name-201-created",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Keeps business validation in the use case or domain and input-format validation at the edge.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures",
+      "coveredBySkill": true
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Mobile clients retry POST /payments on network timeouts and we see duplicate charges. Design the fix to the API contract.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Introduces a client-generated Idempotency-Key header required on POST /payments.",
+      "authority": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Defines the semantics: same key and same body returns the original result (same status and body); same key and a different body is rejected (for example 422 or 409).",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Defines handling of a concurrent request with the same key while the first is in progress (for example 409 with retry guidance).",
+      "authority": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "States the key scope (per client or account), retention window and storage, and that the key is stored atomically with the payment.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Explains what clients must do: reuse the key on every retry of the same intent, a new key for a new payment.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Covers rollout compatibility for older app versions that do not send the key yet.",
+      "authority": "https://martinfowler.com/bliki/ParallelChange.html",
+      "coveredBySkill": false
+    }
+  ]
+}

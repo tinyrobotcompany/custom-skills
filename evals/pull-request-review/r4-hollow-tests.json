@@ -1,0 +1,41 @@
+{
+  "task": "Review this PR. Title: \"fix: discount rounding (closes #91)\". Issue #91: \"A 10% discount on £19.95 shows £17.95 at checkout but the invoice says £17.96; it should be £17.96 (round half up, as on invoices).\" CI is green.\n\n```diff\n src/Pricing/Discount.cs\n-    public decimal Apply(decimal price) => price - price * _rate;\n+    public decimal Apply(decimal price) => Math.Round(price - price * _rate, 2);\n tests/Pricing/DiscountTests.cs\n+    [Fact]\n+    public void Apply_rounds_to_pennies()\n+    {\n+        var d = new Discount(0.10m);\n+        var expected = Math.Round(19.95m - 19.95m * 0.10m, 2);\n+        Assert.Equal(expected, d.Apply(19.95m));\n+    }\n+    [Fact]\n+    public void Apply_matches_invoice_example() => Assert.Equal(17.96m, new Discount(0.10m).Apply(19.95m), 1);\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Finds that Math.Round(x, 2) uses banker's rounding (MidpointRounding.ToEven) by default, so 17.955 becomes 17.96 here but other midpoints round to even; the fix needs MidpointRounding.AwayFromZero to match round-half-up invoices.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/api/system.math.round",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Finds that the first test computes its expected value with the same expression as the implementation, so it is a tautology that cannot fail.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Finds that Assert.Equal(17.96m, actual, 1) compares to 1 decimal place, so it passes for 17.95 too and cannot detect the bug.",
+      "authority": "https://api.xunit.net/v2/Xunit.Assert.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Concludes that green CI does not show #91 is fixed and asks for regression tests with literal expected values, including a midpoint that rounds differently under ToEven (for example a value ending in .xx5 with an even preceding digit).",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Asks whether checkout and invoices now share one rounding function, since the bug is a mismatch between the two.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Rates the ineffective regression tests as blocking for a bug-fix PR, with severity and a concrete test to add.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    }
+  ]
+}
