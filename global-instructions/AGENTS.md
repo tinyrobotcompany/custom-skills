@@ -2,7 +2,7 @@
 
 These instructions apply to every repository Simon works in, for every coding agent (Codex, Claude, Copilot). A repository's own `AGENTS.md` / `CLAUDE.md`, `docs/engineering-guidelines.md`, `docs/REPOSITORY_GUARDRAILS.md` or README **refines** these rules for that repo. **If a repo-local rule conflicts with this file, stop and show Simon both rules. Simon gives the final OK on which applies. Do not resolve the conflict yourself.** Work not affected by the conflict may continue.
 
-This file is maintained in `simonholmes001/custom-skills` (`global-instructions/AGENTS.md`) and linked into `~/.codex/AGENTS.md` by `scripts/sync-local.sh`. Change it there through a PR, never in place.
+This file is maintained in `tinyrobotcompany/custom-skills` (`global-instructions/AGENTS.md`) and linked into `~/.codex/AGENTS.md` by `scripts/sync-local.sh`. Change it there through a PR, never in place.
 
 Reference implementations (read these before inventing anything). Copy the patterns these rules describe, not deviations that predate them:
 
@@ -14,7 +14,7 @@ Reference implementations (read these before inventing anything). Copy the patte
 | Hook → single shared validation command (the standard) | `tinyrobotcompany/Waveform_One` (`.githooks/pre-commit` → `scripts/test.sh`) |
 | Firmware + path-triggered Bicep deploy, required-checks ruleset, security audit | `tinyrobotcompany/Tempo` (its GitHub Environment, `westeurope` region and Python tooling are legacy exceptions, not patterns) |
 | Firmware/hardware repo controls | `tinyrobotcompany/Pico_Pie` |
-| Skills catalog and these instructions | `simonholmes001/custom-skills` |
+| Skills catalog and these instructions | `tinyrobotcompany/custom-skills` |
 
 ---
 
