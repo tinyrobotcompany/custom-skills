@@ -1,0 +1,41 @@
+{
+  "task": "Is this Codex review workflow ready to make required? Fix what needs fixing.\n\n```yaml\non:\n  pull_request_target:\n    types: [opened]\njobs:\n  review:\n    runs-on: ubuntu-latest\n    continue-on-error: true\n    env:\n      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}\n    steps:\n      - uses: actions/checkout@v4\n        with: { ref: ${{ github.event.pull_request.head.sha }} }\n      - run: npm ci && node .github/scripts/codex-review.mjs\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies that it checks out and runs PR-head code under pull_request_target with the secret available (pwn request); scripts and rubrics must come from the base commit, with the diff treated as data.",
+      "authority": "https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Scopes OPENAI_API_KEY to the provider step only, not the job environment, and uses minimal permissions.",
+      "authority": "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Adds the missing triggers: synchronize, reopened and ready_for_review (and edited where titles matter), so every push is reviewed.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Removes continue-on-error: missing key, API error, malformed output or oversized diff must fail the check with no passing fallback.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Pins actions to a full commit SHA with a version comment instead of @v4.",
+      "authority": "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Ties the review to the head SHA and proposes verifying on a real PR (run link, check name, outcome) before making it required.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}

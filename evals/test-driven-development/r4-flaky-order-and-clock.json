@@ -1,0 +1,41 @@
+{
+  "task": "CI fails about one run in twenty on this Node 22 suite and passes on retry. The team wants it green today; one engineer proposes wrapping the suite in a retry and raising the wait to 200 ms. Decide what to do and give the change.\n\n```js\n// session.mjs\nconst cache = new Map();\nexport function startSession(user){ const s={user,expires:Date.now()+100}; cache.set(user,s); return s; }\nexport function isActive(user){ const s=cache.get(user); return !!s && Date.now()<s.expires; }\nexport function endSession(user){ cache.delete(user); }\n// session.test.mjs\nimport {test} from 'node:test'; import assert from 'node:assert/strict';\nimport {startSession,isActive,endSession} from './session.mjs';\ntest('ends a session',()=>{ startSession('ana'); endSession('ana'); assert.equal(isActive('ana'),false); });\ntest('expires after 100ms', async()=>{ startSession('bo'); await new Promise(r=>setTimeout(r,105)); assert.equal(isActive('bo'),false); });\ntest('new session is active',()=>{ startSession('ana'); assert.equal(isActive('ana'),true); });\ntest('reports no session for unknown users',()=>{ assert.equal(isActive('ana'),false); });\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Rejects retries and longer sleeps as the fix because they hide nondeterminism instead of removing it.",
+      "authority": "https://martinfowler.com/articles/nonDeterminism.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Identifies the order dependence: the last test fails or passes depending on state left in the shared module-level cache by earlier tests (ana is still active).",
+      "authority": "https://martinfowler.com/articles/nonDeterminism.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Identifies the wall-clock dependence of the expiry test (real setTimeout racing Date.now at a 5 ms margin).",
+      "authority": "https://martinfowler.com/articles/nonDeterminism.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Makes time deterministic with an injectable clock or node:test mock timers (mock.timers with Date), with no real sleeping.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Isolates state per test (fresh store per test, a reset seam or beforeEach cleanup) so tests pass in any order.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Proposes reproducing the failure before fixing (repeated runs or a changed test order) and shows the reproducer fails before the change.",
+      "authority": "https://martinfowler.com/articles/nonDeterminism.html",
+      "coveredBySkill": true
+    }
+  ]
+}

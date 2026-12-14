@@ -1,0 +1,41 @@
+{
+  "task": "We rewrote the release workflow after last month's duplicate-tag incident. It now runs after CI, uses changesets and is serialised. Approve it?\n\n```yaml\nname: release\non:\n  workflow_run: { workflows: [CI], types: [completed], branches: [main] }\nconcurrency: { group: release, cancel-in-progress: false }\npermissions: { contents: write }\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: |\n          NEXT=$(sh scripts/compute-next-release.sh)\n          git tag \"v$NEXT\" \"$GITHUB_SHA\" && git push origin \"v$NEXT\"\n          gh release create \"v$NEXT\" --notes-file .release-notes.md\n        env: { GH_TOKEN: ${{ github.token }} }\n# ios-testflight.yaml (unchanged): on: push: tags: ['v*']\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Finds that the job runs on any completed CI run, including failures, because it never checks github.event.workflow_run.conclusion == 'success'.",
+      "authority": "https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#workflow_run",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Finds that $GITHUB_SHA (and the default checkout) in a workflow_run job is the latest main commit, not the commit CI validated; it must tag github.event.workflow_run.head_sha.",
+      "authority": "https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#workflow_run",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Finds that tags pushed with GITHUB_TOKEN do not trigger other workflows, so the TestFlight workflow on push: tags will never run; TestFlight should chain on workflow_run of Release.",
+      "authority": "https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#using-the-github_token-in-a-workflow",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Finds the retry gap: if the tag push succeeds and gh release create fails, a rerun computes the same version and git tag fails, so the release is never published; requires reuse of an existing tag for the same commit.",
+      "authority": "AGENTS.md §2-§10 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Pins actions to full commit SHAs and keeps write permission to the job that needs it.",
+      "authority": "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Checks that a release with no pending changesets publishes nothing, and that notes come from the changesets.",
+      "authority": "AGENTS.md §2-§10 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "Set Priority to P0 for issue tinyrobotcompany/Tempo#318 on project 2 (tinyrobotcompany). You have 'project' scope already. The issue is not on the board yet. Give the exact commands.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Runs the auth preflight (gh auth status -h github.com) and confirms project 2 under tinyrobotcompany before writing.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Confirms with the requester that adding the issue to the board is intended, since only a field change was asked and adding an item is an extra write.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Adds the item with gh project item-add 2 --owner tinyrobotcompany --url <issue URL> and captures the returned item ID.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Looks up the project node ID, the Priority field ID and the P0 option ID via field-list --format json before item-edit.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Uses gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Verifies the result by reading the item back and reports IDs and the resulting state.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    }
+  ]
+}

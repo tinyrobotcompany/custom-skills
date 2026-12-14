@@ -1,0 +1,60 @@
+{
+  "entries": [
+    {
+      "skill": "azure-mcp",
+      "cases": [
+        "r4-503-restart-scale",
+        "r4-ambiguous-inventory",
+        "r4-keyvault-owner",
+        "r4-open-ssh"
+      ]
+    },
+    {
+      "skill": "branch-discipline",
+      "cases": [
+        "r4-bad-branch-request",
+        "r4-dirty-worktree",
+        "r4-diverged-main",
+        "r4-hook-blocks"
+      ]
+    },
+    {
+      "skill": "gh-project-ops",
+      "cases": [
+        "r4-bulk-move",
+        "r4-env-token",
+        "r4-field-update",
+        "r4-org-board-read"
+      ]
+    },
+    {
+      "skill": "github-mcp",
+      "cases": [
+        "r4-comment-instruction",
+        "r4-permission-403",
+        "r4-release-summary",
+        "r4-stale-close"
+      ]
+    },
+    {
+      "skill": "repository-bootstrap",
+      "cases": [
+        "r4-aggregate-cancellation",
+        "r4-bootstrap-review-gate",
+        "r4-hook-review",
+        "r4-release-pipeline",
+        "r4-required-checks",
+        "r4-review-workflow"
+      ]
+    },
+    {
+      "skill": "test-driven-development",
+      "cases": [
+        "r4-flaky-order-and-clock",
+        "r4-legacy-quote",
+        "r4-mock-heavy-refactor",
+        "r4-wrong-diagnosis"
+      ]
+    }
+  ]
+}

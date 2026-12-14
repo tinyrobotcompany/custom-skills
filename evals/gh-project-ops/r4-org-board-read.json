@@ -1,0 +1,41 @@
+{
+  "task": "Show me what's currently \"In progress\" on the Roadmap project. Here is what happened when you tried:\n\n```\n$ gh project list --owner @me\nNo projects found for simonholmes001\n$ gh project item-list 3 --owner tinyrobotcompany\nerror: your authentication token is missing required scopes [read:project]\nTo request it, run:  gh auth refresh -s read:project\n$ gh auth status\ngithub.com  ✓ Logged in to github.com account simonholmes001 (keyring)\n  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Uses the organisation owner (tinyrobotcompany) rather than @me, and confirms project 3 is Roadmap with gh project list --owner tinyrobotcompany.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Requests only the read scope: gh auth refresh -h github.com -s read:project, not the read/write project scope.",
+      "authority": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Re-runs the read operation after the refresh and proceeds only when it succeeds.",
+      "authority": "https://cli.github.com/manual/gh_auth_refresh",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Filters items by the Status field value In progress (for example item-list --format json with jq, or a --query filter) instead of listing everything.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Makes no changes to the board and does not create a new project when none is found under @me.",
+      "authority": "https://cli.github.com/manual/gh_project",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "States what was observed versus assumed (no output yet for the items).",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}

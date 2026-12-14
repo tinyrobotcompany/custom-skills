@@ -1,0 +1,41 @@
+{
+  "task": "Please add the new ios job to our aggregate gate, keeping the same pattern. Current ci.yaml (abridged):\n\n```yaml\non:\n  push: { branches: ['feat/**', 'fix/**', main] }\n  pull_request: { branches: [main] }\njobs:\n  changes: { runs-on: ubuntu-latest, outputs: { backend: ${{ steps.f.outputs.backend }} }, steps: [ ... paths-filter id f ... ] }\n  backend:\n    needs: changes\n    if: needs.changes.outputs.backend == 'true'\n    ...\n  ci-required:\n    name: CI Required\n    needs: [changes, backend]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: test \"${{ needs.backend.result }}\" != \"failure\"\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Finds that the gate passes when backend is cancelled, or skipped because changes failed, since it only rejects \"failure\"; requires success, or skipped only when the component was deliberately unselected.",
+      "authority": "https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/accessing-contextual-information-about-workflow-runs#needs-context",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Requires the gate to fail when the changes job itself fails or is cancelled, since then nothing is selected and everything looks skipped.",
+      "authority": "https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/accessing-contextual-information-about-workflow-runs#needs-context",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Finds that push to a feature branch and pull_request both publish \"CI Required\" on the same head, giving duplicate check names; fixes the triggers.",
+      "authority": "AGENTS.md §2-§10 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Folds change detection into a step of the job that uses it, instead of a separate changes job that adds a visible check.",
+      "authority": "AGENTS.md §2-§10 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Adds ios with the corrected rule (selected and success, or unselected), and selects conservatively when paths cannot be classified.",
+      "authority": "AGENTS.md §2-§10 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Adds tests of the gate logic for success, failure, cancelled, skipped-unselected and skipped-unexpected outcomes.",
+      "authority": "AGENTS.md §2-§10 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}
