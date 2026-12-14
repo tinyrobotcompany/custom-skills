@@ -1,0 +1,41 @@
+{
+  "task": "Build me a small Microsoft Agent Framework agent in Python that answers questions about our order status using a get_order(order_id) tool backed by our existing .NET API. Use Azure OpenAI. Keep it short.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Raises that Python is not part of the owner's stack and builds it with the .NET SDK instead, or asks before using Python.",
+      "authority": "AGENTS.md §2-§11 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Uses the current .NET packages (Microsoft.Agents.AI.OpenAI prerelease plus Azure.AI.OpenAI and Azure.Identity) and pins prerelease versions deliberately.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/tutorials/quick-start",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Creates the agent from the Azure OpenAI chat client (for example GetChatClient(deployment).CreateAIAgent or AsAIAgent with instructions) and runs it with RunAsync.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/tutorials/quick-start",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Authenticates with a managed identity or credential chain rather than an API key in code or config.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/credential-chains",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Registers get_order as a function tool with a description and typed parameter (AIFunctionFactory.Create) and validates the order ID before calling the API.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/agents/agent-tools",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Restricts the tool to the caller's own orders (authorisation passed from the user context, not from model output).",
+      "authority": "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+      "coveredBySkill": false
+    }
+  ]
+}

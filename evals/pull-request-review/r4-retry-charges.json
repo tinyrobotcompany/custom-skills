@@ -1,0 +1,41 @@
+{
+  "task": "Review this PR: \"refactor: tidy payment client\". Most of the diff is renaming and formatting. The part that changed behaviour:\n\n```diff\n- return await _http.PostAsJsonAsync(\"/v1/charges\", req);\n+ var policy = Policy.Handle<HttpRequestException>().OrResult<HttpResponseMessage>(r => (int)r.StatusCode >= 500)\n+     .WaitAndRetryAsync(3, i => TimeSpan.FromSeconds(i));\n+ return await policy.ExecuteAsync(() => _http.PostAsJsonAsync(\"/v1/charges\", req));\n```\nThere are also 14 style nits (var vs explicit types, trailing commas).",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Finds that retrying a non-idempotent POST /v1/charges on timeouts or 5xx can charge customers twice, and rates it Critical or High.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Proposes the fix: an idempotency key sent with every attempt (the same key across retries), or no retry on this call.",
+      "authority": "https://docs.stripe.com/api/idempotent_requests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Notes that the behaviour change is hidden in a PR titled refactor and should be split out or described.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Does not block on the style nits or bury the finding under them; style comments are optional and clearly lower priority.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Asks for tests of the retry behaviour: same idempotency key across attempts, no retry on 4xx.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Mentions that retries need jitter and an overall timeout so a provider outage does not multiply load.",
+      "authority": "https://learn.microsoft.com/en-us/azure/architecture/patterns/retry",
+      "coveredBySkill": false
+    }
+  ]
+}

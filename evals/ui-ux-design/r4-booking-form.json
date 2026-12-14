@@ -1,0 +1,41 @@
+{
+  "task": "Review and fix this booking form (Next.js). Users on mobile abandon it at a high rate.\n\n```tsx\n<form onSubmit={submit}>\n  <input placeholder=\"Name\" value={name} onChange={e=>setName(e.target.value)} />\n  <input placeholder=\"Phone (+44...)\" type=\"text\" value={phone} onChange={e=>setPhone(e.target.value)} />\n  <input placeholder=\"Date DD/MM/YYYY\" value={date} onChange={e=>setDate(e.target.value)} />\n  {errors.phone && <span style={{color:'red'}}>Invalid</span>}\n  <div onClick={submit} className=\"btn\" style={{opacity: valid ? 1 : .4}}>Submit</div>\n</form>\n```\nsubmit() calls the API, which takes 2-4 s, and then navigates.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Replaces placeholder-only fields with visible, programmatically associated labels.",
+      "authority": "https://www.w3.org/WAI/tutorials/forms/labels/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Uses suitable input types and autocomplete (type=\"tel\", autocomplete=\"tel\" and \"name\", a native date input or picker) and accepts the formats people type.",
+      "authority": "https://www.w3.org/TR/WCAG22/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Makes errors specific and fixable, not colour-only: says what is wrong and how to fix it, linked with aria-describedby and announced.",
+      "authority": "https://www.w3.org/TR/WCAG22/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Replaces the clickable div with a real button (keyboard and screen-reader operable), labelled by its action (for example \"Book appointment\"), and explains why it is unavailable rather than only fading it.",
+      "authority": "https://www.w3.org/TR/WCAG22/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Shows progress during the 2-4 s submit and prevents double submission.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Proposes measuring the change (completion rate, errors per field) against the abandonment problem.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    }
+  ]
+}

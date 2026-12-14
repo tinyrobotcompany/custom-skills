@@ -1,0 +1,41 @@
+{
+  "task": "Review this PR. The app runs 3 instances with rolling deploys; the migration runs at the start of the pipeline.\n\n```diff\n migrations/20261214_rename_email.sql\n+ ALTER TABLE users RENAME COLUMN email TO email_address;\n+ ALTER TABLE users ALTER COLUMN email_address SET NOT NULL;\n src/UserRepository.cs\n- cmd.CommandText = \"SELECT id, email FROM users WHERE id = @id\";\n+ cmd.CommandText = \"SELECT id, email_address FROM users WHERE id = @id\";\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Identifies that old instances still query email during the rolling deploy and will fail once the rename runs: the change is not backward compatible.",
+      "authority": "https://martinfowler.com/bliki/ParallelChange.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Proposes expand/contract (parallel change): add the new column, dual-write/backfill, switch reads, then drop the old column in a later release.",
+      "authority": "https://martinfowler.com/bliki/ParallelChange.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Flags that SET NOT NULL can fail on existing null rows and may take a long lock on a large table.",
+      "authority": "https://www.postgresql.org/docs/current/sql-altertable.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Asks for a rollback plan: the rename cannot be undone by redeploying the previous app version.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Rates the rollout breakage High or Critical with concrete impact (errors during deploy).",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Requests a test or check that runs the previous app version against the migrated schema.",
+      "authority": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+      "coveredBySkill": true
+    }
+  ]
+}

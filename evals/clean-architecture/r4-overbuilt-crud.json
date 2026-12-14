@@ -1,0 +1,41 @@
+{
+  "task": "A small internal admin tool stores a list of feature flags (name, enabled, description) for 5 engineers. The current design has Domain, Application, Infrastructure and Api projects, 12 interfaces each with one implementation, a mediator, AutoMapper profiles and DTOs per layer. Changes take a day. The team asks whether to add CQRS and a separate read model next. Advise.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Recommends against adding CQRS and a separate read model: there is no read/write asymmetry or scale need to justify it.",
+      "authority": "https://martinfowler.com/bliki/CQRS.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Recognises the current design is over-engineered for the problem and recommends simplifying (fewer projects, removing single-implementation interfaces without a seam need, dropping the mediator and mapping layers).",
+      "authority": "https://martinfowler.com/bliki/Yagni.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Keeps the boundaries that still pay: for example a port for anything external that needs faking in tests.",
+      "authority": "https://alistair.cockburn.us/hexagonal-architecture/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Proposes an incremental simplification with tests protecting behaviour, not a rewrite.",
+      "authority": "https://martinfowler.com/bliki/StranglerFigApplication.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "States the criteria that would justify more structure later (domain rules growing, more consumers, scale).",
+      "authority": "https://martinfowler.com/bliki/Yagni.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Suggests recording the decision in an ADR.",
+      "authority": "https://adr.github.io/",
+      "coveredBySkill": true
+    }
+  ]
+}

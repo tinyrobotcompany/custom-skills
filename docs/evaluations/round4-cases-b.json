@@ -1,0 +1,59 @@
+{
+  "entries": [
+    {
+      "skill": "api-design",
+      "cases": [
+        "r4-breaking-field",
+        "r4-duplicate-payments",
+        "r4-error-model",
+        "r4-feed-pagination"
+      ]
+    },
+    {
+      "skill": "clean-architecture",
+      "cases": [
+        "r4-arch-tests",
+        "r4-entity-leaks",
+        "r4-overbuilt-crud",
+        "r4-usecase-http"
+      ]
+    },
+    {
+      "skill": "microsoft-agent-framework",
+      "cases": [
+        "r4-agent-or-workflow",
+        "r4-python-request",
+        "r4-runaway-loop",
+        "r4-tool-approvals"
+      ]
+    },
+    {
+      "skill": "production-incident-root-cause",
+      "cases": [
+        "r4-guard-blocks",
+        "r4-logs-blocked",
+        "r4-replacement-path",
+        "r4-rerun-request"
+      ]
+    },
+    {
+      "skill": "pull-request-review",
+      "cases": [
+        "r4-hollow-tests",
+        "r4-migration-rollout",
+        "r4-retry-charges",
+        "r4-tenant-bypass"
+      ]
+    },
+    {
+      "skill": "ui-ux-design",
+      "cases": [
+        "r4-booking-form",
+        "r4-danger-and-permission",
+        "r4-filter-dashboard",
+        "r4-swiftui-settings",
+        "r4-vague-request"
+      ]
+    }
+  ]
+}
