@@ -72,6 +72,8 @@ const alive = (pid) => {
  * process that has died is taken over. Returns the function that releases it. */
 function lock(planDir) {
   const file = path.join(planDir, '.plan.lock');
+  const existing = lstatSync(file, { throwIfNoEntry: false });
+  if (existing && !existing.isFile()) refuse(`${file} is not a lock file: remove it if no plan-state command is running`);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       writePrivate(file, String(process.pid), 'wx');
@@ -130,6 +132,7 @@ function save(planDir, plan, workflow, now) {
   if (problems.length) refuse(...problems);
   const text = `${JSON.stringify(plan, null, 2)}\n`;
   if (Buffer.byteLength(text) > LIMITS.planFile) refuse(`plan.json would be over ${LIMITS.planFile} bytes`);
+  expect(planDir, 'folder');
   const temporary = path.join(planDir, `.plan.json.${randomBytes(6).toString('hex')}.tmp`);
   writePrivate(temporary, text, 'wx');
   renameSync(temporary, file);
@@ -187,6 +190,7 @@ function start(planDir, o, now) {
     if (readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
   }
   mkdirSync(planDir, { recursive: true, mode: 0o700 });
+  expect(planDir, 'folder');
   chmodSync(planDir, 0o700);
   const release = lock(planDir);
   try {
@@ -290,8 +294,12 @@ function replies(planDir, plan) {
 
 function setAside(planDir, names) {
   const done = path.join(planDir, 'replies', 'done');
-  mkdirSync(done, { recursive: true, mode: 0o700 });
-  for (const name of names) renameSync(path.join(planDir, 'replies', name), path.join(done, name));
+  expect(path.dirname(done), 'folder');
+  if (!expect(done, 'folder')) mkdirSync(done, { mode: 0o700 });
+  for (const name of names) {
+    expect(done, 'folder');
+    renameSync(path.join(planDir, 'replies', name), path.join(done, name));
+  }
 }
 
 /** Internals the tests drive directly, to simulate two commands overlapping. */

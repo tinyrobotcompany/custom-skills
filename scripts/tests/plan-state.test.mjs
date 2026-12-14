@@ -396,3 +396,13 @@ test('a command waits for no one: while another holds the plan it is refused, an
   ok(sb(planDir, 'ask', 'Q-01'));
   assert.equal(existsSync(lockFile), false, 'the lock is released');
 });
+
+test('a lock that is not a file with a process number is refused with what to do, not a crash', () => {
+  const planDir = inS3();
+  const lockFile = path.join(planDir, '.plan.lock');
+  mkdirSync(lockFile);
+  refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock is not a lock file: remove it if no plan-state command is running/);
+  rmSync(lockFile, { recursive: true });
+  writeFileSync(lockFile, 'garbage');
+  ok(sb(planDir, 'ask', 'Q-01'));
+});

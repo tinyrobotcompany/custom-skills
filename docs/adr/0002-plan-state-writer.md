@@ -28,6 +28,10 @@ at a time works on a plan: it holds an exclusive lock file (`.plan.lock`) from r
 second command is refused and run again; a lock left by a process that has died is taken over. Just
 before writing, the script also checks that `plan.json` still has the revision it read, which catches an
 edit made meanwhile by the planner's file tools, so no change is silently lost.
+These checks guard against mistakes and against the planner's own tools, which can write files in the
+plan folder but cannot make links. Each folder is checked again right before it is written to. They do
+not guard against another program running as the same user, which could swap a folder for a link
+between a check and a write, but could equally write anywhere the user can without this script.
 A reply already recorded in `history` is only set aside when seen again, so a retry after a failed move
 is clean.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
