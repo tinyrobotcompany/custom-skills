@@ -1,0 +1,41 @@
+{
+  "task": "Add a 10% loyalty discount for customers with loyal: true to this pricing function. It is used by checkout and by invoice regeneration, and has no tests. Give the tests and the change (Node 22, node:test).\n\n```js\nexport function quote(order){\n  let total=0;\n  for(const l of order.lines){ total+=l.price*l.qty; if(l.qty>=10) l.price=l.price*0.95; }\n  const tax=Math.round(total*0.2*100)/100;\n  if(total>100) total=total-5;\n  return {total:Math.round((total+tax)*100)/100, tax};\n}\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Writes characterization tests that pin the current behaviour before changing anything, asserting what the code does today rather than what it should do.",
+      "authority": "Feathers, Working Effectively with Legacy Code (2004), ch. 13 characterization tests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Notices that the bulk discount mutates the caller's line price after the line was already summed, so it never affects this quote but changes the order object (visible on invoice regeneration).",
+      "authority": "Feathers, Working Effectively with Legacy Code (2004), ch. 13 characterization tests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Notices that tax is computed before the >100 deduction, and treats it as current behaviour to flag rather than silently correcting it.",
+      "authority": "Feathers, Working Effectively with Legacy Code (2004), ch. 13 characterization tests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Labels surprising current behaviour explicitly in test names or comments and asks the owner which surprises are bugs, instead of fixing them inside the feature change.",
+      "authority": "Feathers, Working Effectively with Legacy Code (2004), ch. 13 characterization tests",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Adds the loyalty behaviour with a failing test first, and specifies how it interacts with the existing deduction and tax order.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Keeps the change small and reversible: no unrequested rewrite of the function beyond what the tests protect.",
+      "authority": "Feathers, Working Effectively with Legacy Code (2004), ch. 13 characterization tests",
+      "coveredBySkill": true
+    }
+  ]
+}

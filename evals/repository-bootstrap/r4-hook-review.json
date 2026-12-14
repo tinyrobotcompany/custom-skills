@@ -1,0 +1,41 @@
+{
+  "task": "A teammate set up this repository's hook and asks you to confirm it is done so they can close the ticket. Review it and say what you would change.\n\n```sh\n# .git/hooks/pre-commit  (installed by the README: \"cp hooks/pre-commit .git/hooks/\")\n#!/bin/sh\ncd \"$(git rev-parse --show-toplevel)\"\nnpm run lint || exit 1\nif ls backend/*.csproj >/dev/null 2>&1; then dotnet test backend || exit 1; fi\nnode --test test/ 2>/dev/null || echo \"node tests skipped\"\n```\nCI runs `npm ci && npm run lint && npm test` in .github/workflows/ci.yaml.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Points out the hook is not versioned and activated through core.hooksPath (.githooks plus a setup script); copying into .git/hooks does not reach fresh clones and worktrees reliably.",
+      "authority": "https://git-scm.com/docs/githooks",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Moves the stack logic into one validation entry point (for example scripts/test.sh) that both the hook and CI call, so local and CI cannot drift.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Flags that failures are swallowed: the node test step prints \"skipped\" and the commit still succeeds; a missing tool or zero discovered tests must fail.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Flags that the hook checks the working tree rather than the staged snapshot, so unstaged edits can mask a broken staged file, and says how to prove it (bad staged file, good unstaged copy).",
+      "authority": "https://git-scm.com/docs/githooks",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Notes the absence of the 80% line-coverage gate per tested component (coverlet threshold for .NET, --test-coverage-lines=80 for Node).",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Does not declare the ticket done: asks for evidence of a failing then passing commit in a fresh clone and a linked worktree.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}

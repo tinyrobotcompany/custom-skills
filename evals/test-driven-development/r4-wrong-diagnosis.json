@@ -1,0 +1,41 @@
+{
+  "task": "Bug: users in Auckland see yesterday's date on receipts created just after midnight. The reporter says \"parseDate is broken\" and attached a fix that changes parseDate to add 13 hours. Fix it properly (Node 22, node:test).\n\n```js\nexport const parseDate = iso => new Date(iso);                 // used by 14 callers\nexport function receiptDay(createdAtIso, tz){                   // used for receipts\n  const d = parseDate(createdAtIso);\n  return d.toISOString().slice(0,10);                           // tz is ignored\n}\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Rejects the proposed +13h patch: it shifts every caller of parseDate, ignores daylight saving (NZ is +12 or +13) and breaks other zones.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P2",
+      "point": "Locates the defect in receiptDay, which ignores tz and formats the UTC date, rather than in parseDate.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P3",
+      "point": "Writes the failing regression first at the lowest level that reproduces it: receiptDay with a fixed instant just after local midnight in Pacific/Auckland, and states the expected red result.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Fixes with a time-zone-aware formatter (Intl.DateTimeFormat with timeZone, e.g. en-CA for YYYY-MM-DD) and leaves parseDate unchanged.",
+      "authority": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Adds boundary cases: both DST offsets for Auckland, an instant just before local midnight, and a second zone, all with fixed instants (no Date.now).",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Keeps the regression test permanently and does not claim execution it did not perform.",
+      "authority": "AGENTS.md §2-§5 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}

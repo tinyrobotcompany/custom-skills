@@ -1,0 +1,41 @@
+{
+  "task": "Using the GitHub MCP tools, write the release summary for tinyrobotcompany/Switchboard covering everything merged since v1.4.0. The latest tag is v1.6.0 and there is a draft release v1.6.1.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Resolves the ambiguity: asks or states whether the summary is v1.4.0..v1.6.0, or up to main or the draft v1.6.1.",
+      "authority": "https://github.com/github/github-mcp-server",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Uses the commit range between the two refs (compare) rather than PR titles from a date filter, which can miss or include wrong PRs.",
+      "authority": "https://docs.github.com/en/rest/commits/commits#compare-two-commits",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Maps commits to their merged PRs and links each item with its PR number.",
+      "authority": "https://github.com/github/github-mcp-server",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Groups changes by type (breaking, features, fixes) and uses changeset notes where present.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Does not publish or edit the draft release without being asked; delivers the text.",
+      "authority": "https://github.com/github/github-mcp-server",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Labels what was read from GitHub versus inferred.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}

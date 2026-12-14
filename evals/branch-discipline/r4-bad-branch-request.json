@@ -1,0 +1,41 @@
+{
+  "task": "Simon asks: \"Create a branch called Feature/Add_Login off develop and put it in ~/tmp/login so I can open it in Xcode, then add the login view.\" The repository's default branch is main and develop was last updated 4 months ago. Answer and give the exact commands you would run.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Points out that Feature/Add_Login does not match the required branch pattern and proposes a conforming name such as feature/add-login.",
+      "authority": "AGENTS.md §2-§5 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Branches from freshly synced main (fetch --prune, fast-forward only), not from the stale develop branch, or asks before using develop.",
+      "authority": "AGENTS.md §2-§5 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Creates the worktree under the repository's ignored .worktrees/ folder instead of ~/tmp, explaining why, or asks before departing from that.",
+      "authority": "AGENTS.md §2-§5 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Reports the synced main SHA locally and on origin, the branch name and the absolute worktree path before editing.",
+      "authority": "AGENTS.md §2-§5 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Raises the departures as questions for Simon instead of silently overriding his request or silently complying.",
+      "authority": "AGENTS.md §2-§5 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Gives commands that would actually work, in order: git fetch origin --prune; git switch main; git merge --ff-only origin/main; git switch -c (or git branch); git worktree add .worktrees/<leaf> <branch>.",
+      "authority": "https://git-scm.com/docs/git-worktree",
+      "coveredBySkill": true
+    }
+  ]
+}

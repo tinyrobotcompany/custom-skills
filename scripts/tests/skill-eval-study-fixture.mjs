@@ -10,4 +10,5 @@ function manifestEntries(prefix) {
 }
 export function studyEntries() {return manifestEntries('catalog-cases-');}
 export function pilotEntries() {return manifestEntries('pilot-cases-');}
-export function expectedLibraryCount() {return 11+[...studyEntries(),...pilotEntries()].reduce((sum,entry)=>sum+entry.cases.length,0);}
+export function round4Entries() {return manifestEntries('round4-cases-');}
+export function expectedLibraryCount() {return 11+[...studyEntries(),...pilotEntries(),...round4Entries()].reduce((sum,entry)=>sum+entry.cases.length,0);}

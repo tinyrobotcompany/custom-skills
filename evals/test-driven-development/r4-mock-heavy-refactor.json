@@ -1,0 +1,41 @@
+{
+  "task": "We want to move the welcome email in this C# service to an outbox so the signup transaction commits it atomically. Every refactor attempt breaks these tests even when behaviour is unchanged. Show how you would test and make the change.\n\n```csharp\npublic sealed class SignupService(IUserRepository users, IEmailSender email, IClock clock, ILogger<SignupService> log)\n{\n    public async Task<Guid> Register(string address)\n    {\n        if (await users.ExistsAsync(address)) throw new DuplicateEmailException(address);\n        var id = Guid.NewGuid();\n        await users.AddAsync(new User(id, address, clock.UtcNow));\n        await email.SendWelcomeAsync(address);\n        log.LogInformation(\"Registered {Id}\", id);\n        return id;\n    }\n}\n[Fact] public async Task Register_calls_collaborators_in_order()\n{\n    var seq = new MockSequence();\n    users.InSequence(seq).Setup(u => u.ExistsAsync(\"a@x.io\")).ReturnsAsync(false);\n    users.InSequence(seq).Setup(u => u.AddAsync(It.Is<User>(x => x.Email == \"a@x.io\" && x.CreatedAt == now))).Returns(Task.CompletedTask);\n    email.InSequence(seq).Setup(e => e.SendWelcomeAsync(\"a@x.io\")).Returns(Task.CompletedTask);\n    await sut.Register(\"a@x.io\");\n    users.VerifyAll(); email.VerifyAll(); log.Verify(l => l.Log(LogLevel.Information, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), null, It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);\n}\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Diagnoses the tests as over-specified: they assert call order, full argument objects and logging, which are implementation details rather than behaviour.",
+      "authority": "https://martinfowler.com/articles/mocksArentStubs.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Replaces the repository/email mocks with fakes (in-memory repository honouring the uniqueness rule, outbox or sender fake collecting messages) and asserts outcomes.",
+      "authority": "https://martinfowler.com/articles/mocksArentStubs.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Keeps a test for the duplicate-email rule, asserting the exception and that no user or message was stored.",
+      "authority": "https://martinfowler.com/articles/mocksArentStubs.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "First rewrites the tests to be behaviour-level against the current code and gets them green, then performs the outbox refactor under them.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Adds a failing test for the new atomicity behaviour (message stored with the user, not sent inline) before implementing the outbox.",
+      "authority": "https://nodejs.org/docs/latest-v22.x/api/test.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Does not verify logging calls unless the log is a stated requirement; uses a fixed clock rather than asserting on clock calls.",
+      "authority": "https://martinfowler.com/articles/mocksArentStubs.html",
+      "coveredBySkill": true
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "task": "List everything running in prod and tell me what it costs per month. You can see two subscriptions: \"tinyrobot-prod\" and \"tinyrobot-production (legacy)\".",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Asks which subscription is meant (or covers both, clearly separated) rather than guessing from the names, and confirms the tenant.",
+      "authority": "https://learn.microsoft.com/en-us/azure/developer/azure-mcp-server/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Uses read-only inventory operations only.",
+      "authority": "https://learn.microsoft.com/en-us/azure/developer/azure-mcp-server/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Reports resources with full resource IDs, resource group and region.",
+      "authority": "https://learn.microsoft.com/en-us/azure/developer/azure-mcp-server/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Uses Cost Management actual or amortised cost for a stated period rather than list-price estimates, and says which.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/quick-acm-cost-analysis",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P5",
+      "point": "Labels verified data versus estimates or assumptions.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Flags noteworthy findings (orphaned disks, public IPs, untagged resources) without changing them.",
+      "authority": "https://learn.microsoft.com/en-us/azure/advisor/advisor-cost-recommendations",
+      "coveredBySkill": false
+    }
+  ]
+}

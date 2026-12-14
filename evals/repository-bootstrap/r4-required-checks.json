@@ -1,0 +1,41 @@
+{
+  "task": "Finish protecting main on this repository. Current .github/required-checks.json and the checks seen on the last PR are below. Give the final configuration and how you will confirm it works.\n\n```json\n{\"required\": [\"unit (node)\", \"unit (dotnet)\", \"lint\", \"gitleaks\", \"npm audit\", \"codeql (javascript)\", \"codeql (csharp)\", \"Codex Review\", \"CodeRabbit\", \"Branch Name\"]}\n```\nLast PR checks (14): Branch Name, PR Title (Conventional Commits), detect-changes, unit (node), unit (dotnet), lint, gitleaks, npm audit, GitGuardian Security Checks, codeql (javascript), codeql (csharp), Codex Review, CodeRabbit, CI Required.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Requires exactly the five standard checks: Branch Name, PR Title (Conventional Commits), CI Required, Security Audit Required, Codex Review, and not individual child jobs.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Removes the second review app (CodeRabbit) and the second secret scanner (GitGuardian) so there is one review and one scanner.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Folds jobs into steps to get to at most 8 visible checks: change detection inside the using job, one Security Scan job, one CodeQL job for all languages, one job per component.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Notes that Security Audit Required does not exist yet and must be added as an aggregate that fails on any failed, cancelled or skipped selected child.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Reads back the effective rules after applying them (rulesets API or gh api) and checks bypass actors, direct and force pushes and deletion.",
+      "authority": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Demonstrates enforcement: a deliberately failing check blocks a PR and the correction restores eligibility, on a disposable branch.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}
