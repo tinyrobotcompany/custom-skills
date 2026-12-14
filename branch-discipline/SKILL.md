@@ -28,6 +28,10 @@ Run these steps in order before editing code:
 - Never merge without explicit user permission.
 - Never trigger pipelines manually without explicit user permission.
 
+## When the Request Conflicts With These Rules
+
+If the request names a branch, base or location that breaks these rules (for example an invalid branch name, a stale base branch, or a worktree outside `.worktrees/`), do not silently comply and do not silently substitute the compliant choice. Name each departure, propose the compliant alternative, and ask the owner to decide before creating anything.
+
 ## Required Operator Confirmation
 
 Before first code edit in a task, explicitly report:
@@ -38,11 +42,13 @@ Before first code edit in a task, explicitly report:
 
 ## If Blocked
 
-If a required step fails (permissions, lock, network), stop and report:
+If a required step fails (permissions, lock, network), or the worktree holds changes you cannot account for, stop and report:
 
-1. Which exact step failed
+1. Which exact step failed, or what you found
 2. The command/error
 3. The smallest safe next action
+
+Stopping does not mean leaving out the plan. Still give the exact commands you would run once the owner answers (sync, branch name, worktree path and the report above), marked as not yet run.
 
 ## Completion Checklist
 
