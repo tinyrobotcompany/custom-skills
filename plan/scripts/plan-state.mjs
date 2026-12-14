@@ -3,7 +3,7 @@
 // makes one change, raises the revision and writes the file whole (a temporary file, then rename),
 // but only when the result passes Switchboard's schema and plan rules, copied in ../contracts/.
 // A refused change leaves the file as it was and says why.
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, statSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, statSync, realpathSync, rmSync, linkSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
@@ -292,14 +292,23 @@ function replies(planDir, plan) {
   return { report, names, changed };
 }
 
+/** Moves a file into a folder without ever replacing a file there: a hard link fails if the name is
+ * taken, and then the file goes beside it under a unique name. */
+function moveWithoutReplacing(file, folder, name) {
+  for (let attempt = 0; ; attempt++) {
+    const target = attempt === 0 ? name : `${name.slice(0, -'.json'.length)}-${randomBytes(8).toString('hex')}.json`;
+    try { linkSync(file, path.join(folder, target)); break; } catch (error) { if (error.code !== 'EEXIST' || attempt > 8) throw error; }
+  }
+  unlinkSync(file);
+}
+
 function setAside(planDir, names) {
   const done = path.join(planDir, 'replies', 'done');
   expect(path.dirname(done), 'folder');
   if (!expect(done, 'folder')) mkdirSync(done, { mode: 0o700 });
   for (const name of names) {
     expect(done, 'folder');
-    const target = existsSync(path.join(done, name)) ? `${name.slice(0, -'.json'.length)}-${randomBytes(4).toString('hex')}.json` : name;
-    renameSync(path.join(planDir, 'replies', name), path.join(done, target));
+    moveWithoutReplacing(path.join(planDir, 'replies', name), done, name);
   }
 }
 
