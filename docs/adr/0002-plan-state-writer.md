@@ -21,6 +21,9 @@ any of those folders, `replies/`, `replies/done/`, `plan.json` or a workflow cop
 `plan/workflow.json` (never a file passed in), checks a new plan in full before writing anything, checks
 `plan.json` and the workflow copy against their schemas before using anything in them (the planner's
 file tools can also write there), keeps the contract's size limits, and writes through a temporary file created exclusively.
+Each folder and file must be the kind it should be (a folder, or a file) before it is used. Just before
+writing, the script checks that `plan.json` still has the revision it read; if another command wrote
+meanwhile, the change is refused and the planner runs it again, so no change is silently lost.
 A reply already recorded in `history` is only set aside when seen again, so a retry after a failed move
 is clean.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the

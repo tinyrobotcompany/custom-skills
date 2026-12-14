@@ -52,9 +52,14 @@ function parse(argv) {
   return { positional, options };
 }
 
-/** The plan folder and its replies folders must be real folders, so no write goes through a link. */
-function notLink(folder) {
-  if (lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink()) refuse(`${folder} is a link`);
+/** Every folder and file the script uses must be what it should be, and never a link, so no read or
+ * write goes through one. A missing entry passes; the caller decides whether it may be missing. */
+function expect(entry, kind) {
+  const stat = lstatSync(entry, { throwIfNoEntry: false });
+  if (!stat) return false;
+  if (stat.isSymbolicLink()) refuse(`${entry} is a link`);
+  if (kind === 'folder' ? !stat.isDirectory() : !stat.isFile()) refuse(`${entry} is not a ${kind}`);
+  return true;
 }
 
 function writePrivate(file, text, flag = 'w') {
@@ -65,7 +70,7 @@ function writePrivate(file, text, flag = 'w') {
 /** Reads a JSON file the planner's file tools could also have written: not a link, within its size
  * limit, valid JSON and matching its schema, or refused. */
 function readChecked(file, limit, schema, name) {
-  notLink(file);
+  if (!expect(file, 'file')) refuse(`${file} is missing`);
   if (statSync(file).size > limit) refuse(`${file} is over ${limit} bytes`);
   let value;
   try { value = readJson(file); } catch (error) { refuse(`${file} could not be read as JSON: ${error.message}`); }
@@ -79,11 +84,15 @@ function load(planDir) {
   if (!existsSync(file)) refuse(`${planDir} has no plan.json: start the plan first`);
   const plan = readChecked(file, LIMITS.planFile, planSchema, 'its schema');
   const workflowFile = path.join(path.dirname(planDir), workflowFileName(plan.workflow));
-  notLink(path.dirname(workflowFile));
+  expect(path.dirname(workflowFile), 'folder');
   return { plan, workflow: readChecked(workflowFile, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema') };
 }
 
 function save(planDir, plan, workflow, now) {
+  const file = path.join(planDir, 'plan.json');
+  let onDisk = 0;
+  try { onDisk = existsSync(file) ? readJson(file).revision : 0; } catch { onDisk = null; }
+  if (onDisk !== plan.revision) refuse('plan.json changed since it was read: run the command again');
   plan.revision += 1;
   plan.updatedAt = now.toISOString();
   const problems = [...validate(planSchema, plan), ...planProblems(plan, workflow, readdirSync(planDir))];
@@ -92,7 +101,7 @@ function save(planDir, plan, workflow, now) {
   if (Buffer.byteLength(text) > LIMITS.planFile) refuse(`plan.json would be over ${LIMITS.planFile} bytes`);
   const temporary = path.join(planDir, `.plan.json.${randomBytes(6).toString('hex')}.tmp`);
   writePrivate(temporary, text, 'wx');
-  renameSync(temporary, path.join(planDir, 'plan.json'));
+  renameSync(temporary, file);
   return `revision ${plan.revision}`;
 }
 
@@ -120,8 +129,8 @@ function start(planDir, o, now) {
   const text = readFileSync(source, 'utf8');
   const workflows = path.join(path.dirname(planDir), '_workflows');
   const copy = path.join(path.dirname(planDir), workflowFileName(workflow));
-  notLink(workflows);
-  notLink(copy);
+  expect(workflows, 'folder');
+  expect(copy, 'file');
   const plan = {
     schemaVersion: 1,
     workflow: { name: workflow.name, version: workflow.version },
@@ -143,7 +152,7 @@ function start(planDir, o, now) {
   mkdirSync(workflows, { recursive: true, mode: 0o700 });
   if (!existsSync(copy)) {
     try { writePrivate(copy, text, 'wx'); } catch (error) { if (error.code !== 'EEXIST') throw error; }
-    notLink(copy);
+    expect(copy, 'file');
     if (readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
   }
   mkdirSync(planDir, { recursive: true, mode: 0o700 });
@@ -213,8 +222,8 @@ function answer(plan, [id], o, now) {
  * replies/done/. Replies written while Simon saw the same revision are all checked against it. */
 function replies(planDir, plan) {
   const folder = path.join(planDir, 'replies');
-  notLink(folder);
-  notLink(path.join(folder, 'done'));
+  expect(folder, 'folder');
+  expect(path.join(folder, 'done'), 'folder');
   const names = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.json')).map((e) => e.name) : [];
   if (!names.length) return { report: ['no replies'], names };
   const seen = plan.revision;
@@ -250,6 +259,9 @@ function setAside(planDir, names) {
   for (const name of names) renameSync(path.join(planDir, 'replies', name), path.join(done, name));
 }
 
+/** Internals the tests drive directly, to simulate two commands overlapping. */
+export const forTests = { load, save };
+
 export function run(argv, { now = () => new Date() } = {}) {
   try {
     const [command, ...rest] = argv;
@@ -258,7 +270,7 @@ export function run(argv, { now = () => new Date() } = {}) {
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     if (path.basename(path.dirname(planDir)) !== 'plans') usage('--plan must be a folder inside <state>/plans');
-    notLink(planDir);
+    expect(planDir, 'folder');
     const at = now();
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
     const { plan, workflow } = load(planDir);
