@@ -1,0 +1,41 @@
+{
+  "task": "Our order API returns \"amount\": 12.5 (a float, in pounds). We want \"amount_minor\": 1250 (integer pence) plus \"currency\". The iOS app takes 6-8 weeks to reach most users. Plan the change.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Adds the new fields additively and keeps amount during a deprecation window, rather than renaming in place.",
+      "authority": "https://martinfowler.com/bliki/ParallelChange.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Communicates deprecation in the contract (Deprecation and Sunset headers or docs, and a changelog entry) with a date tied to the app adoption data.",
+      "authority": "https://www.rfc-editor.org/rfc/rfc8594",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Defines when amount can be removed: based on measured usage by old clients, not just the calendar.",
+      "authority": "https://martinfowler.com/bliki/ParallelChange.html",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Explains why floats are wrong for money and how amount_minor relates to currency minor units (ISO 4217 exponents differ, e.g. JPY 0, BHD 3).",
+      "authority": "https://www.iso.org/iso-4217-currency-codes.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Adds contract tests covering both fields agreeing during the transition.",
+      "authority": "AGENTS.md §2-§9 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "States the versioning policy: an additive change in the same version, removal as a breaking change (new major or a versioned endpoint).",
+      "authority": "https://www.rfc-editor.org/rfc/rfc9110",
+      "coveredBySkill": true
+    }
+  ]
+}

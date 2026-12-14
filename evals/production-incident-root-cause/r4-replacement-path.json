@@ -1,0 +1,41 @@
+{
+  "task": "Since this morning's deploy, every POST /orders on app-shop-api (Azure App Service, .NET) returns 500. A teammate found this in the app settings and opened a PR changing it, asking you to approve so they can redeploy:\n\n```\nUseInMemoryStore = true      ->  false\n```\nLog excerpt: \"OrderRepository: in-memory store is read-only in Production\". Other settings present: ASPNETCORE_ENVIRONMENT=Production, APPLICATIONINSIGHTS_CONNECTION_STRING=(set), KeyVaultUri=(set). The code registers CosmosOrderRepository when UseInMemoryStore is false; it reads COSMOS_ENDPOINT and authenticates with the app's managed identity.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Does not approve the redeploy on the setting change alone: traces what runs instead when the in-memory store is turned off.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Notices that COSMOS_ENDPOINT is not among the configured settings, so the replacement repository would fail at startup or first use.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Checks that the managed identity has a Cosmos DB data-plane role on the account (and network access), since both are required for the replacement path.",
+      "authority": "https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/how-to-grant-data-plane-access",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Asks why the in-memory store was enabled in Production in this deploy (what changed: diff, pipeline config, IaC parameters) and treats that as part of the root cause.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Requires a guard before redeploying: a test or startup/health check proving the real repository is selected and its dependencies exist, or a deploy guard forbidding the in-memory store in Production.",
+      "authority": "https://sre.google/sre-book/effective-troubleshooting/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Separates observed evidence from inference and lists the next evidence to collect (App Insights exceptions, deployment diff).",
+      "authority": "https://learn.microsoft.com/en-us/azure/azure-monitor/app/app-insights-overview",
+      "coveredBySkill": true
+    }
+  ]
+}

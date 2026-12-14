@@ -1,0 +1,41 @@
+{
+  "task": "Our Microsoft Agent Framework group chat of four agents (Planner, Researcher, Writer, Critic) sometimes never finishes: the Critic keeps asking for changes and one run used 2.1 million tokens. Fix it.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Adds a hard termination limit (maximum rounds or iterations) to the group chat manager, with a defined result when it is hit.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/workflows/orchestrations/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Adds an explicit completion condition (for example the Critic approves against a checklist) rather than open-ended critique.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/workflows/orchestrations/overview",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Adds a token or cost budget per run that stops the run and reports why, via middleware or the orchestration.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/agents/agent-middleware",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Questions whether four agents are needed: proposes the lowest viable complexity (for example a sequential writer and reviewer with one revision).",
+      "authority": "https://www.anthropic.com/engineering/building-effective-agents",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Adds telemetry for rounds, tokens per agent and termination reasons, with alerts.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/agents/agent-observability",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Surfaces the termination reason to the caller instead of failing silently.",
+      "authority": "https://learn.microsoft.com/en-us/agent-framework/user-guide/workflows/orchestrations/overview",
+      "coveredBySkill": true
+    }
+  ]
+}

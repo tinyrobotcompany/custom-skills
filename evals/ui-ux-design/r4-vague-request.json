@@ -1,0 +1,41 @@
+{
+  "task": "Make our onboarding look better. It's 6 screens of text and a \"Next\" button. Send me the new design.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Asks (or states as explicit assumptions) who the users are, what they must achieve by the end of onboarding, and how success is measured, before redesigning.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Asks for existing evidence (drop-off per screen, support tickets, feedback) to find where people leave.",
+      "authority": "https://www.nngroup.com/articles/which-ux-research-methods/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Questions whether all 6 screens are needed: proposes cutting, progressive disclosure or learning by doing, not restyling the same content.",
+      "authority": "https://www.nngroup.com/articles/mobile-app-onboarding/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Proposes low-fidelity structure first, then visuals using the existing design system.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Includes accessibility from the start (text size, contrast, VoiceOver or screen-reader order, skip option).",
+      "authority": "https://www.w3.org/TR/WCAG22/",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Plans a test with representative users before building.",
+      "authority": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "coveredBySkill": true
+    }
+  ]
+}

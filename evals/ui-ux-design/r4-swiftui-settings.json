@@ -1,0 +1,41 @@
+{
+  "task": "Review this SwiftUI row used throughout the Settings screen and fix it.\n\n```swift\nHStack {\n  Image(systemName: \"bell\").foregroundColor(Color(red: 0.6, green: 0.6, blue: 0.6))\n  Text(\"Notifications\").font(.system(size: 13))\n  Spacer()\n  Button(action: toggle) { Image(systemName: isOn ? \"checkmark\" : \"xmark\") }\n    .frame(width: 28, height: 28)\n}\n.background(Color.white)\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Replaces the fixed 13 pt font with a text style (.body) so Dynamic Type works, and checks large accessibility sizes do not truncate.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Raises the hit target to at least 44 x 44 pt.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility#Buttons-and-controls",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Replaces hard-coded colours with semantic system colours so dark mode and increased contrast work; notes the grey likely fails contrast.",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Uses a native Toggle (or gives the button an accessibility label and value) so VoiceOver announces \"Notifications, on/off\".",
+      "authority": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Makes the whole row a single accessible element rather than separate image, text and button.",
+      "authority": "https://developer.apple.com/documentation/swiftui/view/accessibilityelement(children:)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Avoids meaning conveyed by checkmark or xmark symbols alone.",
+      "authority": "https://www.w3.org/TR/WCAG22/",
+      "coveredBySkill": true
+    }
+  ]
+}

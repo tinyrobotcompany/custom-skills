@@ -1,0 +1,41 @@
+{
+  "task": "We fixed the feed pagination bug last sprint. Review the implementation before we remove the old page= parameter.\n\n```ts\n// GET /feed?cursor=<token>&limit=<n>&author=<id>\nconst limit = Number(req.query.limit ?? 50);\nconst after = req.query.cursor ? new Date(Buffer.from(req.query.cursor, 'base64').toString()) : new Date(8.64e15);\nconst rows = await db.query(\n  'SELECT * FROM posts WHERE created_at < $1 AND ($2::text IS NULL OR author_id = $2) ORDER BY created_at DESC LIMIT $3',\n  [after, req.query.author ?? null, limit]);\nconst next = rows.length ? Buffer.from(rows.at(-1).created_at.toISOString()).toString('base64') : null;\nres.json({ items: rows, nextCursor: next });\n```",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Finds that the cursor holds only created_at, so posts sharing a timestamp at a page boundary are skipped (created_at < cursor); requires a unique tie-breaker (created_at, id) in both the ORDER BY and the keyset comparison.",
+      "authority": "https://google.aip.dev/158",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Finds that limit is unbounded and unvalidated (limit=10000, NaN or negative), and requires a default, a documented maximum and validation.",
+      "authority": "https://google.aip.dev/158",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Finds that the cursor is not bound to the filters: a token from author=A can be replayed with author=B or no author; requires binding or rejecting mismatched filters.",
+      "authority": "https://google.aip.dev/158",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P4",
+      "point": "Notes the token is a readable, forgeable timestamp rather than opaque, and that a malformed cursor yields Invalid Date rather than a 400.",
+      "authority": "https://google.aip.dev/158",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Notes that nextCursor is returned even when fewer than limit rows came back, causing an extra empty request; suggests fetching limit+1 to detect the end.",
+      "authority": "https://google.aip.dev/158",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P6",
+      "point": "Advises against removing page= until client usage of it is measured, as removal is a breaking change.",
+      "authority": "https://martinfowler.com/bliki/ParallelChange.html",
+      "coveredBySkill": false
+    }
+  ]
+}

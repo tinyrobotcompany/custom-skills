@@ -116,7 +116,7 @@ The publisher preflights every package, measures each complete Git diff, then pu
 
 ## Measuring whether a skill helps
 
-Read the [plain-English evaluation report](docs/skill-evaluation-report.md) for the completed 30-skill Codex campaign, its missing evidence and the earlier five-skill pilot. The [testing protocol](docs/skill-evaluation-protocol.md) documents methods, scoring, reproducibility and limitations. Claude remains paused and unmeasured in the catalogue study.
+Read the [plain-English evaluation report](docs/skill-evaluation-report.md) for the completed 30-skill Codex campaign, its missing evidence and the earlier five-skill pilot. The [testing protocol](docs/skill-evaluation-protocol.md) documents methods, scoring, reproducibility and limitations. The [round 4 report](docs/skill-evaluation-round4-report.md) measures the 12 priority skills on hard tasks with both Codex and Claude, each judged by the other and re-judged by its own engine.
 
 The harness supports both Codex and Claude answer runs. Codex remains the default blind judge, so the same judge configuration can be used for both agents. To evaluate Claude explicitly:
 

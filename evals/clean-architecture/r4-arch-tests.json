@@ -1,0 +1,41 @@
+{
+  "task": "Our solution has Shop.Domain, Shop.Application, Shop.Infrastructure and Shop.Api. Twice this quarter someone added a reference from Application to Infrastructure and nobody noticed for weeks. Make this impossible to miss.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Adds automated architecture tests (for example NetArchTest or reflection over assembly references) asserting Domain depends on nothing else and Application not on Infrastructure or Api.",
+      "authority": "https://github.com/BenMorris/NetArchTest",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Runs them in the normal unit test suite, so the pre-commit hook and CI fail on a violation.",
+      "authority": "AGENTS.md §2-§11 (global engineering operating model)",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Also checks project references (the csproj graph), not only namespaces, since a reference can exist without using a type yet.",
+      "authority": "https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-list-reference",
+      "coveredBySkill": false
+    },
+    {
+      "id": "P4",
+      "point": "Gives the failure message a clear rule and the offending type, so the fix is obvious.",
+      "authority": "https://github.com/BenMorris/NetArchTest",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P5",
+      "point": "Keeps the composition root (Api) as the only place that references Infrastructure for DI registration.",
+      "authority": "Martin, Clean Architecture (2017), ch. 22 The Clean Architecture",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P6",
+      "point": "Proves the test works by showing it fails on a deliberate violation.",
+      "authority": "AGENTS.md §2-§11 (global engineering operating model)",
+      "coveredBySkill": true
+    }
+  ]
+}
