@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tinyrobotcompany/custom-skills/plan/workflow.schema.json",
+  "title": "Plan workflow definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "version", "steps", "approvals", "questions", "rules"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "does", "output", "exit", "approval", "repeats"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^S[0-9]+$" },
+          "name": { "type": "string", "minLength": 1 },
+          "does": { "type": "string", "minLength": 1 },
+          "output": { "type": "string", "minLength": 1 },
+          "exit": { "type": "string", "minLength": 1 },
+          "approval": { "type": ["string", "null"], "pattern": "^A[0-9]+$" },
+          "repeats": { "type": "boolean" }
+        }
+      }
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "step", "what"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^A[0-9]+$" },
+          "step": { "type": "string", "pattern": "^S[0-9]+$" },
+          "what": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "group", "text", "step"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^Q-[0-9]{2}$" },
+          "group": { "enum": ["Product", "Platform", "Tech stack", "Technical", "Data and security", "Delivery"] },
+          "text": { "type": "string", "minLength": 1 },
+          "step": { "const": "S3" }
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stepsInOrder", "onceOnly", "notApplicableNeedsReason", "baseQuestionsBeforeFollowUps"],
+      "properties": {
+        "stepsInOrder": { "const": true },
+        "onceOnly": { "type": "array", "items": { "type": "string", "pattern": "^S[0-9]+$" } },
+        "notApplicableNeedsReason": { "const": true },
+        "baseQuestionsBeforeFollowUps": { "const": true }
+      }
+    }
+  }
+}
