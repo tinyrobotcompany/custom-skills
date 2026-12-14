@@ -16,14 +16,18 @@ terminal) and `replies` (Simon's replies from the Plan tab). Each command reads 
 change, raises `revision`, checks the result against the schema and plan rules, and only then writes
 it (a temporary file, then rename, mode 0600). A refused change leaves the file as it was and prints why.
 Because Switchboard may allow this one command to run unprompted, the script keeps to its boundary: it
-writes only in a plan folder inside `<state>/plans/` and in `<state>/plans/_workflows/`, and refuses
+writes only in a plan folder inside `<state>/plans/` and in `<state>/plans/_workflows/` (`<state>` worked
+out as Switchboard does, `Switchboard__StateDirectory` or `~/.switchboard`, and compared by real path),
+and refuses
 any of those folders, `replies/`, `replies/done/`, `plan.json` or a workflow copy that is a link. It follows only its own
 `plan/workflow.json` (never a file passed in), checks a new plan in full before writing anything, checks
 `plan.json` and the workflow copy against their schemas before using anything in them (the planner's
 file tools can also write there), keeps the contract's size limits, and writes through a temporary file created exclusively.
-Each folder and file must be the kind it should be (a folder, or a file) before it is used. Just before
-writing, the script checks that `plan.json` still has the revision it read; if another command wrote
-meanwhile, the change is refused and the planner runs it again, so no change is silently lost.
+Each folder and file must be the kind it should be (a folder, or a file) before it is used. One command
+at a time works on a plan: it holds an exclusive lock file (`.plan.lock`) from reading to writing, and a
+second command is refused and run again; a lock left by a process that has died is taken over. Just
+before writing, the script also checks that `plan.json` still has the revision it read, which catches an
+edit made meanwhile by the planner's file tools, so no change is silently lost.
 A reply already recorded in `history` is only set aside when seen again, so a retry after a failed move
 is clean.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the

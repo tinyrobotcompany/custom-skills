@@ -3,7 +3,8 @@
 // makes one change, raises the revision and writes the file whole (a temporary file, then rename),
 // but only when the result passes Switchboard's schema and plan rules, copied in ../contracts/.
 // A refused change leaves the file as it was and says why.
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, statSync, realpathSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,6 +61,36 @@ function expect(entry, kind) {
   if (stat.isSymbolicLink()) refuse(`${entry} is a link`);
   if (kind === 'folder' ? !stat.isDirectory() : !stat.isFile()) refuse(`${entry} is not a ${kind}`);
   return true;
+}
+
+const alive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+};
+
+/** One command at a time per plan: an exclusive lock file for the whole command. A lock left by a
+ * process that has died is taken over. Returns the function that releases it. */
+function lock(planDir) {
+  const file = path.join(planDir, '.plan.lock');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      writePrivate(file, String(process.pid), 'wx');
+      return () => rmSync(file, { force: true });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (alive(Number(readFileSync(file, 'utf8')))) break;
+      rmSync(file, { force: true });
+    }
+  }
+  return refuse('another plan-state command is running on this plan: run the command again');
+}
+
+/** The plan folder must be in the plans folder of Switchboard's state folder, compared by real path. */
+function anchored(planDir, stateDir) {
+  const real = (entry) => (existsSync(entry) ? realpathSync(entry) : path.resolve(entry));
+  const id = path.basename(planDir);
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) usage(`the plan id ${id} must match ^[a-z0-9][a-z0-9-]{0,63}$`);
+  if (real(path.dirname(planDir)) !== path.join(real(stateDir), 'plans')) usage('--plan must be a folder inside <state>/plans, where <state> is Switchboard__StateDirectory or ~/.switchboard');
 }
 
 function writePrivate(file, text, flag = 'w') {
@@ -157,7 +188,11 @@ function start(planDir, o, now) {
   }
   mkdirSync(planDir, { recursive: true, mode: 0o700 });
   chmodSync(planDir, 0o700);
-  return `plan ${plan.id} started; ${save(planDir, plan, workflow, now)}`;
+  const release = lock(planDir);
+  try {
+    if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
+    return `plan ${plan.id} started; ${save(planDir, plan, workflow, now)}`;
+  } finally { release(); }
 }
 
 function step(plan, [id, status], o, now) {
@@ -262,17 +297,27 @@ function setAside(planDir, names) {
 /** Internals the tests drive directly, to simulate two commands overlapping. */
 export const forTests = { load, save };
 
-export function run(argv, { now = () => new Date() } = {}) {
+export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard') } = {}) {
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
     if (!['start', 'step', 'ask', 'wait', 'answer', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
-    if (path.basename(path.dirname(planDir)) !== 'plans') usage('--plan must be a folder inside <state>/plans');
+    anchored(planDir, stateDir);
     expect(planDir, 'folder');
     const at = now();
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
+    if (!existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} has no plan.json: start the plan first`);
+    const release = lock(planDir);
+    try { return change(command, planDir, positional, options, at); } finally { release(); }
+  } catch (error) {
+    if (error instanceof Refusal) return { code: error.code, out: error.message };
+    throw error;
+  }
+}
+
+function change(command, planDir, positional, options, at) {
     const { plan, workflow } = load(planDir);
     if (command === 'replies') {
       const { report, names, changed } = replies(planDir, plan);
@@ -282,10 +327,6 @@ export function run(argv, { now = () => new Date() } = {}) {
     }
     const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(plan, positional, options, at) }[command]();
     return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at)}` };
-  } catch (error) {
-    if (error instanceof Refusal) return { code: error.code, out: error.message };
-    throw error;
-  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

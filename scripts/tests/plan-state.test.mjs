@@ -4,7 +4,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { run, forTests } from '../../plan/scripts/plan-state.mjs';
@@ -23,7 +23,7 @@ let clock = Date.parse('2026-12-14T10:00:00Z');
 const now = () => new Date((clock += 60_000));
 let count = 0;
 const newState = () => path.join(scratch, `state-${++count}`, 'plans');
-const sb = (planDir, ...args) => run([...args, '--plan', planDir], { now });
+const sb = (planDir, ...args) => run([...args, '--plan', planDir], { now, stateDir: path.dirname(path.dirname(planDir)) });
 const plan = (planDir) => JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
 const sound = (planDir) => {
   const p = plan(planDir);
@@ -174,7 +174,7 @@ test('the command line reports its usage and refuses unknown commands', () => {
   const cli = path.join(root, 'plan/scripts/plan-state.mjs');
   assert.throws(() => execFileSync(process.execPath, [cli, 'fly'], { stdio: 'pipe' }), (e) => e.status === 2 && /usage: plan-state/.test(e.stderr.toString()));
   const planDir = started('via-cli');
-  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--plan', planDir]).toString();
+  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--plan', planDir], { env: { ...process.env, Switchboard__StateDirectory: path.dirname(path.dirname(planDir)) } }).toString();
   assert.match(out, /revision 2/);
   refused(sb(planDir, 'step', 'S2', 'sleeping'), /status must be one of/);
   refused(run(['step', 'S2', 'working'], { now }), /--plan <folder> is required/);
@@ -186,7 +186,7 @@ test('start follows only the skill\'s own workflow file, so no other file can na
 
 test('start checks the whole new plan before writing anything', () => {
   const plans = newState();
-  refused(sb(path.join(plans, 'Not-An-Id'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /\/id: must match/);
+  refused(sb(path.join(plans, 'Not-An-Id'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /the plan id Not-An-Id must match/);
   assert.equal(existsSync(plans), false, 'nothing was written');
 });
 
@@ -372,4 +372,27 @@ test('a file where a folder belongs, or a folder where a file belongs, is refuse
   rmSync(copy);
   mkdirSync(copy);
   refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json is not a file/);
+});
+
+test('the plan folder must be in the plans folder of Switchboard\'s own state folder, by real path', () => {
+  const planDir = started('anchored');
+  const other = path.join(scratch, `other-state-${count}`);
+  refused(run(['step', 'S1', 'done', '--plan', planDir], { now, stateDir: other }), /must be a folder inside <state>\/plans/);
+  const state = path.join(scratch, `linked-state-${count}`);
+  mkdirSync(state);
+  symlinkSync(path.dirname(planDir), path.join(state, 'plans'));
+  refused(run(['step', 'S1', 'done', '--plan', path.join(state, 'plans', 'anchored')], { now, stateDir: state }), /must be a folder inside <state>\/plans/);
+  refused(sb(path.join(path.dirname(planDir), '_workflows'), 'step', 'S1', 'done'), /the plan id _workflows must match/);
+});
+
+test('a command waits for no one: while another holds the plan it is refused, and a lock left by a dead process is taken over', () => {
+  const planDir = inS3();
+  const lockFile = path.join(planDir, '.plan.lock');
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  writeFileSync(lockFile, String(process.pid));
+  refused(sb(planDir, 'ask', 'Q-01'), /another plan-state command is running on this plan: run the command again/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+  writeFileSync(lockFile, String(spawnSync(process.execPath, ['-e', '0']).pid));
+  ok(sb(planDir, 'ask', 'Q-01'));
+  assert.equal(existsSync(lockFile), false, 'the lock is released');
 });
