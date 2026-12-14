@@ -68,23 +68,33 @@ const alive = (pid) => {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 };
 
-/** One command at a time per plan: an exclusive lock file for the whole command. A lock left by a
- * process that has died is taken over. Returns the function that releases it. */
+/** One command at a time per plan: an exclusive lock file for the whole command. The lock appears
+ * already holding its process number (written to a temporary file, then hard-linked into place, which
+ * fails if a lock exists). A lock whose process has died is taken over; one that does not hold a
+ * process number is refused, never taken over. Returns the function that releases it. */
 function lock(planDir) {
   const file = path.join(planDir, '.plan.lock');
   const existing = lstatSync(file, { throwIfNoEntry: false });
   if (existing && !existing.isFile()) refuse(`${file} is not a lock file: remove it if no plan-state command is running`);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      writePrivate(file, String(process.pid), 'wx');
-      return () => rmSync(file, { force: true });
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      if (alive(Number(readFileSync(file, 'utf8')))) break;
-      rmSync(file, { force: true });
+  const temporary = path.join(planDir, `.plan.lock.${randomBytes(6).toString('hex')}.tmp`);
+  writePrivate(temporary, String(process.pid), 'wx');
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        linkSync(temporary, file);
+        return () => rmSync(file, { force: true });
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        const holder = readFileSync(file, 'utf8');
+        if (!/^[1-9][0-9]*$/.test(holder)) refuse(`${file} does not hold a process number: remove it if no plan-state command is running`);
+        if (alive(Number(holder))) break;
+        rmSync(file, { force: true });
+      }
     }
+    return refuse('another plan-state command is running on this plan: run the command again');
+  } finally {
+    rmSync(temporary, { force: true });
   }
-  return refuse('another plan-state command is running on this plan: run the command again');
 }
 
 /** The plan folder must be in the plans folder of Switchboard's state folder, compared by real path. */

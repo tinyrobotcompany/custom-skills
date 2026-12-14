@@ -408,6 +408,10 @@ test('a lock that is not a file with a process number is refused with what to do
   mkdirSync(lockFile);
   refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock is not a lock file: remove it if no plan-state command is running/);
   rmSync(lockFile, { recursive: true });
-  writeFileSync(lockFile, 'garbage');
+  for (const content of ['garbage', '']) {
+    writeFileSync(lockFile, content);
+    refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock does not hold a process number: remove it if no plan-state command is running/);
+  }
+  rmSync(lockFile);
   ok(sb(planDir, 'ask', 'Q-01'));
 });
