@@ -5,7 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { run, forTests } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
@@ -231,6 +231,7 @@ test('a reply already recorded is only set aside when seen again, so a retry aft
   assert.match(ok(sb(planDir, 'replies')).out, /Q-01: already recorded/);
   assert.deepEqual(plan(planDir), recorded, 'the plan is unchanged');
   assert.deepEqual(readdirSync(path.join(planDir, 'replies')), ['done']);
+  assert.equal(readdirSync(path.join(planDir, 'replies', 'done')).length, 2, 'the archived reply is kept, the duplicate set aside beside it');
 });
 
 test('a reply over 16 KiB is not read', () => {
@@ -249,12 +250,13 @@ test('when a reply cannot be set aside, the planner is told to run replies again
   ok(sb(planDir, 'ask', 'Q-01'));
   ok(sb(planDir, 'ask', 'Q-02'));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
-  const reply = replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
-  const blocker = path.join(planDir, 'replies', 'done', replyFileName(reply, '0a1b2c3d'));
-  mkdirSync(path.join(blocker, 'inside'), { recursive: true });
-  refused(sb(planDir, 'replies'), /could not set aside the replies.*run replies again/s);
+  replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
+  const done = path.join(planDir, 'replies', 'done');
+  mkdirSync(done);
+  chmodSync(done, 0o500);
+  assert.match(ok(sb(planDir, 'replies')).out, /revision \d+\nwarning: could not set aside the replies.*run replies again/s, 'the save succeeded, so it is not reported as refused');
   assert.equal(plan(planDir).questions[0].status, 'answered');
-  rmSync(blocker, { recursive: true });
+  chmodSync(done, 0o700);
   assert.match(ok(sb(planDir, 'replies')).out, /Q-01: already recorded/);
   assert.equal(plan(planDir).history.filter((h) => h.target === 'Q-01').length, 1);
 });

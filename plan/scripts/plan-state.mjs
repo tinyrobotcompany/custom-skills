@@ -298,7 +298,8 @@ function setAside(planDir, names) {
   if (!expect(done, 'folder')) mkdirSync(done, { mode: 0o700 });
   for (const name of names) {
     expect(done, 'folder');
-    renameSync(path.join(planDir, 'replies', name), path.join(done, name));
+    const target = existsSync(path.join(done, name)) ? `${name.slice(0, -'.json'.length)}-${randomBytes(4).toString('hex')}.json` : name;
+    renameSync(path.join(planDir, 'replies', name), path.join(done, target));
   }
 }
 
@@ -330,7 +331,7 @@ function change(command, planDir, positional, options, at) {
     if (command === 'replies') {
       const { report, names, changed } = replies(planDir, plan);
       if (changed) report.push(save(planDir, plan, workflow, at));
-      try { if (names.length) setAside(planDir, names); } catch (error) { refuse(`${report.join('\n')}\ncould not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
+      try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
       return { code: 0, out: report.join('\n') };
     }
     const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(plan, positional, options, at) }[command]();

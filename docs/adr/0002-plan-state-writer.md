@@ -32,8 +32,10 @@ These checks guard against mistakes and against the planner's own tools, which c
 plan folder but cannot make links. Each folder is checked again right before it is written to. They do
 not guard against another program running as the same user, which could swap a folder for a link
 between a check and a write, but could equally write anywhere the user can without this script.
-A reply already recorded in `history` is only set aside when seen again, so a retry after a failed move
-is clean.
+`replies` saves the plan before it moves the replies to `replies/done/`. If a move fails after the save,
+the command still succeeds and warns the planner to run `replies` again; a reply already recorded in
+`history` is then only set aside, so the retry is clean. An archived reply is never overwritten: a
+duplicate is set aside beside it under a unique name.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
 same result.
 
