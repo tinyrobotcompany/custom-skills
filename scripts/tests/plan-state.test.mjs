@@ -96,11 +96,13 @@ test('every step from S1 to S4 leaves a sound plan file, and a refused change le
   assert.deepEqual(sound(planDir), []);
   ok(sb(planDir, 'ask', 'Q-01', '--proposed', 'Forgetting to water plants', '--option', 'Forgetting to water plants'));
   ok(sb(planDir, 'ask', 'Q-02'));
+  refused(sb(planDir, 'step', 'S3', 'done'), /S3 is done but base question Q-03 is missing/);
   ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
   assert.deepEqual(sound(planDir), []);
   assert.equal(plan(planDir).questions[0].text, workflow.questions[0].text);
   const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
-  refused(sb(planDir, 'step', 'S3', 'done'), /S3 is done but base question Q-03 is missing/);
+  refused(sb(planDir, 'step', 'S3', 'done'), /S3 waits for Simon's answers: only his reply ends the wait/);
+  refused(sb(planDir, 'step', 'S3', 'working'), /S3 waits for Simon's answers/);
   refused(sb(planDir, 'step', 'S5', 'working'), /S4 is not finished/);
   refused(sb(planDir, 'ask', 'F-01', '--text', 'Which plants?'), /follow-up questions come after every base question is answered/);
   refused(sb(planDir, 'ask', 'Q-99'), /Q-99 is not a base question/);
@@ -116,6 +118,7 @@ test('every step from S1 to S4 leaves a sound plan file, and a refused change le
   ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
   ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
   ok(sb(planDir, 'wait', 'followUpsDone'));
+  refused(sb(planDir, 'step', 'S4', 'done'), /S4 waits for Simon's followUpsDone: only his reply ends the wait/);
   assert.deepEqual(sound(planDir), []);
   replyFrom(planDir, { kind: 'followUpsDone', target: 'S4' });
   ok(sb(planDir, 'replies'));

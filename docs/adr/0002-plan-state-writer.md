@@ -37,7 +37,8 @@ the command still succeeds and warns the planner to run `replies` again; a reply
 `history` is then only set aside, so the retry is clean. An archived reply is never overwritten: a
 duplicate is set aside beside it under a unique name.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
-same result.
+same result. Only Simon's reply ends a wait: while the plan waits for him in a step, the
+planner cannot change that step.
 
 The schema and rules belong to Switchboard. `plan/contracts/` holds unchanged copies of
 `plan-state.schema.json`, `plan-reply.schema.json`, `plan-contracts.mjs` and `json-schema-lite.mjs`, and
