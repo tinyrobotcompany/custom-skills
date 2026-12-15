@@ -124,10 +124,18 @@ function readChecked(file, limit, schema, name) {
   return value;
 }
 
+/** The text of a workflow copy already in place, read only if it is a file within the size limit. */
+function copyText(copy) {
+  expect(copy, 'file');
+  if (statSync(copy).size > WORKFLOW_LIMIT) refuse(`${copy} is over ${WORKFLOW_LIMIT} bytes`);
+  return readFileSync(copy, 'utf8');
+}
+
 function load(planDir) {
   const file = path.join(planDir, 'plan.json');
   if (!existsSync(file)) refuse(`${planDir} has no plan.json: start the plan first`);
   const plan = readChecked(file, LIMITS.planFile, planSchema, 'its schema');
+  if (plan.id !== path.basename(planDir)) refuse(`${file} names plan ${plan.id}, not ${path.basename(planDir)}`);
   const workflowFile = path.join(path.dirname(planDir), workflowFileName(plan.workflow));
   expect(path.dirname(workflowFile), 'folder');
   return { plan, workflow: readChecked(workflowFile, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema') };
@@ -135,8 +143,7 @@ function load(planDir) {
 
 function save(planDir, plan, workflow, now) {
   const file = path.join(planDir, 'plan.json');
-  let onDisk = 0;
-  try { onDisk = existsSync(file) ? readJson(file).revision : 0; } catch { onDisk = null; }
+  const onDisk = existsSync(file) ? readChecked(file, LIMITS.planFile, planSchema, 'its schema').revision : 0;
   if (onDisk !== plan.revision) refuse('plan.json changed since it was read: run the command again');
   plan.revision += 1;
   plan.updatedAt = now.toISOString();
@@ -196,12 +203,11 @@ function start(planDir, o, now) {
   };
   const problems = [...validate(planSchema, { ...plan, revision: 1 }), ...planProblems(plan, workflow, [])];
   if (problems.length) refuse(...problems);
-  if (existsSync(copy) && readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
+  if (existsSync(copy) && copyText(copy) !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
   mkdirSync(workflows, { recursive: true, mode: 0o700 });
   if (!existsSync(copy)) {
     try { writePrivate(copy, text, 'wx'); } catch (error) { if (error.code !== 'EEXIST') throw error; }
-    expect(copy, 'file');
-    if (readFileSync(copy, 'utf8') !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
+    if (copyText(copy) !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
   }
   mkdirSync(planDir, { recursive: true, mode: 0o700 });
   expect(planDir, 'folder');
@@ -280,7 +286,8 @@ function replies(planDir, plan) {
   const folder = path.join(planDir, 'replies');
   expect(folder, 'folder');
   expect(path.join(folder, 'done'), 'folder');
-  const names = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.json')).map((e) => e.name) : [];
+  const names = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.json')) : [];
+  for (const name of names) expect(path.join(folder, name), 'file');
   if (!names.length) return { report: ['no replies'], names };
   const asSeen = structuredClone(plan);
   const report = [];

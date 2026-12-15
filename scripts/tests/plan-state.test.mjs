@@ -438,3 +438,35 @@ test('steps only move forward: a finished step does not go back, and a step is d
   refused(sb(planDir, 'step', 'S1', 'working'), /S1 is done: reopening a step comes with the A7 changes \(PL3\)/);
   refused(sb(planDir, 'step', 'S1', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S1 is done: reopening a step comes with the A7 changes/);
 });
+
+test('plan.json and an existing workflow copy are read only within their size limits, also when checked again', () => {
+  const planDir = started('size-checked');
+  const { plan: loaded, workflow: wf } = forTests.load(planDir);
+  writeFileSync(path.join(planDir, 'plan.json'), ' '.repeat(1024 * 1024 + 1));
+  assert.throws(() => forTests.save(planDir, loaded, wf, now()), /plan\.json is over \d+ bytes/);
+
+  const plans = newState();
+  mkdirSync(path.join(plans, '_workflows'), { recursive: true });
+  writeFileSync(path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`), ' '.repeat(256 * 1024 + 1));
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /is over 262144 bytes/);
+  assert.equal(existsSync(path.join(plans, 'p')), false);
+});
+
+test('a plan.json whose id is not its folder name is refused', () => {
+  const planDir = started('folder-name');
+  const edited = plan(planDir);
+  edited.id = 'another-plan';
+  writeFileSync(path.join(planDir, 'plan.json'), JSON.stringify(edited));
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  refused(sb(planDir, 'step', 'S1', 'done'), /plan\.json names plan another-plan, not folder-name/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+});
+
+test('a folder or link named like a reply is refused, not passed over', () => {
+  const planDir = inS3('reply-kinds');
+  mkdirSync(path.join(planDir, 'replies', 'odd.json'), { recursive: true });
+  refused(sb(planDir, 'replies'), /odd\.json is not a file/);
+  rmSync(path.join(planDir, 'replies', 'odd.json'), { recursive: true });
+  symlinkSync(path.join(planDir, 'plan.json'), path.join(planDir, 'replies', 'linked.json'));
+  refused(sb(planDir, 'replies'), /linked\.json is a link/);
+});

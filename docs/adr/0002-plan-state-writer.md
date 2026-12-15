@@ -22,8 +22,10 @@ and refuses
 any of those folders, `replies/`, `replies/done/`, `plan.json` or a workflow copy that is a link. It follows only its own
 `plan/workflow.json` (never a file passed in), checks a new plan in full before writing anything, checks
 `plan.json` and the workflow copy against their schemas before using anything in them (the planner's
-file tools can also write there), keeps the contract's size limits, and writes through a temporary file created exclusively.
-Each folder and file must be the kind it should be (a folder, or a file) before it is used. One command
+file tools can also write there), refuses a `plan.json` whose id is not its folder's name, reads every
+file only within the contract's size limits (also when it checks `plan.json` again before writing), and writes through a temporary file created exclusively.
+Each folder and file must be the kind it should be (a folder, or a file) before it is used; an entry
+in `replies/` named like a reply that is a folder or a link is refused, not passed over. One command
 at a time works on a plan: it holds an exclusive lock file (`.plan.lock`) from reading to writing, and a
 second command is refused and run again; a lock left by a process that has died is taken over. Just
 before writing, the script also checks that `plan.json` still has the revision it read, which catches an
