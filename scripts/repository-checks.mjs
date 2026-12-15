@@ -68,6 +68,21 @@ export function checkSkillRouting(skills, agentsText) {
   if(missing.length)throw Error(`Skills not routed in global-instructions/AGENTS.md: ${missing.join(', ')}. Add a row to the §1 table.`);
   if(stale.length)throw Error(`global-instructions/AGENTS.md routes skills that do not exist: ${stale.join(', ')}`);
 }
+// Rules the shared instructions must state, so no edit can drop one unnoticed.
+const AGENTS='global-instructions/AGENTS.md',CLAUDE='global-instructions/CLAUDE.md';
+export const INSTRUCTION_RULES=[
+  {file:AGENTS,name:'mandatory section',pattern:/^## These instructions are mandatory$/m},
+  {file:AGENTS,name:'local review before every push',pattern:/Local review before every push/},
+  {file:AGENTS,name:'local review never in the hook',pattern:/never run in the hook/},
+  {file:AGENTS,name:'Codex local review command',pattern:/`codex review --base [^`]+`/},
+  {file:AGENTS,name:'Codex /review preset',pattern:/`\/review` with the preset "Review against a base branch/},
+  {file:CLAUDE,name:'Claude local review command',pattern:/`\/code-review [a-z]+`/},
+];
+export function checkInstructionRules(files) {
+  for(const rule of INSTRUCTION_RULES)if(!rule.pattern.test(files[rule.file]??''))throw Error(`${rule.file}: ${rule.name} is missing`);
+  const text=files[AGENTS];
+  if(text.search(INSTRUCTION_RULES[0].pattern)>text.search(/^## 1\. /m))throw Error(`${AGENTS}: the mandatory section must come before §1`);
+}
 export function releasePlan(previousTag, texts, existingTag, expectedPackage='custom-skills') {
   if(!texts.length)return null;
   const notes=texts.map(text=>parseNote(text,expectedPackage));
@@ -91,6 +106,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   } else if(mode==='skills') {
     const skills=readdirSync('.',{withFileTypes:true}).filter(e=>e.isDirectory()&&!e.name.startsWith('.')&&existsSync(`${e.name}/SKILL.md`)).map(e=>e.name);
     checkSkillRouting(skills,readFileSync('global-instructions/AGENTS.md','utf8'));
+  } else if(mode==='instructions') {
+    checkInstructionRules(Object.fromEntries([AGENTS,CLAUDE].map(path=>[path,readFileSync(path,'utf8')])));
   } else if(mode==='changeset') {
     const base=process.env.BASE_SHA;
     if(!/^[a-f0-9]{40}$/.test(base??''))throw Error('BASE_SHA must identify the target commit');
@@ -106,5 +123,5 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
       const next=existsSync('plugins')?Object.fromEntries(readdirSync('plugins',{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>[entry.name,JSON.parse(readFileSync(`plugins/${entry.name}/plugin.json`,'utf8')).version])):{};
       checkPluginVersions(paths,previous,next,pluginSkills);
     }
-  } else throw Error('Expected branch, title, workflows, skills or changeset');
+  } else throw Error('Expected branch, title, workflows, skills, instructions or changeset');
 }

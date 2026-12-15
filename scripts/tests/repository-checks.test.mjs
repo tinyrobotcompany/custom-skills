@@ -158,3 +158,38 @@ test('CLI checks the real skill folders against the real routing table',async t=
  const result=spawnSync(process.execPath,[script,'skills'],{cwd:root,encoding:'utf8'});
  assert.equal(result.status,1);assert.match(result.stderr,/not routed in global-instructions\/AGENTS\.md: new-skill/);
 });
+
+// The instruction rules every agent must find in the shared files. One table, so a new
+// rule is one row and every rule is tested the same way.
+test('the global instructions state each mandatory rule, and a missing one is named',async()=>{
+ const {checkInstructionRules,INSTRUCTION_RULES}=await import('../repository-checks.mjs');
+ const agents=['# Title','','## These instructions are mandatory','','Text.','','## 1. Use the skills','',
+  '**Local review before every push.** It is never run in the hook.','',
+  '## Codex-specific notes','','- The local review is `/review` with the preset "Review against a base branch", or `codex review --base main`.'].join('\n');
+ const claude='- **Local review before every push:** run `/code-review medium` on the branch diff.\n';
+ const files={'global-instructions/AGENTS.md':agents,'global-instructions/CLAUDE.md':claude};
+ checkInstructionRules(files);
+ assert.ok(INSTRUCTION_RULES.length>=5,'every stated rule has a row');
+ for(const rule of INSTRUCTION_RULES){
+  const broken={...files,[rule.file]:files[rule.file].replace(rule.pattern,'')};
+  assert.throws(()=>checkInstructionRules(broken),new RegExp(`${rule.file.replace(/[.\/]/g,'\\$&')}: ${rule.name}`),rule.name);
+ }
+ const late=agents.replace('## These instructions are mandatory\n\nText.\n\n','')+'\n## These instructions are mandatory\n';
+ assert.throws(()=>checkInstructionRules({...files,'global-instructions/AGENTS.md':late}),/before §1/);
+});
+
+test('CLI checks the instruction files in the working directory and names a missing rule',async t=>{
+ const {spawnSync}=await import('node:child_process');
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs');
+ const {join,resolve}=await import('node:path');
+ const script=new URL('../repository-checks.mjs',import.meta.url).pathname;
+ mkdirSync('.artifacts',{recursive:true});const root=mkdtempSync(resolve('.artifacts/instructions-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ mkdirSync(join(root,'global-instructions'));
+ const agents='## These instructions are mandatory\n\n## 1. Use the skills\n\n### Local review before every push\n\nIt is never run in the hook.\n\n- \`/review\` with the preset "Review against a base branch (PR Style)", or \`codex review --base main\`.\n';
+ writeFileSync(join(root,'global-instructions/AGENTS.md'),agents);
+ writeFileSync(join(root,'global-instructions/CLAUDE.md'),'Run \`/code-review medium\`.\n');
+ const run=()=>spawnSync(process.execPath,[script,'instructions'],{cwd:root,encoding:'utf8'});
+ assert.equal(run().status,0,run().stderr);
+ writeFileSync(join(root,'global-instructions/CLAUDE.md'),'No review here.\n');
+ const result=run();assert.equal(result.status,1);assert.match(result.stderr,/CLAUDE\.md: Claude local review command is missing/);
+});

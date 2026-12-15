@@ -13,7 +13,8 @@ This file is maintained in `tinyrobotcompany/custom-skills` (`global-instruction
 - Every custom skill is linked from the local `custom-skills` clone into `~/.claude/skills/<name>` by `scripts/sync-local.sh`. The `local.custom-skills.sync` LaunchAgent runs it at login and every Monday at 09:00 on Simon's machine (installed with `--weekly`), so a merge to `main` reaches it within a week, and once a month by default elsewhere. Run it immediately (`bash ~/Projects/Applications/skills/scripts/sync-local.sh`) when Simon asks. Start a new session to see added or removed skills. If a skill seems missing, check `~/Library/Logs/custom-skills-sync.log`.
 - Invoke skills with the **Skill tool** (Simon may type `/skill-name`). Where the shared file says `$skill-name`, that is Codex syntax for the same skill.
 - Load the matching skill **before** the first action of a task, following the routing table in §1 of `AGENTS.md`. For any repository change, load `branch-discipline` first, then `test-driven-development`.
-- Built-in skills complement the custom ones: `code-review` / `security-review` for a local pass on the diff before pushing (in addition to the single CI `Codex Review`, never as a replacement for it), `simplify` for cleanup, and the `azure:*` plugin skills for live Azure operations. Custom skills win where both cover the same ground.
+- **Local review before every push (AGENTS.md §6) is required.** Run the built-in `/code-review` on the whole branch diff against the target branch. Give the level every time, because it otherwise reuses the last level typed: `/code-review medium` by default, `/code-review high` for security-sensitive or concurrency code, and never `max` or `ultra` unless Simon asks. Judge the result with `pull-request-review`. It uses the Claude plan, so it is not free.
+- Other built-in skills complement the custom ones: `security-review` for an extra pass on security-sensitive diffs, `simplify` for cleanup, and the `azure:*` plugin skills for live Azure operations. Custom skills win where both cover the same ground.
 
 ## Claude-specific behaviour
 
@@ -21,7 +22,7 @@ This file is maintained in `tinyrobotcompany/custom-skills` (`global-instruction
 - **No Azure mutations from the session.** Azure MCP and `az` may be used for read-only inspection and diagnostics. Anything that creates, updates or deletes a resource goes through the pipeline after merge, unless Simon approves the exact command.
 - **Committing and pushing:** make commits only within an agreed task on a feature branch in a worktree. Push and open PRs when the task calls for it, never merge, and never start `workflow_dispatch` runs or reruns.
 - **Multi-agent work runs as dynamic workflows** (below), not as hand-managed sub-agents. Small tasks are done directly in the main session. Read-only helper agents that change nothing (e.g. reading a web page or searching the codebase) may still be used without a workflow.
-- **PR descriptions** follow the shared PR expectations (behaviour, implementation, tests run with evidence, risks, linked issue).
+- **PR descriptions** follow the shared PR expectations (behaviour, implementation, tests run with evidence, risks, linked issue) and end with the Instruction check (AGENTS.md §6).
 - **Work allocation** (Voxa model, unless the repo says otherwise): Claude typically takes PRD refinement, prompt and eval design, user stories, acceptance criteria and documentation-heavy work. When asked, it can do full implementation under the same TDD and branch rules.
 
 ---

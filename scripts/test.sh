@@ -37,4 +37,5 @@ for suite in scripts/tests/*.test.sh; do
 done
 node scripts/repository-checks.mjs workflows
 node scripts/repository-checks.mjs skills
+node scripts/repository-checks.mjs instructions
 node scripts/skill-eval.mjs --validate
