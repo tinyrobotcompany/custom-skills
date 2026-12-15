@@ -27,7 +27,9 @@ file only within the contract's size limits (also when it checks `plan.json` aga
 Each folder and file must be the kind it should be (a folder, or a file) before it is used; an entry
 in `replies/` named like a reply that is a folder or a link is refused, not passed over. One command
 at a time works on a plan: it holds an exclusive lock file (`.plan.lock`) from reading to writing, and a
-second command is refused and run again; a lock left by a process that has died is taken over. Just
+second command is refused and run again. A lock left by a process that has died is taken over by
+renaming it away and checking it is still the dead one (so two commands cannot both take it), and a
+command removes the lock only if it is still its own. Just
 before writing, the script also checks that `plan.json` still holds exactly the text it read, which
 catches any edit made meanwhile by the planner's file tools, so no change is silently lost.
 These checks guard against mistakes and against the planner's own tools, which can write files in the
@@ -43,7 +45,8 @@ the command still succeeds and warns the planner to run `replies` again; a reply
 `history` is then only set aside, so the retry is clean. An archived reply is never overwritten: a
 duplicate is set aside beside it under a unique name.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
-same result. Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
+same result. A terminal answer waits while a Plan tab reply written at the same revision is waiting, so
+recording one never makes the other stale: the planner runs `replies` first. Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
 in that step changes (no new question, no other wait, no change of step), so a reply he writes is never
 made stale by the planner. A wait for answers ends once no question in the step is open; one he left
 for later counts as his reply. Steps only move forward (not started, working, done, or not
@@ -51,7 +54,8 @@ applicable); reopening a step comes with the A7 changes in Switchboard PL3.
 
 Every change to the script keeps these rules, and its tests check each one:
 
-1. Every file is read through one bounded reader: never through a link, never past its size limit.
+1. Every file is read through one bounded reader: opened once without following a link, and never
+   read past its size limit, even if it grows after it was checked.
 2. `plan.json` is replaced only if it still holds exactly the text the command read; a new file
    (a plan, a workflow copy, a lock, an archived reply) never replaces one already there.
 3. Each reply acts at most once: only under its contract name, and never again once in `history`.

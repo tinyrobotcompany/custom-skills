@@ -162,7 +162,7 @@ test('a reply the plan has moved past, or one that cannot be read, is set aside 
   ok(sb(planDir, 'ask', 'Q-01'));
   ok(sb(planDir, 'ask', 'Q-02'));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
-  const stale = replyFrom(planDir, { kind: 'answer', target: 'Q-02', text: 'Simon' });
+  const stale = replyFrom(planDir, { kind: 'answer', target: 'Q-02', text: 'Simon', revision: plan(planDir).revision - 1 });
   ok(sb(planDir, 'answer', 'Q-01', '--text', 'Typed in the terminal'));
   writeFileSync(path.join(planDir, 'replies', 'broken.json'), '{ not json');
   const result = ok(sb(planDir, 'replies'));
@@ -497,4 +497,44 @@ test('a lock file too large to hold a process number is refused without reading 
   const planDir = started('big-lock');
   writeFileSync(path.join(planDir, '.plan.lock'), '1'.repeat(64));
   refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock does not hold a process number/);
+});
+
+test('the script works when run through a linked folder, as sync-local.sh installs skills', () => {
+  const linked = path.join(scratch, 'linked-skill');
+  symlinkSync(path.join(root, 'plan'), linked);
+  const result = spawnSync(process.execPath, [path.join(linked, 'scripts', 'plan-state.mjs')], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /usage: plan-state/);
+});
+
+test('the first start works when the state folder is reached through a link', () => {
+  const real = path.join(scratch, 'real-state');
+  mkdirSync(real);
+  const linkedState = path.join(scratch, 'linked-state');
+  symlinkSync(real, linkedState);
+  const planDir = path.join(linkedState, 'plans', 'via-link');
+  const result = run(['start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-', '--plan', planDir], { now, stateDir: linkedState });
+  assert.equal(result.code, 0, result.out);
+  assert.ok(existsSync(path.join(real, 'plans', 'via-link', 'plan.json')));
+});
+
+test('a terminal answer waits until the Plan tab replies are recorded, so none is made stale', () => {
+  const planDir = inS3('tab-then-terminal');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'From the tab' });
+  refused(sb(planDir, 'answer', 'Q-02', '--text', 'From the terminal'), /Simon has replies waiting from the Plan tab: run replies first/);
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'answer', 'Q-02', '--text', 'From the terminal'));
+  const p = plan(planDir);
+  assert.deepEqual(p.questions.slice(0, 2).map((q) => q.answer), ['From the tab', 'From the terminal']);
+});
+
+test('a command releases only its own lock', () => {
+  const planDir = started('own-lock');
+  const release = forTests.lock(planDir);
+  writeFileSync(path.join(planDir, '.plan.lock'), '999999');
+  release();
+  assert.equal(readFileSync(path.join(planDir, '.plan.lock'), 'utf8'), '999999', 'another command\'s lock stays');
+  rmSync(path.join(planDir, '.plan.lock'));
 });

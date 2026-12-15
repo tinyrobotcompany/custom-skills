@@ -7,7 +7,7 @@
 // - plan.json is replaced only if it still holds exactly the text the command read, and a new file
 //   never replaces one already there;
 // - a reply acts only under the one name Switchboard gives it, so it acts at most once.
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, statSync, realpathSync, rmSync, linkSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, realpathSync, rmSync, linkSync, unlinkSync, openSync, fstatSync, readSync, closeSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
@@ -83,19 +83,20 @@ function lock(planDir) {
   const file = path.join(planDir, '.plan.lock');
   const existing = lstatSync(file, { throwIfNoEntry: false });
   if (existing && !existing.isFile()) refuse(`${file} is not a lock file: remove it if no plan-state command is running`);
+  const mine = String(process.pid);
   const temporary = path.join(planDir, `.plan.lock.${randomBytes(6).toString('hex')}.tmp`);
-  writePrivate(temporary, String(process.pid), 'wx');
+  writePrivate(temporary, mine, 'wx');
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         linkSync(temporary, file);
-        return () => rmSync(file, { force: true });
+        return () => { if (holderOf(file) === mine) rmSync(file, { force: true }); };
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
-        const holder = readBounded(file, LOCK_LIMIT, 'does not hold a process number');
+        const holder = holderOf(file);
+        if (holder === null) continue;
         if (!/^[1-9][0-9]{0,9}$/.test(holder)) refuse(`${file} does not hold a process number: remove it if no plan-state command is running`);
-        if (alive(Number(holder))) break;
-        rmSync(file, { force: true });
+        if (alive(Number(holder)) || !takeOver(file, holder)) break;
       }
     }
     return refuse('another plan-state command is running on this plan: run the command again');
@@ -104,12 +105,32 @@ function lock(planDir) {
   }
 }
 
+/** The process number in a lock file, or null once it is gone. */
+function holderOf(file) {
+  if (!existsSync(file)) return null;
+  return readBounded(file, LOCK_LIMIT, 'does not hold a process number: remove it if no plan-state command is running');
+}
+
+/** Moves a dead process's lock out of the way, atomically: if another command took it over first, the
+ * file moved is its live lock, which is put back, and the takeover fails. */
+function takeOver(file, deadHolder) {
+  const stale = `${file}.${randomBytes(6).toString('hex')}.stale`;
+  try { renameSync(file, stale); } catch (error) { if (error.code === 'ENOENT') return true; throw error; }
+  try {
+    if (readBounded(stale, LOCK_LIMIT) === deadHolder) return true;
+    try { linkSync(stale, file); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+    return false;
+  } finally { rmSync(stale, { force: true }); }
+}
+
 /** The plan folder must be in the plans folder of Switchboard's state folder, compared by real path. */
 function anchored(planDir, stateDir) {
   const real = (entry) => (existsSync(entry) ? realpathSync(entry) : path.resolve(entry));
   const id = path.basename(planDir);
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) usage(`the plan id ${id} must match ^[a-z0-9][a-z0-9-]{0,63}$`);
-  if (real(path.dirname(planDir)) !== path.join(real(stateDir), 'plans')) usage('--plan must be a folder inside <state>/plans, where <state> is Switchboard__StateDirectory or ~/.switchboard');
+  const plans = path.dirname(planDir);
+  const plansEntry = lstatSync(plans, { throwIfNoEntry: false });
+  if (path.basename(plans) !== 'plans' || (plansEntry && !plansEntry.isDirectory()) || real(path.dirname(plans)) !== real(stateDir)) usage('--plan must be a folder inside <state>/plans, where <state> is Switchboard__StateDirectory or ~/.switchboard');
 }
 
 function writePrivate(file, text, flag = 'w') {
@@ -117,11 +138,25 @@ function writePrivate(file, text, flag = 'w') {
   chmodSync(file, 0o600);
 }
 
-/** The text of a file, read only if it is a file (not a link) within its size limit. */
+/** The text of a file, read only if it is a file (not a link) within its size limit. The file is opened
+ * once without following a link, and no more than limit + 1 bytes are read from it, so a file that
+ * grows or is swapped after the check is still refused. */
 function readBounded(file, limit, tooLarge = `is over ${limit} bytes`) {
   if (!expect(file, 'file')) refuse(`${file} is missing`);
-  if (statSync(file).size > limit) refuse(`${file} ${tooLarge}`);
-  return readFileSync(file, 'utf8');
+  let fd;
+  try { fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch (error) {
+    if (error.code === 'ELOOP') refuse(`${file} is a link`);
+    if (error.code === 'ENOENT') refuse(`${file} is missing`);
+    throw error;
+  }
+  try {
+    if (!fstatSync(fd).isFile()) refuse(`${file} is not a file`);
+    const buffer = Buffer.alloc(limit + 1);
+    let length = 0;
+    for (let read; length <= limit && (read = readSync(fd, buffer, length, limit + 1 - length, null)) > 0;) length += read;
+    if (length > limit) refuse(`${file} ${tooLarge}`);
+    return buffer.toString('utf8', 0, length);
+  } finally { closeSync(fd); }
 }
 
 /** JSON text the planner's file tools could also have written: valid JSON matching its schema, or refused. */
@@ -277,12 +312,20 @@ function wait(plan, [kind], o) {
   return `waiting for ${kind} in ${stepId}`;
 }
 
-function answer(plan, [id], o, now) {
+/** Whether replies/ holds an answer or "follow-ups done" from the Plan tab, written at this revision,
+ * not yet recorded (one written at an earlier revision is refused by replies anyway). */
+function tabRepliesWaiting(planDir, revision) {
+  const folder = path.join(planDir, 'replies');
+  return expect(folder, 'folder') && readdirSync(folder).some((name) => new RegExp(`^(?:[QF]-[0-9]+|S[0-9]+)-r${revision}\\.json$`).test(name));
+}
+
+function answer(planDir, plan, [id], o, now) {
   if (!id) usage('answer needs a question id, Q-NN or F-NN');
   const status = o.status ?? 'answered';
   if (!['answered', 'later', 'notApplicable'].includes(status)) usage('--status must be answered, later or notApplicable');
   const kind = status === 'answered' ? 'answer' : status;
   if (kind !== 'later' && !o.text) refuse(`${id} needs --text`);
+  if (tabRepliesWaiting(planDir, plan.revision)) refuse('Simon has replies waiting from the Plan tab: run replies first, then record this answer');
   const reply = { planId: plan.id, revision: plan.revision, at: now.toISOString(), source: 'terminal', kind, target: id, text: kind === 'later' ? null : o.text, part: null };
   const problems = replyProblems(reply, plan);
   if (problems.length) refuse(...problems);
@@ -364,7 +407,7 @@ function setAside(planDir, names) {
 }
 
 /** Internals the tests drive directly, to simulate two commands overlapping. */
-export const forTests = { load, save };
+export const forTests = { load, save, lock };
 
 export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard') } = {}) {
   try {
@@ -394,11 +437,11 @@ function change(command, planDir, positional, options, at) {
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(plan, positional, options, at) }[command]();
+  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(planDir, plan, positional, options, at) }[command]();
   return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at, seen)}` };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { code, out } = run(process.argv.slice(2));
   (code === 0 ? process.stdout : process.stderr).write(`${out}\n`);
   process.exitCode = code;
