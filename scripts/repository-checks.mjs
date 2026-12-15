@@ -68,6 +68,52 @@ export function checkSkillRouting(skills, agentsText) {
   if(missing.length)throw Error(`Skills not routed in global-instructions/AGENTS.md: ${missing.join(', ')}. Add a row to the §1 table.`);
   if(stale.length)throw Error(`global-instructions/AGENTS.md routes skills that do not exist: ${stale.join(', ')}`);
 }
+// Rules the shared instructions must state, each in its own section, so no edit can drop
+// or move one unnoticed. A section is the text under the "## " heading that starts with it.
+const AGENTS='global-instructions/AGENTS.md',CLAUDE='global-instructions/CLAUDE.md';
+const MANDATORY='These instructions are mandatory';
+export const INSTRUCTION_RULES=[
+  {file:AGENTS,section:MANDATORY,name:'instructions are mandatory',pattern:/mandatory, not guidance/},
+  {file:AGENTS,section:MANDATORY,name:'purpose, not visible step',pattern:/followed only when its purpose is met/},
+  {file:AGENTS,section:MANDATORY,name:'stop instead of partial compliance',pattern:/Never follow part of a rule and report it as done/},
+  {file:AGENTS,section:'2. ',name:'no merge proposed while a check fails or a finding is open',pattern:/Never propose a merge/},
+  {file:AGENTS,section:'4. ',name:'TDD is mandatory',pattern:/TDD is mandatory for every behaviour change/},
+  {file:AGENTS,section:'4. ',name:'behaviours first',pattern:/\*\*Behaviours first\.\*\*/},
+  {file:AGENTS,section:'4. ',name:'evidence of the TDD order',pattern:/\*\*Evidence of the order\.\*\*/},
+  {file:AGENTS,section:'4. ',name:'test rules, not just cases',pattern:/\*\*Test rules, not just cases\.\*\*/},
+  {file:AGENTS,section:'4. ',name:'a finding names a class',pattern:/A finding names a class of bug/},
+  {file:AGENTS,section:'4. ',name:'two-round stop',pattern:/\*\*Two-round stop\.\*\*/},
+  {file:AGENTS,section:'6. ',name:'Instruction check in every PR',pattern:/\*\*Instruction check\*\*/},
+  {file:AGENTS,section:'6. ',name:'local review before every push',pattern:/^### Local review before every push$/m},
+  {file:AGENTS,section:'6. ',name:'local review never in the hook',pattern:/never run in the hook/},
+  {file:AGENTS,section:'6. ',name:'local review in addition to Codex Review',pattern:/in addition to CI's `Codex Review`/},
+  {file:AGENTS,section:'6. ',name:'push once',pattern:/One push per finding is not "push once"/},
+  {file:AGENTS,section:'14. ',name:'done: behaviours tested before the code',pattern:/behaviours and rules were stated/},
+  {file:AGENTS,section:'14. ',name:'done: local review on the final diff',pattern:/local review ran on the final diff/},
+  {file:AGENTS,section:'Codex-specific notes',name:'Codex local review command',pattern:/`codex review --base [^`]+`/},
+  {file:AGENTS,section:'Codex-specific notes',name:'Codex /review preset',pattern:/`\/review` with the preset "Review against a base branch/},
+  {file:CLAUDE,section:'Using the skills in Claude Code',name:'Claude local review command',pattern:/`\/code-review [a-z]+`/},
+];
+// One lookup for every section, so the rule checks and the order check cannot disagree.
+function sectionIndex(text,start) {
+  const index=text.split(/^## /m).findIndex((part,i)=>i>0&&part.startsWith(start));
+  if(index<0)throw Error(`section "${start}" not found`);
+  return index;
+}
+export function instructionSection(text,start) {
+  return text.split(/^## /m)[sectionIndex(text,start)];
+}
+export function checkInstructionRules(files) {
+  for(const rule of INSTRUCTION_RULES) {
+    let section;
+    try{section=instructionSection(files[rule.file]??'',rule.section);}catch(error){throw Error(`${rule.file}: ${error.message}`);}
+    if(!rule.pattern.test(section))throw Error(`${rule.file}: ${rule.name} is missing from its section "${rule.section}"`);
+  }
+  const text=files[AGENTS];
+  let order;
+  try{order=sectionIndex(text,MANDATORY)<sectionIndex(text,'1. ');}catch(error){throw Error(`${AGENTS}: ${error.message}`);}
+  if(!order)throw Error(`${AGENTS}: the mandatory section must come before §1`);
+}
 export function releasePlan(previousTag, texts, existingTag, expectedPackage='custom-skills') {
   if(!texts.length)return null;
   const notes=texts.map(text=>parseNote(text,expectedPackage));
@@ -91,6 +137,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   } else if(mode==='skills') {
     const skills=readdirSync('.',{withFileTypes:true}).filter(e=>e.isDirectory()&&!e.name.startsWith('.')&&existsSync(`${e.name}/SKILL.md`)).map(e=>e.name);
     checkSkillRouting(skills,readFileSync('global-instructions/AGENTS.md','utf8'));
+  } else if(mode==='instructions') {
+    checkInstructionRules(Object.fromEntries([AGENTS,CLAUDE].map(path=>[path,readFileSync(path,'utf8')])));
   } else if(mode==='changeset') {
     const base=process.env.BASE_SHA;
     if(!/^[a-f0-9]{40}$/.test(base??''))throw Error('BASE_SHA must identify the target commit');
@@ -106,5 +154,5 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
       const next=existsSync('plugins')?Object.fromEntries(readdirSync('plugins',{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>[entry.name,JSON.parse(readFileSync(`plugins/${entry.name}/plugin.json`,'utf8')).version])):{};
       checkPluginVersions(paths,previous,next,pluginSkills);
     }
-  } else throw Error('Expected branch, title, workflows, skills or changeset');
+  } else throw Error('Expected branch, title, workflows, skills, instructions or changeset');
 }

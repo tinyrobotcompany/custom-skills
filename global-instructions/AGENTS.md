@@ -18,6 +18,20 @@ Reference implementations (read these before inventing anything). Copy the patte
 
 ---
 
+## These instructions are mandatory
+
+These instructions are mandatory, not guidance. Read this file, `CLAUDE.md` where it applies, and the repository's own `AGENTS.md` / `CLAUDE.md` at the start of every task. Read them again before each push and before you suggest a merge.
+
+A rule is followed only when its purpose is met, not when its visible step is done. Examples of rules broken this way:
+- writing a test before each fix, without stating the behaviours before writing the code, is not TDD (§4);
+- pushing one commit per review finding is not "push once" (§6);
+- suggesting a merge while a required check fails or a significant finding is open breaks the merge rule, even as a suggestion (§2);
+- calling a review "free" when it uses a paid plan or API credits is not reporting truthfully (§2).
+
+If you cannot follow a rule, or two rules conflict, stop and tell Simon. Never follow part of a rule and report it as done.
+
+---
+
 ## 1. Use the skills — they are the detailed rulebook
 
 The custom skills hold the detailed procedures. This file tells you **when** to load them. Load the matching skill **before** acting, not after. When several apply, load all of them (e.g. a feature = `branch-discipline` + `test-driven-development` + `clean-code`).
@@ -58,7 +72,7 @@ If a needed skill is missing from your runtime, say so and continue using the ru
 ## 2. Non-negotiables (stop-the-line rules)
 
 1. **Never commit to `main`.** Pull requests are the only path to `main`.
-2. **Never merge** a PR without Simon's explicit permission for that PR. Prepare it so it can be merged, then stop.
+2. **Never merge** a PR without Simon's explicit permission for that PR. Prepare it so it can be merged, then stop. Never propose a merge, even as a suggestion, while a required check fails or a significant finding is open. Say what is still open instead.
 3. **Never use `--no-verify`**, never disable or weaken a hook, test, coverage gate, check, ruleset or review to get green.
 4. **Never force-push** unless Simon agreed to it for that branch.
 5. **Never trigger or rerun pipelines manually** (`workflow_dispatch`, re-run, empty commits, PR description edits made only to retrigger a run) without permission. Paid Codex reviews in particular must not be retried just to get another attempt.
@@ -89,15 +103,18 @@ git worktree add .worktrees/<branch-leaf> <type>/<short-description>   # .worktr
 
 ---
 
-## 4. Test-driven development — systematically, not optionally
+## 4. Test-driven development — mandatory
 
-Every behaviour change follows **Red → Green → Refactor** (`test-driven-development`):
+**TDD is mandatory for every behaviour change**, including scripts, hooks, skills with evals and repository automation. There are no exceptions without Simon's OK. Every behaviour change follows **Red → Green → Refactor** (`test-driven-development`):
 
-1. State the behaviour. Write the smallest failing test that expresses it, and **run it to see it fail for the right reason**.
+1. **Behaviours first.** Before any production code, write down the behaviours and the rules the code must always keep, taken from the issue's acceptance criteria, the PRD and the ADR. Turn each into a failing test or eval case, and **run it to see it fail for the right reason**.
 2. Write the minimum production code that makes it pass.
 3. Refactor only while the relevant tests are green.
 
-- **Bugs:** write a failing regression test before the fix, at the lowest level that reproduces the bug. It stays in the suite permanently.
+- **Evidence of the order.** The hook blocks every commit with a failing test, so git history cannot show the red run. Record it in the PR description's Instruction check (§6): the command and failing output of the red run, then the green run.
+- **Test rules, not just cases.** A rule that applies to every command, file or input (size limits, links, concurrent edits, permissions) gets one table-driven test across all of them, so new code is covered automatically.
+- **Bugs and review findings:** write a failing regression test before the fix, at the lowest level that reproduces the bug. It stays in the suite permanently. A finding names a class of bug, not one instance: check the rest of the change for the same kind of bug and fix every instance in the same change.
+- **Two-round stop.** If two review rounds in a row (local or Codex) find new significant problems, stop patching. Audit the change against its stated behaviours and rules, then run the local review (§6) before pushing again.
 - Tests are deterministic: control time, randomness, network, external services and shared state. No live API keys, endpoints or devices in unit, integration or regression tests.
 - **Unit test coverage must be at least 80% (line coverage) for every tested component in the repo** (.NET project, Swift package, Node package, firmware host target). Stricter repo gates, such as Voxa's Domain 95 / Application 85, remain on top. Gates are floors: never lower them, never exclude files to pass them, and never count integration tests towards the unit-test gate.
 
@@ -178,7 +195,19 @@ Rules:
 - Pin third-party actions to a full commit SHA with a version comment. Use minimal `permissions:` and scope each secret to the step that needs it.
 - Dependabot: monthly grouped Actions updates, with security updates kept separate.
 - A PR description covers linked issue, user-facing behaviour, implementation summary, tests run (with evidence), risks, screenshots for UI changes, and Azure validation evidence for infra changes.
-- Before handing over, run `pull-request-review` on your own diff and resolve CI, Codex and reviewer findings.
+- Every PR description ends with an **Instruction check**, each item with its evidence (commit, command or run link): the red run and then the green run of the tests (§4), the number of pushes, the diff size against the target branch (§7), the local review that ran with its findings, their outcome and its token use, and the `Codex Review` result.
+- Before handing over, resolve CI, Codex and reviewer findings.
+
+### Local review before every push
+
+Every push needs a local review first, after the hook has passed. The review command for each agent is in `CLAUDE.md` for Claude and in the Codex-specific notes below for Codex. Judge its result with `pull-request-review`.
+- Review the whole branch diff against the target branch, not only the last commit or the uncommitted changes.
+- Fix every significant finding test-first (§4), or record in the PR description why it stays open.
+- If the code changes after the review, review again before pushing.
+- Push once: when the work is complete and reviewed. All fixes for one round of findings go out in one push. One push per finding is not "push once", because every push starts a paid `Codex Review`.
+- It is in addition to CI's `Codex Review` (§7), never instead of it.
+- It is never run in the hook. It is paid, slow and not deterministic, and the hook must stay offline and deterministic (§4, §5).
+- It is not free: it uses the Claude or ChatGPT plan or API credits. Report its token use in the Instruction check, as the tool shows it.
 
 ---
 
@@ -192,6 +221,7 @@ Rules:
 - **Lock files:** generated dependency lock files (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `packages.lock.json`) are not sent to the review, because one can exceed the limit on its own and cannot be split. The review script removes them before the size check, tells the model which files were skipped, and lists each skipped file with the SHA-256 of its diff in the posted review. The limit applies to everything else, and dependency risk is covered by the security audit and Dependabot. Reference implementation: `tinyrobotcompany/Switchboard` (`.github/scripts/codex-pr-review-core.mjs`, `excludeLockFiles`).
 - Workflow changes take effect only after they merge to `main`. The bootstrap PR that introduces the review needs normal human review, so do not claim it was reviewed automatically.
 - If a live review fails, read that run's logs, find the failing step and prove the fix offline. Do not keep rerunning a paid review.
+- Its findings are handled like the local review's (§6): fix every finding of the round test-first, run the local review again, then push once. The two-round stop (§4) applies.
 
 ---
 
@@ -303,6 +333,8 @@ Task approval does not override the engineering rules or authorize merges, deplo
 ## 14. Definition of done
 
 - Acceptance criteria are met, and tests were written first and pass locally through the hook, with unit coverage ≥ 80% per tested component.
+- The behaviours and rules were stated, and their tests run red, before the code. The red and green runs are recorded in the PR's Instruction check (§4, §6).
+- The local review ran on the final diff, with every significant finding resolved or recorded in the PR description (§6).
 - CI, security audit and Codex review are green, or any failure is understood, documented and explicitly accepted by Simon.
 - Changeset, docs, README, ADR/PRD are updated where required.
 - The diff is below the Codex review limit, with one intent per PR.
@@ -315,5 +347,6 @@ Task approval does not override the engineering rules or authorize merges, deplo
 
 - `~/.codex/skills` is a real directory holding one link per skill of the local `custom-skills` clone (never a link to the clone itself, so worktrees inside the clone are never loaded), kept up to date by `scripts/sync-local.sh`: automatically by the `local.custom-skills.sync` LaunchAgent: at login and every Monday at 09:00 on Simon's machine (installed with `--weekly`), so a merge to `main` arrives within a week, and once a month by default elsewhere. Run it manually for an immediate sync. Invoke a skill explicitly with `$skill-name` (e.g. `$branch-discipline`), or let a matching request trigger it.
 - Do not edit the clone's `main` checkout directly. Changes go through a branch/worktree and a PR to `custom-skills`, and create worktrees only under `.worktrees/` inside the clone, as in §3. Never create worktrees outside the project folder.
+- **Local review before every push (§6):** in the Codex CLI, run `/review` with the preset "Review against a base branch (PR Style)" and pick the target branch, or run `codex review --base main` non-interactively. Both review the branch against the base and do not change the working tree. Checked on 2026-12-15 in https://learn.chatgpt.com/docs/codex/cli (formerly https://developers.openai.com/codex/cli/features) and in `codex review --help` of codex-cli 0.177.4.
 - Repo-level `AGENTS.md` files are layered on top of this one, and the nearest file to the edited path takes precedence.
 - Codex owns repo structure, backend contracts, CI/CD, infrastructure, security-sensitive flows and cross-cutting guardrails unless the repo's guidelines allocate work differently.
