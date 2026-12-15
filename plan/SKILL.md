@@ -27,8 +27,10 @@ anything else from a later step yourself.
   workflow copy yourself, and never work around a refusal.
 - **In order (WF-02).** Find where the plan stands in `plan.json`. Continue at the first step that is not
   done or not applicable, after checking that every earlier step is. A step is marked not applicable
-  only with a recorded reason and who decided it (`plan-state step <S#> notApplicable --reason "..." --by simon|planner`),
-  and only Simon decides that for a step the workflow does not mark optional.
+  only with a recorded reason and who decided it (`plan-state step <S#> notApplicable --reason "..." --by simon|planner`).
+  The planner decides it for one step only: S2 for a new repository, as `plan-intake` describes. S1, S3
+  and S4 are never skipped, and any later step is skipped only when Simon decides it (`--by simon`). The
+  writer refuses the rest.
 - **The plan's own workflow (SKL-10).** Read the steps from the plan's recorded copy,
   `<state>/plans/_workflows/<name>-<version>.json`, not from this folder's `workflow.json`, which may be
   newer. A plan keeps the version it started with.

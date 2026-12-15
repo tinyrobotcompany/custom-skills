@@ -93,6 +93,7 @@ test('plan-intake: its sample run on a fixture repository leaves a sound plan af
   const sample = readFileSync(path.join(root, 'plan-intake/references/sample-run.md'), 'utf8');
   const block = sample.match(/```sh\n([\s\S]*?)```/)[1];
   const lines = block.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('plan-state ') || l.startsWith('plan-tab '));
+  mkdirSync(path.join(root, '.artifacts'), { recursive: true });
   const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-skills-'));
   after(() => rmSync(scratch, { recursive: true, force: true }));
   const planDir = path.join(scratch, 'plans', 'plant-care');

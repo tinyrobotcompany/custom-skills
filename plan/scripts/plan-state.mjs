@@ -288,6 +288,8 @@ function step(plan, [id, status], o, now) {
   if (plan.waitingFor?.step === id) refuse(`${id} waits for Simon's ${plan.waitingFor.kind}: only his reply ends the wait`);
   if (status === 'notApplicable' && NEVER_SKIPPED.has(id)) refuse(`${id} cannot be marked not applicable: every plan goes through it`);
   if (s.status === 'done' || s.status === 'notApplicable') refuse(`${id} is ${s.status === 'done' ? 'done' : 'not applicable'}: reopening a step comes with the A7 changes (PL3)`);
+  if (id === 'S2' && plan.repository.isNew && status !== 'notApplicable') refuse('S2 is not applicable to a new repository: mark it notApplicable --reason "new repository" --by planner');
+  if (id === 'S2' && !plan.repository.isNew && status === 'notApplicable') refuse('S2 scans an existing repository: it is not applicable only to a new one (IDEA-02)');
   if (status === 'done' && s.status !== 'working') refuse(`${id} has not started`);
   if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   if (id === 'S4' && status === 'done') {
@@ -330,6 +332,7 @@ function wait(plan, [kind], o) {
   if (kind === 'answers' && stepId === 'S4' && !plan.questions.some((q) => q.step === 'S4' && (q.status === 'open' || (q.blocking && q.status === 'later')))) refuse('S4 has no question open, nor one that blocks left for later, to wait for (IDEA-05)');
   if (kind === 'followUpsDone') {
     if (lastRound(plan) === 'followUpsDone') refuse('Simon already said the follow-up questions are done: mark S4 done');
+    if (lastRound(plan) === 'moreFollowUps' && !askedSinceMore(plan)) refuse('Simon asked for another follow-up question: ask it before waiting for him to say he is done');
     followUpsSettled(plan, 'wait for its answer before the follow-up questions can end');
   }
   s.status = 'waitingForSimon';
@@ -364,6 +367,13 @@ function moreFollowUps(planDir, plan, o, now) {
 
 /** Simon's last word on a round of follow-up questions: "done" or "more", or null before either. */
 const lastRound = (plan) => plan.history.findLast((h) => h.by === 'simon' && h.target === 'S4' && (h.kind === 'followUpsDone' || h.kind === 'moreFollowUps'))?.kind ?? null;
+
+/** Whether a follow-up question was asked after Simon's last "more follow-ups": none is open when the
+ * wait for "done" starts, so one asked since then has been answered since. */
+function askedSinceMore(plan) {
+  const more = plan.history.findLast((h) => h.by === 'simon' && h.target === 'S4' && h.kind === 'moreFollowUps');
+  return plan.questions.some((q) => q.step === 'S4' && q.answeredAt !== null && q.answeredAt > more.at);
+}
 
 /** Records a reply Simon typed in the terminal exactly as the same reply from the Plan tab would be. */
 function fromTerminal(planDir, plan, { kind, target, text }, now) {

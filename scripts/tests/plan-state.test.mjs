@@ -41,8 +41,7 @@ function started(id = 'plant-care') {
 function inS3(id) {
   const planDir = started(id);
   ok(sb(planDir, 'step', 'S1', 'done'));
-  ok(sb(planDir, 'step', 'S2', 'working'));
-  ok(sb(planDir, 'step', 'S2', 'done', '--note', 'No repository yet'));
+  ok(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
   ok(sb(planDir, 'step', 'S3', 'working'));
   return planDir;
 }
@@ -128,8 +127,8 @@ test('every step from S1 to S4 leaves a sound plan file, and a refused change le
   ok(sb(planDir, 'step', 'S4', 'done'));
   assert.deepEqual(sound(planDir), []);
   const p = plan(planDir);
-  assert.deepEqual(p.steps.slice(0, 4).map((s) => s.status), ['done', 'done', 'done', 'done']);
-  assert.deepEqual(p.history.map((h) => h.kind).filter((k) => k !== 'answered'), ['stepDone', 'stepDone', 'stepDone', 'later', 'followUpsDone', 'stepDone']);
+  assert.deepEqual(p.steps.slice(0, 4).map((s) => s.status), ['done', 'notApplicable', 'done', 'done']);
+  assert.deepEqual(p.history.map((h) => h.kind).filter((k) => k !== 'answered'), ['stepDone', 'stepDone', 'later', 'followUpsDone', 'stepDone']);
 });
 
 test('an answer typed in the terminal and the same answer from the Plan tab give the same result', () => {
@@ -433,12 +432,11 @@ test('approval and comment replies are left in place for the approval skills tha
 
 test('steps only move forward: a finished step does not go back, and a step is done only once started', () => {
   const planDir = started('forward');
-  refused(sb(planDir, 'step', 'S2', 'done'), /S2 has not started/);
+  refused(sb(planDir, 'step', 'S3', 'done'), /S3 has not started/);
   ok(sb(planDir, 'step', 'S1', 'done'));
   refused(sb(planDir, 'step', 'S1', 'working'), /S1 is done: reopening a step comes with the A7 changes \(PL3\)/);
-  ok(sb(planDir, 'step', 'S2', 'working'));
-  ok(sb(planDir, 'step', 'S2', 'done'));
-  refused(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S2 is done: reopening a step comes with the A7 changes/);
+  ok(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
+  refused(sb(planDir, 'step', 'S2', 'working'), /S2 is not applicable: reopening a step comes with the A7 changes/);
 });
 
 test('plan.json and an existing workflow copy are read only within their size limits, also when checked again', () => {
@@ -675,4 +673,33 @@ test('"more follow-ups" from the Plan tab or the terminal ends the wait with his
   ok(sb(viaTerminal, 'wait', 'followUpsDone'));
   ok(sb(viaTerminal, 'followups-done'));
   ok(sb(viaTerminal, 'step', 'S4', 'done'));
+});
+
+test('S2 follows the repository: skipped only for a new one, and scanned for an existing one (IDEA-02)', () => {
+  const fresh = started('new-repo');
+  ok(sb(fresh, 'step', 'S1', 'done'));
+  refused(sb(fresh, 'step', 'S2', 'working'), /S2 is not applicable to a new repository: mark it notApplicable/);
+  ok(sb(fresh, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
+  const plans = newState();
+  const existing = path.join(plans, 'existing-repo');
+  ok(sb(existing, 'start', '--idea', 'x', '--repo-path', root, '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'));
+  ok(sb(existing, 'step', 'S1', 'done'));
+  refused(sb(existing, 'step', 'S2', 'notApplicable', '--reason', 'x', '--by', 'planner'), /S2 scans an existing repository: it is not applicable only to a new one/);
+  ok(sb(existing, 'step', 'S2', 'working'));
+});
+
+test('after Simon asks for another follow-up, the planner asks one before waiting for "done" again', () => {
+  const planDir = inS3('ask-his-question');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  ok(sb(planDir, 'more-follow-ups', '--text', 'What about holidays?'));
+  refused(sb(planDir, 'wait', 'followUpsDone'), /Simon asked for another follow-up question: ask it before waiting for him to say he is done/);
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Pause reminders on holiday?'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--text', 'Yes'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
 });
