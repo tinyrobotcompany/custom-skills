@@ -151,7 +151,7 @@ function writePrivate(file, text, flag = 'w') {
 /** The text of a file, read only if it is a file (not a link) within its size limit. The file is opened
  * once without following a link, and no more than limit + 1 bytes are read from it, so a file that
  * grows or is swapped after the check is still refused. */
-function readBounded(file, limit, tooLarge = `is over ${limit} bytes`) {
+function readBounded(file, limit, tooLarge = `is over ${limit} bytes`, check = () => {}) {
   if (!expect(file, 'file')) refuse(`${file} is missing`);
   let fd;
   try { fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch (error) {
@@ -160,7 +160,9 @@ function readBounded(file, limit, tooLarge = `is over ${limit} bytes`) {
     throw error;
   }
   try {
-    if (!fstatSync(fd).isFile()) refuse(`${file} is not a file`);
+    const opened = fstatSync(fd);
+    if (!opened.isFile()) refuse(`${file} is not a file`);
+    check(opened); // On the file actually read, never on an earlier look at its path.
     const buffer = Buffer.alloc(limit + 1);
     let length = 0;
     for (let read; length <= limit && (read = readSync(fd, buffer, length, limit + 1 - length, null)) > 0;) length += read;
@@ -252,9 +254,10 @@ function startOptions(planDir, from) {
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat) refuse(`${planDir} has no start file`);
   if (!stat.isFile()) refuse(`${file} is not a plain file`);
-  if (stat.mode & 0o077) refuse(`${file} is readable by others: it must be private to its owner (mode 600)`);
   let body;
-  try { body = JSON.parse(readBounded(file, START_LIMIT)); } catch (error) {
+  try { body = JSON.parse(readBounded(file, START_LIMIT, undefined, opened => {
+    if (opened.mode & 0o077) refuse(`${file} is readable by others: it must be private to its owner (mode 600)`);
+  })); } catch (error) {
     if (error instanceof Refusal) throw error;
     refuse(`${file} is not valid JSON`);
   }
