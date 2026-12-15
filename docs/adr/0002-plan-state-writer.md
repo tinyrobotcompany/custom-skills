@@ -28,13 +28,15 @@ Each folder and file must be the kind it should be (a folder, or a file) before 
 in `replies/` named like a reply that is a folder or a link is refused, not passed over. One command
 at a time works on a plan: it holds an exclusive lock file (`.plan.lock`) from reading to writing, and a
 second command is refused and run again; a lock left by a process that has died is taken over. Just
-before writing, the script also checks that `plan.json` still has the revision it read, which catches an
-edit made meanwhile by the planner's file tools, so no change is silently lost.
+before writing, the script also checks that `plan.json` still holds exactly the text it read, which
+catches any edit made meanwhile by the planner's file tools, so no change is silently lost.
 These checks guard against mistakes and against the planner's own tools, which can write files in the
 plan folder but cannot make links. Each folder is checked again right before it is written to. They do
 not guard against another program running as the same user, which could swap a folder for a link
 between a check and a write, but could equally write anywhere the user can without this script.
-`replies` acts on answers and on "follow-ups done", each checked against the plan as Simon saw it.
+`replies` acts on answers and on "follow-ups done", each checked against the plan as Simon saw it, and
+only under the name Switchboard gives it (`<target>-r<revision>.json`, created exclusively), so a
+question gets at most one reply per revision; a reply under any other name is set aside unused.
 Replies on approvals (approve, request changes, comment) are left in `replies/` for the approval skills
 that come with Switchboard PL3. `replies` saves the plan before it moves the replies to `replies/done/`. If a move fails after the save,
 the command still succeeds and warns the planner to run `replies` again; a reply already recorded in
@@ -46,6 +48,15 @@ in that step changes (no new question, no other wait, no change of step), so a r
 made stale by the planner. A wait for answers ends once no question in the step is open; one he left
 for later counts as his reply. Steps only move forward (not started, working, done, or not
 applicable); reopening a step comes with the A7 changes in Switchboard PL3.
+
+Every change to the script keeps these rules, and its tests check each one:
+
+1. Every file is read through one bounded reader: never through a link, never past its size limit.
+2. `plan.json` is replaced only if it still holds exactly the text the command read; a new file
+   (a plan, a workflow copy, a lock, an archived reply) never replaces one already there.
+3. Each reply acts at most once: only under its contract name, and never again once in `history`.
+4. Nothing in a step that waits for Simon changes until his reply, and steps only move forward.
+5. Every plan written passes Switchboard's schema and plan rules, or nothing is written.
 
 The schema and rules belong to Switchboard. `plan/contracts/` holds unchanged copies of
 `plan-state.schema.json`, `plan-reply.schema.json`, `plan-contracts.mjs` and `json-schema-lite.mjs`, and

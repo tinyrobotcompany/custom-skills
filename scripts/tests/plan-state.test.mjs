@@ -354,10 +354,10 @@ test('start refuses a workflow copy that is a link, even to the same content, an
 
 test('a change based on a revision that has since moved on is refused, so no change is lost', () => {
   const planDir = inS3();
-  const { plan: stale, workflow: wf } = forTests.load(planDir);
+  const { plan: stale, workflow: wf, seen } = forTests.load(planDir);
   ok(sb(planDir, 'ask', 'Q-01'));
   stale.questions.push({ id: 'Q-02', step: 'S3', text: workflow.questions[1].text, proposed: null, options: [], blocking: true, status: 'open', answer: null, answeredAt: null, source: null });
-  assert.throws(() => forTests.save(planDir, stale, wf, now()), /plan.json changed since it was read: run the command again/);
+  assert.throws(() => forTests.save(planDir, stale, wf, now(), seen), /plan.json changed since it was read: run the command again/);
   assert.deepEqual(plan(planDir).questions.map((q) => q.id), ['Q-01']);
 });
 
@@ -441,9 +441,9 @@ test('steps only move forward: a finished step does not go back, and a step is d
 
 test('plan.json and an existing workflow copy are read only within their size limits, also when checked again', () => {
   const planDir = started('size-checked');
-  const { plan: loaded, workflow: wf } = forTests.load(planDir);
+  const { plan: loaded, workflow: wf, seen } = forTests.load(planDir);
   writeFileSync(path.join(planDir, 'plan.json'), ' '.repeat(1024 * 1024 + 1));
-  assert.throws(() => forTests.save(planDir, loaded, wf, now()), /plan\.json is over \d+ bytes/);
+  assert.throws(() => forTests.save(planDir, loaded, wf, now(), seen), /plan\.json is over \d+ bytes/);
 
   const plans = newState();
   mkdirSync(path.join(plans, '_workflows'), { recursive: true });
@@ -469,4 +469,32 @@ test('a folder or link named like a reply is refused, not passed over', () => {
   rmSync(path.join(planDir, 'replies', 'odd.json'), { recursive: true });
   symlinkSync(path.join(planDir, 'plan.json'), path.join(planDir, 'replies', 'linked.json'));
   refused(sb(planDir, 'replies'), /linked\.json is a link/);
+});
+
+test('an edit to plan.json that keeps its revision is not overwritten', () => {
+  const planDir = started('same-revision-edit');
+  const { plan: loaded, workflow: wf, seen } = forTests.load(planDir);
+  const edited = plan(planDir);
+  edited.idea = 'An idea changed by another tool';
+  writeFileSync(path.join(planDir, 'plan.json'), JSON.stringify(edited));
+  assert.throws(() => forTests.save(planDir, loaded, wf, now(), seen), /plan\.json changed since it was read: run the command again/);
+  assert.equal(plan(planDir).idea, 'An idea changed by another tool');
+});
+
+test('a reply that acts counts only under the name Switchboard gives it, so one question gets one reply per revision', () => {
+  const planDir = inS3('one-reply');
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const first = replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'First' });
+  writeFileSync(path.join(planDir, 'replies', 'Q-01-copy.json'), JSON.stringify({ ...first, at: now().toISOString(), text: 'Second' }));
+  const result = ok(sb(planDir, 'replies'));
+  assert.match(result.out, /Q-01-copy\.json: not named as Switchboard names a reply/);
+  assert.equal(plan(planDir).questions[0].answer, 'First');
+  assert.ok(existsSync(path.join(planDir, 'replies', 'done', 'Q-01-copy.json')), 'set aside, not acted on');
+});
+
+test('a lock file too large to hold a process number is refused without reading it whole', () => {
+  const planDir = started('big-lock');
+  writeFileSync(path.join(planDir, '.plan.lock'), '1'.repeat(64));
+  refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock does not hold a process number/);
 });

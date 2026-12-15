@@ -2,14 +2,18 @@
 // The only way the planner skills change a plan state file (ADR 0002). Each command reads plan.json,
 // makes one change, raises the revision and writes the file whole (a temporary file, then rename),
 // but only when the result passes Switchboard's schema and plan rules, copied in ../contracts/.
-// A refused change leaves the file as it was and says why.
+// A refused change leaves the file as it was and says why. The rules it keeps (ADR 0002):
+// - every file is read through readBounded: never through a link, never past its size limit;
+// - plan.json is replaced only if it still holds exactly the text the command read, and a new file
+//   never replaces one already there;
+// - a reply acts only under the one name Switchboard gives it, so it acts at most once.
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, statSync, realpathSync, rmSync, linkSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../contracts/json-schema-lite.mjs';
-import { LIMITS, planProblems, replyProblems, workflowFileName } from '../contracts/plan-contracts.mjs';
+import { LIMITS, planProblems, replyFileName, replyProblems, workflowFileName } from '../contracts/plan-contracts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
@@ -27,6 +31,7 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   replies                                                                      (act on the Plan tab's replies)`;
 
 const WORKFLOW_LIMIT = 256 * 1024; // a workflow version file (docs/contracts/plan-state.md in Switchboard)
+const LOCK_LIMIT = 20; // a process number
 const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone' };
@@ -87,8 +92,8 @@ function lock(planDir) {
         return () => rmSync(file, { force: true });
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
-        const holder = readFileSync(file, 'utf8');
-        if (!/^[1-9][0-9]*$/.test(holder)) refuse(`${file} does not hold a process number: remove it if no plan-state command is running`);
+        const holder = readBounded(file, LOCK_LIMIT, 'does not hold a process number');
+        if (!/^[1-9][0-9]{0,9}$/.test(holder)) refuse(`${file} does not hold a process number: remove it if no plan-state command is running`);
         if (alive(Number(holder))) break;
         rmSync(file, { force: true });
       }
@@ -112,39 +117,42 @@ function writePrivate(file, text, flag = 'w') {
   chmodSync(file, 0o600);
 }
 
-/** Reads a JSON file the planner's file tools could also have written: not a link, within its size
- * limit, valid JSON and matching its schema, or refused. */
-function readChecked(file, limit, schema, name) {
+/** The text of a file, read only if it is a file (not a link) within its size limit. */
+function readBounded(file, limit, tooLarge = `is over ${limit} bytes`) {
   if (!expect(file, 'file')) refuse(`${file} is missing`);
-  if (statSync(file).size > limit) refuse(`${file} is over ${limit} bytes`);
+  if (statSync(file).size > limit) refuse(`${file} ${tooLarge}`);
+  return readFileSync(file, 'utf8');
+}
+
+/** JSON text the planner's file tools could also have written: valid JSON matching its schema, or refused. */
+function parseChecked(file, text, schema, name) {
   let value;
-  try { value = readJson(file); } catch (error) { refuse(`${file} could not be read as JSON: ${error.message}`); }
+  try { value = JSON.parse(text); } catch (error) { refuse(`${file} could not be read as JSON: ${error.message}`); }
   const problems = validate(schema, value);
   if (problems.length) refuse(`${file} does not match ${name}:`, ...problems);
   return value;
 }
 
-/** The text of a workflow copy already in place, read only if it is a file within the size limit. */
-function copyText(copy) {
-  expect(copy, 'file');
-  if (statSync(copy).size > WORKFLOW_LIMIT) refuse(`${copy} is over ${WORKFLOW_LIMIT} bytes`);
-  return readFileSync(copy, 'utf8');
-}
+const readChecked = (file, limit, schema, name) => parseChecked(file, readBounded(file, limit), schema, name);
 
+/** Reads the plan, the text it was read from (so a save can tell it changed), and its workflow copy. */
 function load(planDir) {
   const file = path.join(planDir, 'plan.json');
   if (!existsSync(file)) refuse(`${planDir} has no plan.json: start the plan first`);
-  const plan = readChecked(file, LIMITS.planFile, planSchema, 'its schema');
+  const seen = readBounded(file, LIMITS.planFile);
+  const plan = parseChecked(file, seen, planSchema, 'its schema');
   if (plan.id !== path.basename(planDir)) refuse(`${file} names plan ${plan.id}, not ${path.basename(planDir)}`);
   const workflowFile = path.join(path.dirname(planDir), workflowFileName(plan.workflow));
   expect(path.dirname(workflowFile), 'folder');
-  return { plan, workflow: readChecked(workflowFile, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema') };
+  return { plan, seen, workflow: readChecked(workflowFile, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema') };
 }
 
-function save(planDir, plan, workflow, now) {
+/** Writes the plan with a raised revision, if plan.json still holds the text it was read from
+ * (seen is null for a new plan, which must not exist yet). */
+function save(planDir, plan, workflow, now, seen) {
   const file = path.join(planDir, 'plan.json');
-  const onDisk = existsSync(file) ? readChecked(file, LIMITS.planFile, planSchema, 'its schema').revision : 0;
-  if (onDisk !== plan.revision) refuse('plan.json changed since it was read: run the command again');
+  const current = existsSync(file) ? readBounded(file, LIMITS.planFile) : null;
+  if (current !== seen) refuse('plan.json changed since it was read: run the command again');
   plan.revision += 1;
   plan.updatedAt = now.toISOString();
   const problems = [...validate(planSchema, plan), ...planProblems(plan, workflow, readdirSync(planDir))];
@@ -154,7 +162,10 @@ function save(planDir, plan, workflow, now) {
   expect(planDir, 'folder');
   const temporary = path.join(planDir, `.plan.json.${randomBytes(6).toString('hex')}.tmp`);
   writePrivate(temporary, text, 'wx');
-  renameSync(temporary, file);
+  if (seen !== null) renameSync(temporary, file);
+  else {
+    try { linkSync(temporary, file); } catch (error) { if (error.code === 'EEXIST') refuse(`${planDir} already has a plan`); throw error; } finally { rmSync(temporary, { force: true }); }
+  }
   return `revision ${plan.revision}`;
 }
 
@@ -180,8 +191,8 @@ function start(planDir, o, now) {
   if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
   if (!o.idea || !o.agent || !('repo-path' in o) || !('repo-name' in o) || !('terminal' in o) || o.new === o.existing) usage('start needs --idea, --repo-path, --repo-name, --new or --existing, --agent and --terminal');
   const source = path.join(here, '../workflow.json');
-  const workflow = readChecked(source, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema');
-  const text = readFileSync(source, 'utf8');
+  const text = readBounded(source, WORKFLOW_LIMIT);
+  const workflow = parseChecked(source, text, workflowSchema, 'the workflow schema');
   const workflows = path.join(path.dirname(planDir), '_workflows');
   const copy = path.join(path.dirname(planDir), workflowFileName(workflow));
   expect(workflows, 'folder');
@@ -203,19 +214,18 @@ function start(planDir, o, now) {
   };
   const problems = [...validate(planSchema, { ...plan, revision: 1 }), ...planProblems(plan, workflow, [])];
   if (problems.length) refuse(...problems);
-  if (existsSync(copy) && copyText(copy) !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
+  if (existsSync(copy) && readBounded(copy, WORKFLOW_LIMIT) !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
   mkdirSync(workflows, { recursive: true, mode: 0o700 });
   if (!existsSync(copy)) {
     try { writePrivate(copy, text, 'wx'); } catch (error) { if (error.code !== 'EEXIST') throw error; }
-    if (copyText(copy) !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
+    if (readBounded(copy, WORKFLOW_LIMIT) !== text) refuse(`${copy} differs from ${source}: a changed workflow needs a new version`);
   }
   mkdirSync(planDir, { recursive: true, mode: 0o700 });
   expect(planDir, 'folder');
   chmodSync(planDir, 0o700);
   const release = lock(planDir);
   try {
-    if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
-    return `plan ${plan.id} started; ${save(planDir, plan, workflow, now)}`;
+    return `plan ${plan.id} started; ${save(planDir, plan, workflow, now, null)}`;
   } finally { release(); }
 }
 
@@ -281,7 +291,8 @@ function answer(plan, [id], o, now) {
 }
 
 /** Acts on every reply waiting in replies/, in the order Simon gave them, then sets each aside in
- * replies/done/. Replies written while Simon saw the same revision are all checked against it. */
+ * replies/done/. Replies written while Simon saw the same revision are all checked against it; each
+ * acts only under its contract name (<target>-r<revision>.json), so a question gets one reply per revision. */
 function replies(planDir, plan) {
   const folder = path.join(planDir, 'replies');
   expect(folder, 'folder');
@@ -294,17 +305,16 @@ function replies(planDir, plan) {
   const readable = [];
   const unreadable = [];
   for (const name of names) {
-    let reply = null;
-    try { reply = statSync(path.join(folder, name)).size <= LIMITS.replyFile ? readJson(path.join(folder, name)) : null; } catch { reply = null; }
-    if (reply === null || validate(replySchema, reply).length) { report.push(`${name}: could not be read`); unreadable.push(name); }
+    const reply = readReply(path.join(folder, name));
+    if (reply === null) { report.push(`${name}: could not be read`); unreadable.push(name); }
     else if (FOR_APPROVAL_SKILLS.has(reply.kind)) report.push(`${name}: left for the approval skills (PL3)`);
+    else if (name !== replyFileName(reply)) { report.push(`${name}: not named as Switchboard names a reply, so set aside`); unreadable.push(name); }
     else readable.push({ name, reply });
   }
   readable.sort((a, b) => a.reply.at.localeCompare(b.reply.at) || a.name.localeCompare(b.name));
   let changed = false;
   for (const { reply } of readable) {
-    const recorded = plan.history.some((h) => h.by === 'simon' && h.at === reply.at && h.target === reply.target && h.source === reply.source && (h.kind === 'refused' || h.text === reply.text) && (h.kind === HISTORY[reply.kind] || h.kind === 'refused'));
-    if (recorded) { report.push(`${reply.target}: already recorded`); continue; }
+    if (plan.history.some((h) => alreadyRecorded(h, reply))) { report.push(`${reply.target}: already recorded`); continue; }
     changed = true;
     const problems = replyProblems(reply, asSeen);
     if (problems.length) {
@@ -317,6 +327,21 @@ function replies(planDir, plan) {
   }
   return { report, names: [...unreadable, ...readable.map((r) => r.name)], changed };
 }
+
+/** A reply in replies/, or null if it is too large, not JSON or not a reply. */
+function readReply(file) {
+  try {
+    const reply = JSON.parse(readBounded(file, LIMITS.replyFile));
+    return validate(replySchema, reply).length ? null : reply;
+  } catch (error) {
+    if (error instanceof Refusal || error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+/** A history entry made from this reply by an earlier run: acted on, or refused. */
+const alreadyRecorded = (h, reply) => h.by === 'simon' && h.at === reply.at && h.target === reply.target && h.source === reply.source
+  && (h.kind === 'refused' || (h.kind === HISTORY[reply.kind] && h.text === reply.text));
 
 /** Moves a file into a folder without ever replacing a file there: a hard link fails if the name is
  * taken, and then the file goes beside it under a unique name. */
@@ -362,15 +387,15 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
 }
 
 function change(command, planDir, positional, options, at) {
-    const { plan, workflow } = load(planDir);
-    if (command === 'replies') {
-      const { report, names, changed } = replies(planDir, plan);
-      if (changed) report.push(save(planDir, plan, workflow, at));
-      try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
-      return { code: 0, out: report.join('\n') };
-    }
-    const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(plan, positional, options, at) }[command]();
-    return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at)}` };
+  const { plan, workflow, seen } = load(planDir);
+  if (command === 'replies') {
+    const { report, names, changed } = replies(planDir, plan);
+    if (changed) report.push(save(planDir, plan, workflow, at, seen));
+    try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
+    return { code: 0, out: report.join('\n') };
+  }
+  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(plan, positional, options, at) }[command]();
+  return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at, seen)}` };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
