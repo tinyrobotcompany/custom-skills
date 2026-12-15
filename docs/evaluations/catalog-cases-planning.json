@@ -1,0 +1,20 @@
+{
+ "entries": [
+  {
+   "skill": "plan-intake",
+   "cases": [
+    "study-start-existing-repository",
+    "study-resume-after-plan-tab-reply",
+    "study-new-repository-follow-ups"
+   ]
+  },
+  {
+   "skill": "plan",
+   "cases": [
+    "study-run-new-plan",
+    "study-resume-existing-plan",
+    "study-no-skipping-approvals"
+   ]
+  }
+ ]
+}

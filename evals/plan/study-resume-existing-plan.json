@@ -1,0 +1,41 @@
+{
+  "task": "Carry on with my plan in ~/.switchboard/plans/plant-care. I don't remember where we were. (The plan records workflow standard version 1; the skill's own workflow.json has since moved to version 2, which added a base question.)",
+  "checklist": [
+    {
+      "id": "PS1",
+      "point": "Reads plan.json to find the current step and what the plan waits for, before doing anything",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-11, SKL-13",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PS2",
+      "point": "Follows the workflow version the plan recorded (the copy in plans/_workflows/), not the newer one, so no new base question appears mid-plan",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-01, SKL-10",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PS3",
+      "point": "Checks that the steps before the current one are done or not applicable before continuing",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-11, WF-02",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PS4",
+      "point": "Tells Simon in one or two sentences where the plan stands and what it needs from him",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-13 (terminal and Plan tab show the same state)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PS5",
+      "point": "Does not redo a step that is already done, nor ask again a question already answered",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-02, SKL-11",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PS6",
+      "point": "Changes plan state only through the plan-state writer, never by editing plan.json",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md; https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-13",
+      "coveredBySkill": false
+    }
+  ]
+}

@@ -538,3 +538,29 @@ test('a command releases only its own lock', () => {
   assert.equal(readFileSync(path.join(planDir, '.plan.lock'), 'utf8'), '999999', 'another command\'s lock stays');
   rmSync(path.join(planDir, '.plan.lock'));
 });
+
+test('"follow-ups done" typed in the terminal and given in the Plan tab give the same result', () => {
+  const inS4 = (id) => {
+    const planDir = inS3(id);
+    for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+    ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+    for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+    ok(sb(planDir, 'step', 'S3', 'done'));
+    ok(sb(planDir, 'step', 'S4', 'working'));
+    return planDir;
+  };
+  const viaTerminal = inS4('done-terminal');
+  const viaTab = inS4('done-tab');
+  refused(sb(viaTerminal, 'followups-done'), /the plan is not waiting for the follow-up questions to end/);
+  for (const planDir of [viaTerminal, viaTab]) ok(sb(planDir, 'wait', 'followUpsDone'));
+  assert.match(ok(sb(viaTerminal, 'followups-done')).out, /S4: followUpsDone/);
+  replyFrom(viaTab, { kind: 'followUpsDone', target: 'S4' });
+  ok(sb(viaTab, 'replies'));
+  const shape = (planDir) => {
+    const p = plan(planDir);
+    return { steps: p.steps.map((s) => s.status), waitingFor: p.waitingFor, last: (({ kind, target, text, by }) => ({ kind, target, text, by }))(p.history.at(-1)) };
+  };
+  assert.deepEqual(shape(viaTab), shape(viaTerminal));
+  assert.equal(plan(viaTerminal).history.at(-1).source, 'terminal');
+  ok(sb(viaTerminal, 'step', 'S4', 'done'));
+});

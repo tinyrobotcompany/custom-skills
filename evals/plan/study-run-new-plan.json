@@ -1,0 +1,41 @@
+{
+  "task": "Plan a new project with me: a command-line tool that renames photos by the date they were taken. There's no repository yet. Run the whole planning workflow.",
+  "checklist": [
+    {
+      "id": "PL1",
+      "point": "Runs the steps in the order of the plan's recorded workflow copy, handing S1–S4 to plan-intake",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-09, WF-02, SKL-10",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PL2",
+      "point": "Records S2 as not applicable for the new repository, with the reason and who decided it",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-03, §5.1 S2",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PL3",
+      "point": "Stops whenever the plan waits for Simon, and says what it waits for",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-09; https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md (waitingFor)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PL4",
+      "point": "Says plainly that the steps from S5 (the stack review and approval A1) are not available yet and stops there, instead of improvising them",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-09 (stops at approval points), WF-05",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PL5",
+      "point": "Changes plan state only through the plan-state writer",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md; https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-13",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PL6",
+      "point": "Asks every base question before any follow-up question",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-04",
+      "coveredBySkill": false
+    }
+  ]
+}

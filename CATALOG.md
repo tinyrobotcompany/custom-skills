@@ -1,6 +1,6 @@
 # Skills Catalog
 
-Updated: 2026-12-10
+Updated: 2026-12-15
 
 ## Grouped Skills
 
@@ -35,6 +35,8 @@ Updated: 2026-12-10
 
 ### engineering-practice
 - `branch-discipline` (subdomain: `delivery-quality`)
+- `plan` (subdomain: `planning`)
+- `plan-intake` (subdomain: `planning`)
 - `production-incident-root-cause` (subdomain: not declared in skill metadata)
 - `pull-request-review` (subdomain: `delivery-quality`)
 - `test-driven-development` (subdomain: `delivery-quality`)

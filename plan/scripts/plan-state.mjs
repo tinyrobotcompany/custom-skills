@@ -28,6 +28,7 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   ask <Q-NN|F-NN> [--text <text>] [--proposed <text>] [--option <text>]... [--not-blocking]
   wait answers --step S3|S4 | wait followUpsDone
   answer <Q-NN|F-NN> [--status answered|later|notApplicable] [--text <text>]   (typed in the terminal)
+  followups-done                                                               (typed in the terminal)
   replies                                                                      (act on the Plan tab's replies)`;
 
 const WORKFLOW_LIMIT = 256 * 1024; // a workflow version file (docs/contracts/plan-state.md in Switchboard)
@@ -325,12 +326,20 @@ function answer(planDir, plan, [id], o, now) {
   if (!['answered', 'later', 'notApplicable'].includes(status)) usage('--status must be answered, later or notApplicable');
   const kind = status === 'answered' ? 'answer' : status;
   if (kind !== 'later' && !o.text) refuse(`${id} needs --text`);
+  return fromTerminal(planDir, plan, { kind, target: id, text: kind === 'later' ? null : o.text }, now);
+}
+
+/** Simon says in the terminal that the follow-up questions are done. */
+const followUpsDone = (planDir, plan, now) => fromTerminal(planDir, plan, { kind: 'followUpsDone', target: 'S4', text: null }, now);
+
+/** Records a reply Simon typed in the terminal exactly as the same reply from the Plan tab would be. */
+function fromTerminal(planDir, plan, { kind, target, text }, now) {
   if (tabRepliesWaiting(planDir, plan.revision)) refuse('Simon has replies waiting from the Plan tab: run replies first, then record this answer');
-  const reply = { planId: plan.id, revision: plan.revision, at: now.toISOString(), source: 'terminal', kind, target: id, text: kind === 'later' ? null : o.text, part: null };
+  const reply = { planId: plan.id, revision: plan.revision, at: now.toISOString(), source: 'terminal', kind, target, text, part: null };
   const problems = replyProblems(reply, plan);
   if (problems.length) refuse(...problems);
   apply(plan, reply);
-  return `${id}: ${HISTORY[kind]}`;
+  return `${target}: ${HISTORY[kind]}`;
 }
 
 /** Acts on every reply waiting in replies/, in the order Simon gave them, then sets each aside in
@@ -413,7 +422,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -437,7 +446,7 @@ function change(command, planDir, positional, options, at) {
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(planDir, plan, positional, options, at) }[command]();
+  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at) }[command]();
   return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at, seen)}` };
 }
 

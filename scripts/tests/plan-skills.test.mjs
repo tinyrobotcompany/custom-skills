@@ -1,0 +1,103 @@
+// Rules every planner skill keeps (Switchboard Plan PRD SKL-10 to SKL-13, issue #169), each checked across
+// every planner skill, so a new skill is covered as soon as it is added to SKILLS.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { run } from '../../plan/scripts/plan-state.mjs';
+import { validate } from '../../plan/contracts/json-schema-lite.mjs';
+import { planProblems } from '../../plan/contracts/plan-contracts.mjs';
+
+const root = path.resolve(import.meta.dirname, '../..');
+const SKILLS = ['plan', 'plan-intake'];
+const NOTICE = 'Simon replied in the Plan tab. Read the plan state file.';
+const workflow = JSON.parse(readFileSync(path.join(root, 'plan/workflow.json'), 'utf8'));
+const schema = JSON.parse(readFileSync(path.join(root, 'plan/contracts/plan-state.schema.json'), 'utf8'));
+const COMMANDS = [...run([]).out.matchAll(/^ {2}([a-z][a-z-]*)\b/gm)].map((m) => m[1]);
+
+/** The skill's own instructions: SKILL.md and its references, not the workflow file it reads. */
+function texts(skill) {
+  const folder = path.join(root, skill);
+  const references = path.join(folder, 'references');
+  const files = ['SKILL.md', ...(existsSync(references) ? readdirSync(references).filter((f) => f.endsWith('.md')).map((f) => path.join('references', f)) : [])];
+  return files.map((file) => ({ file: `${skill}/${file}`, text: readFileSync(path.join(folder, file), 'utf8') }));
+}
+const all = (skill) => texts(skill).map((t) => t.text).join('\n');
+
+test('the writer lists its commands', () => {
+  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'replies']);
+});
+
+for (const skill of SKILLS) {
+  test(`${skill}: is a skill named after its folder, with Codex metadata`, () => {
+    const skillMd = readFileSync(path.join(root, skill, 'SKILL.md'), 'utf8');
+    assert.match(skillMd, new RegExp(`^---\\nname: ${skill}\\ndescription: "(?:[^"\\\\]|\\\\.){40,}"\\n`));
+    assert.ok(existsSync(path.join(root, skill, 'agents', 'openai.yaml')));
+  });
+
+  test(`${skill}: keeps no list of steps or questions, and reads the plan's recorded workflow copy (SKL-10)`, () => {
+    for (const { file, text } of texts(skill)) {
+      for (const q of workflow.questions) assert.ok(!text.includes(q.text), `${file} copies ${q.id}`);
+    }
+    assert.match(all(skill), /plans\/_workflows\/<name>-<version>\.json/);
+  });
+
+  test(`${skill}: changes plan state only through the writer, with commands it has (SKL-13, ADR 0002)`, () => {
+    const text = all(skill);
+    assert.match(text, /[Nn]ever edit `plan\.json`/);
+    assert.doesNotMatch(text, /jq\b[^\n]*plan\.json|>\s*\S*plan\.json/);
+    const used = [...text.matchAll(/\bplan-state(?:\.mjs)? ([a-z][a-z-]*)/g)].map((m) => m[1]);
+    assert.ok(used.length > 0, 'names the writer commands it uses');
+    for (const command of used) assert.ok(COMMANDS.includes(command), `${skill} uses ${command}, which the writer does not have`);
+  });
+
+  test(`${skill}: the writer path it gives resolves from its own folder`, () => {
+    const paths = [...all(skill).matchAll(/`node ([^`\s]*plan-state\.mjs)/g)].map((m) => m[1]);
+    assert.ok(paths.length > 0);
+    for (const p of paths) assert.ok(existsSync(path.resolve(root, skill, p)), `${p} from ${skill}/`);
+  });
+
+  test(`${skill}: acts on the fixed notice line by running replies, and records terminal answers with the writer`, () => {
+    const text = all(skill);
+    assert.ok(text.includes(NOTICE), 'quotes the notice line exactly');
+    assert.match(text, /plan-state(?:\.mjs)? replies/);
+    assert.match(text, /plan-state(?:\.mjs)? answer/);
+    assert.match(text, /plan-state(?:\.mjs)? followups-done/);
+  });
+}
+
+/** Splits one shell line into words, keeping quoted text together. */
+const words = (line) => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+
+test('plan-intake: its sample run on a fixture repository leaves a sound plan after every command (issue #169)', () => {
+  const sample = readFileSync(path.join(root, 'plan-intake/references/sample-run.md'), 'utf8');
+  const block = sample.match(/```sh\n([\s\S]*?)```/)[1];
+  const lines = block.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('plan-state '));
+  const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-skills-'));
+  after(() => rmSync(scratch, { recursive: true, force: true }));
+  const planDir = path.join(scratch, 'plans', 'plant-care');
+  const repo = path.join(root, 'scripts/tests/fixtures/plan-intake-repo');
+  let clock = Date.parse('2026-12-15T09:00:00Z');
+  const asked = [];
+  for (const line of lines) {
+    const [command, comment] = line.split(/\s+#\s*/);
+    const args = words(command.replaceAll('$REPO', repo)).slice(1);
+    const before = existsSync(path.join(planDir, 'plan.json')) ? readFileSync(path.join(planDir, 'plan.json'), 'utf8') : null;
+    const result = run([...args, '--plan', planDir], { now: () => new Date((clock += 60_000)), stateDir: scratch });
+    if (comment?.startsWith('refused')) {
+      assert.notEqual(result.code, 0, `${line} should be refused`);
+      assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before, 'a refused command changes nothing');
+      continue;
+    }
+    assert.equal(result.code, 0, `${line}\n${result.out}`);
+    const plan = JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
+    assert.deepEqual([...validate(schema, plan), ...planProblems(plan, workflow, readdirSync(planDir))], [], line);
+    if (args[0] === 'ask') asked.push(args[1]);
+  }
+  const firstFollowUp = asked.findIndex((id) => id.startsWith('F-'));
+  assert.deepEqual(asked.slice(0, firstFollowUp), workflow.questions.map((q) => q.id), 'every base question, in order, before any follow-up (WF-04)');
+  assert.ok(firstFollowUp > 0, 'the sample asks follow-up questions');
+  const plan = JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
+  assert.deepEqual(plan.steps.slice(0, 5).map((s) => s.status), ['done', 'done', 'done', 'done', 'notStarted']);
+  assert.ok(plan.questions.some((q) => !q.blocking), 'a question that does not block is recorded as such (IDEA-05)');
+});
