@@ -1,7 +1,9 @@
 # A sample run of S1 to S4
 
 The commands the planner runs for one plan on an existing repository, in order, with Simon's answers as
-he might give them. `plan-state` stands for `node ../plan/scripts/plan-state.mjs --plan <state>/plans/plant-care`
+he might give them. `plan-state` stands for `node <skills>/plan/scripts/plan-state.mjs --plan <state>/plans/plant-care` (by
+its absolute path), `plan-tab <kind> <target> ["text"]` for a reply Simon gives in the Plan tab (Switchboard
+writes it to `replies/` and sends the notice line),
 and `$REPO` for the repository's path. `scripts/tests/plan-skills.test.mjs` runs every line below against
 `scripts/tests/fixtures/plan-intake-repo` and checks the plan state after each one. A line marked
 `# refused` must be refused and leave the plan unchanged.
@@ -51,7 +53,7 @@ plan-state answer Q-03 --status notApplicable --text "Simon is the owner"
 plan-state answer Q-04 --text "Simon gets a reminder on the right day for each of his plants"
 plan-state answer Q-05 --text "Sensors, automatic watering and native mobile apps"
 plan-state answer Q-06 --text "No fixed date"
-plan-state answer Q-07 --text "Web"
+plan-state answer Q-07 --status later
 plan-state answer Q-08 --text "Existing: tinyrobotcompany/plant-care"
 plan-state answer Q-09 --text "Yes, as it is"
 plan-state answer Q-10 --text "None"
@@ -66,9 +68,13 @@ plan-state answer Q-18 --text "Claude Code"
 plan-state answer Q-19 --text "PLC, on a new project board"
 plan-state answer Q-20 --text "Private"
 plan-state answer Q-21 --text "Add one plant and get one reminder"
-plan-state step S3 done   # refused: Q-13 was left for later, so ask it again
+plan-state step S3 done   # refused: Q-07 and Q-13 were left for later, so ask them again
 plan-state wait answers --step S3
-plan-state answer Q-13 --text "Azure, default region"
+plan-tab answer Q-07 "Web"
+plan-state replies
+plan-state wait answers --step S3   # one answer ends the wait, so wait again for each question still left for later
+plan-tab answer Q-13 "Azure, default region"
+plan-state replies
 plan-state step S3 done
 
 # S4: follow-up questions for this project, only after every base question is answered
@@ -76,10 +82,12 @@ plan-state step S4 working
 plan-state ask F-01 --text "How should reminders reach people: email, web push, or both?" --option "Email" --option "Web push" --option "Both"
 plan-state ask F-02 --text "Should a plant's watering interval change with the season?" --option "Yes" --option "No" --not-blocking
 plan-state wait answers --step S4
-plan-state answer F-01 --text "Email"
-plan-state answer F-02 --status later
-plan-state wait followUpsDone
-plan-state followups-done
+plan-tab answer F-01 "Email"
+plan-tab later F-02
+plan-state replies
+plan-state wait followUpsDone   # no more questions: wait for Simon to say so, in the Plan tab or the terminal
+plan-tab followUpsDone S4
+plan-state replies
 plan-state step S4 done
 ```
 

@@ -308,6 +308,8 @@ function wait(plan, [kind], o) {
   if (!s) usage('wait answers needs --step S3 or S4');
   if (plan.waitingFor) refuse(stillWaiting(plan));
   if (s.status !== 'working') refuse(`${stepId} is not under way`);
+  const unsettled = kind === 'followUpsDone' && plan.questions.find((q) => q.step === 'S4' && q.blocking && (q.status === 'open' || q.status === 'later'));
+  if (unsettled) refuse(`${unsettled.id} blocks the plan and is not answered: ask it again before the follow-up questions can end (IDEA-05)`);
   s.status = 'waitingForSimon';
   plan.waitingFor = { kind, step: stepId, approval: null, outputs: [] };
   return `waiting for ${kind} in ${stepId}`;

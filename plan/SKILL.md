@@ -19,8 +19,10 @@ anything else from a later step yourself.
 
 ## Rules
 
-- **The writer.** Every change to a plan goes through `node scripts/plan-state.mjs` (relative to this
-  skill's folder), written `plan-state` below, with `--plan <state>/plans/<plan-id>`, where `<state>`
+- **The writer.** Every change to a plan goes through `node <skills>/plan/scripts/plan-state.mjs`,
+  written `plan-state` below, where `<skills>` is the folder the skills are installed in (the parent
+  of this skill's folder). Always run it by that absolute path, from any folder: it is the command
+  Switchboard allows (ADR 0002). Every command takes `--plan <state>/plans/<plan-id>`, where `<state>`
   is `Switchboard__StateDirectory` or `~/.switchboard`. **Never edit `plan.json`**, a reply file or a
   workflow copy yourself, and never work around a refusal.
 - **In order (WF-02).** Find where the plan stands in `plan.json`. Continue at the first step that is not
@@ -37,7 +39,9 @@ anything else from a later step yourself.
 
 ## Running it
 
-1. **A new plan:** follow `plan-intake` from S1. **An existing plan:** read its `plan.json`, say in one or
+1. **A new plan:** follow `plan-intake` from S1. When Switchboard started this session from the Plan
+   tab, its first message gives the plan folder, idea, repository and agent, and the terminal is this
+   tmux session (`tmux display-message -p '#S'`): use them as given. **An existing plan:** read its `plan.json`, say in one or
    two sentences where it stands, and continue.
 2. **Simon's replies.** On the notice line `Simon replied in the Plan tab. Read the plan state file.`, run
    `plan-state replies` first. Record what he types in the terminal with `plan-state answer` (and

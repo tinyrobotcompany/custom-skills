@@ -46,7 +46,9 @@ the command still succeeds and warns the planner to run `replies` again; a reply
 duplicate is set aside beside it under a unique name.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
 same result. A terminal answer waits while a Plan tab reply written at the same revision is waiting, so
-recording one never makes the other stale: the planner runs `replies` first. Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
+recording one never makes the other stale: the planner runs `replies` first.
+"Follow-up questions done" can be said in either place too (`followups-done` in the terminal), and only
+once every blocking follow-up question is answered or not applicable (IDEA-05). Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
 in that step changes (no new question, no other wait, no change of step), so a reply he writes is never
 made stale by the planner. A wait for answers ends once no question in the step is open; one he left
 for later counts as his reply. Steps only move forward (not started, working, done, or not

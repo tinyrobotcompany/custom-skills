@@ -2,11 +2,11 @@
 // every planner skill, so a new skill is covered as soon as it is added to SKILLS.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { run } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
-import { planProblems } from '../../plan/contracts/plan-contracts.mjs';
+import { planProblems, replyFileName } from '../../plan/contracts/plan-contracts.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const SKILLS = ['plan', 'plan-intake'];
@@ -51,10 +51,21 @@ for (const skill of SKILLS) {
     for (const command of used) assert.ok(COMMANDS.includes(command), `${skill} uses ${command}, which the writer does not have`);
   });
 
-  test(`${skill}: the writer path it gives resolves from its own folder`, () => {
-    const paths = [...all(skill).matchAll(/`node ([^`\s]*plan-state\.mjs)/g)].map((m) => m[1]);
+  test(`${skill}: runs the writer by its absolute installed path, the command Switchboard allows (ADR 0002)`, () => {
+    const text = all(skill);
+    const paths = [...text.matchAll(/node ([^`\s"]*plan-state\.mjs)/g)].map((m) => m[1]);
     assert.ok(paths.length > 0);
-    for (const p of paths) assert.ok(existsSync(path.resolve(root, skill, p)), `${p} from ${skill}/`);
+    for (const p of paths) {
+      assert.ok(p.startsWith('<skills>/'), `${skill} gives ${p}, not <skills>/plan/scripts/plan-state.mjs`);
+      assert.ok(existsSync(path.join(root, p.slice('<skills>/'.length))), `${p} with <skills> as the skills folder`);
+    }
+    assert.match(text, /absolute path/);
+  });
+
+  test(`${skill}: uses the plan folder and terminal Switchboard gives when it started the session`, () => {
+    const text = all(skill);
+    assert.match(text, /Switchboard started/);
+    assert.match(text, /tmux display-message -p '#S'/);
   });
 
   test(`${skill}: acts on the fixed notice line by running replies, and records terminal answers with the writer`, () => {
@@ -66,13 +77,21 @@ for (const skill of SKILLS) {
   });
 }
 
+/** Writes a reply as Switchboard does from the Plan tab: plan-tab <kind> <target> ["text"]. */
+function tabReply(planDir, [kind, target, text = null], at) {
+  const plan = JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
+  const reply = { schemaVersion: 1, planId: plan.id, revision: plan.revision, at: at.toISOString(), source: 'tab', kind, target, text, part: null };
+  mkdirSync(path.join(planDir, 'replies'), { recursive: true });
+  writeFileSync(path.join(planDir, 'replies', replyFileName(reply)), JSON.stringify(reply));
+}
+
 /** Splits one shell line into words, keeping quoted text together. */
 const words = (line) => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
 
 test('plan-intake: its sample run on a fixture repository leaves a sound plan after every command (issue #169)', () => {
   const sample = readFileSync(path.join(root, 'plan-intake/references/sample-run.md'), 'utf8');
   const block = sample.match(/```sh\n([\s\S]*?)```/)[1];
-  const lines = block.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('plan-state '));
+  const lines = block.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('plan-state ') || l.startsWith('plan-tab '));
   const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-skills-'));
   after(() => rmSync(scratch, { recursive: true, force: true }));
   const planDir = path.join(scratch, 'plans', 'plant-care');
@@ -80,6 +99,7 @@ test('plan-intake: its sample run on a fixture repository leaves a sound plan af
   let clock = Date.parse('2026-12-15T09:00:00Z');
   const asked = [];
   for (const line of lines) {
+    if (line.startsWith('plan-tab ')) { tabReply(planDir, words(line).slice(1), new Date((clock += 60_000))); continue; }
     const [command, comment] = line.split(/\s+#\s*/);
     const args = words(command.replaceAll('$REPO', repo)).slice(1);
     const before = existsSync(path.join(planDir, 'plan.json')) ? readFileSync(path.join(planDir, 'plan.json'), 'utf8') : null;
@@ -100,4 +120,6 @@ test('plan-intake: its sample run on a fixture repository leaves a sound plan af
   const plan = JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
   assert.deepEqual(plan.steps.slice(0, 5).map((s) => s.status), ['done', 'done', 'done', 'done', 'notStarted']);
   assert.ok(plan.questions.some((q) => !q.blocking), 'a question that does not block is recorded as such (IDEA-05)');
+  assert.ok(plan.history.some((h) => h.source === 'tab' && h.kind === 'followUpsDone'), 'S4 ends from the Plan tab alone');
+  assert.ok(plan.questions.filter((q) => q.step === 'S3' && q.source === 'tab').length >= 2, 'two questions left for later are answered in turn');
 });

@@ -15,10 +15,12 @@ steps to this one; this skill can also run on its own.
 
 ## Ground rules
 
-- **The writer.** Every change to a plan goes through `node ../plan/scripts/plan-state.mjs`
-  (relative to this skill's folder), written `plan-state` below. Every command takes
-  `--plan <state>/plans/<plan-id>`, where `<state>` is `Switchboard__StateDirectory` or `~/.switchboard`.
-  Run it without arguments to see its commands.
+- **The writer.** Every change to a plan goes through `node <skills>/plan/scripts/plan-state.mjs`,
+  written `plan-state` below, where `<skills>` is the folder the skills are installed in (the parent
+  of this skill's folder, such as `~/.claude/skills` or `~/.codex/skills`). Always run it by that
+  absolute path, from any folder: it is the command Switchboard allows the planner to run (ADR 0002).
+  Every command takes `--plan <state>/plans/<plan-id>`, where `<state>` is
+  `Switchboard__StateDirectory` or `~/.switchboard`. Run it without arguments to see its commands.
 - **Never edit `plan.json`**, a reply file or a workflow copy yourself. If the writer refuses a
   command, read why, fix the cause and run it again. Never work around a refusal.
 - **The workflow comes from the plan.** Read the steps and the base questions from the plan's recorded
@@ -43,8 +45,12 @@ steps to this one; this skill can also run on its own.
 
 ## S1: Intake
 
-1. Take the idea in Simon's words and the target repository: its path and `owner/name`, or new. Choose a
-   short plan id (lowercase letters, digits and dashes) and ask if unsure.
+1. **When Switchboard started this session** from the Plan tab, its first message gives the plan folder,
+   the idea, the repository and the agent: use them exactly as given. The terminal is the tmux session
+   this runs in (`tmux display-message -p '#S'` when `$TMUX` is set, otherwise `-`).
+   **When the plan is started by hand,** take the idea in Simon's words and the target repository (its
+   path and `owner/name`, or new), and choose a short plan id (lowercase letters, digits and dashes);
+   ask if unsure.
 2. `plan-state start --idea "<idea>" --repo-path <path|-> --repo-name <owner/name|-> --new|--existing --agent claudeCode|codex --terminal <name|->`
 3. Restate the idea in one paragraph. Take any correction, then `plan-state step S1 done --note "<the paragraph>"`.
 
@@ -65,7 +71,8 @@ steps to this one; this skill can also run on its own.
 3. `plan-state wait answers --step S3`. Show the questions in the terminal by group, mark the proposed
    answers "from the repository: confirm or change", and stop.
 4. Record his answers as above. The wait ends once no question is open. If he left some for later, ask
-   them again with `plan-state wait answers --step S3`: S3 is done only when every base question is
+   them again: run `plan-state wait answers --step S3`, and again after each answer while any is still
+   left for later, because one answer ends that wait. S3 is done only when every base question is
    answered or not applicable. Then `plan-state step S3 done`.
 
 ## S4: Follow-up questions
@@ -76,8 +83,12 @@ steps to this one; this skill can also run on its own.
    `type:decision` issue when the backlog is created (S9 and S10), since a new repository does not exist
    before S8 (IDEA-05).
 3. `plan-state wait answers --step S4`, and stop. Record the answers; ask more if they raise more.
-4. When Simon says the questions are done: `plan-state wait followUpsDone`, then his reply in the Plan
-   tab (the notice line) or in the terminal (`plan-state followups-done`), then `plan-state step S4 done`.
+   A blocking question left for later must be asked again (with a new wait, as in S3): the follow-up
+   questions cannot end while one is unanswered.
+4. When the answers are in and you have no more questions, run `plan-state wait followUpsDone` and stop,
+   so Simon can say he is done in the Plan tab or the terminal. On his reply (the notice line, or
+   `plan-state followups-done` when he types it), run `plan-state step S4 done`. If he asks more
+   questions instead, record them in the next round.
 5. Stop. S5 onwards are not part of this skill.
 
 ## Each time you stop

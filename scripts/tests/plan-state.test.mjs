@@ -564,3 +564,21 @@ test('"follow-ups done" typed in the terminal and given in the Plan tab give the
   assert.equal(plan(viaTerminal).history.at(-1).source, 'terminal');
   ok(sb(viaTerminal, 'step', 'S4', 'done'));
 });
+
+test('the follow-up questions can end only once every blocking one is answered or not applicable (IDEA-05)', () => {
+  const planDir = inS3('blocking-follow-up');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Email or web push?'));
+  ok(sb(planDir, 'ask', 'F-02', '--text', 'Seasonal intervals?', '--not-blocking'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  ok(sb(planDir, 'answer', 'F-02', '--status', 'later'));
+  refused(sb(planDir, 'wait', 'followUpsDone'), /F-01 blocks the plan and is not answered: ask it again before the follow-up questions can end/);
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--text', 'Email'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+});
