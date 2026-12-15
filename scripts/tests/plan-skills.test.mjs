@@ -25,7 +25,7 @@ function texts(skill) {
 const all = (skill) => texts(skill).map((t) => t.text).join('\n');
 
 test('the writer lists its commands', () => {
-  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'replies']);
+  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'replies']);
 });
 
 for (const skill of SKILLS) {
@@ -74,6 +74,7 @@ for (const skill of SKILLS) {
     assert.match(text, /plan-state(?:\.mjs)? replies/);
     assert.match(text, /plan-state(?:\.mjs)? answer/);
     assert.match(text, /plan-state(?:\.mjs)? followups-done/);
+    assert.match(text, /plan-state(?:\.mjs)? more-follow-ups/);
   });
 }
 
@@ -121,5 +122,6 @@ test('plan-intake: its sample run on a fixture repository leaves a sound plan af
   assert.deepEqual(plan.steps.slice(0, 5).map((s) => s.status), ['done', 'done', 'done', 'done', 'notStarted']);
   assert.ok(plan.questions.some((q) => !q.blocking), 'a question that does not block is recorded as such (IDEA-05)');
   assert.ok(plan.history.some((h) => h.source === 'tab' && h.kind === 'followUpsDone'), 'S4 ends from the Plan tab alone');
+  assert.ok(plan.history.some((h) => h.kind === 'moreFollowUps'), 'Simon asks for one more question instead of saying done');
   assert.ok(plan.questions.filter((q) => q.step === 'S3' && q.source === 'tab').length >= 2, 'two questions left for later are answered in turn');
 });

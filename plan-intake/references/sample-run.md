@@ -86,6 +86,12 @@ plan-tab answer F-01 "Email"
 plan-tab later F-02
 plan-state replies
 plan-state wait followUpsDone   # no more questions: wait for Simon to say so, in the Plan tab or the terminal
+plan-tab moreFollowUps S4 "What about reminders while I am away?"
+plan-state replies
+plan-state ask F-03 --text "Should reminders pause while you are away?" --option "Yes, with a holiday mode" --option "No"
+plan-state wait answers --step S4
+plan-state answer F-03 --text "Yes, with a holiday mode"
+plan-state wait followUpsDone
 plan-tab followUpsDone S4
 plan-state replies
 plan-state step S4 done

@@ -45,6 +45,7 @@ anything else from a later step yourself.
    two sentences where it stands, and continue.
 2. **Simon's replies.** On the notice line `Simon replied in the Plan tab. Read the plan state file.`, run
    `plan-state replies` first. Record what he types in the terminal with `plan-state answer` (and
-   `plan-state followups-done` when he says the follow-up questions are done), as `plan-intake` describes.
+   `plan-state followups-done` when he says the follow-up questions are done, or `plan-state more-follow-ups`
+   when he gives another question instead), as `plan-intake` describes.
 3. **S1 to S4:** load and follow the `plan-intake` skill.
 4. **S5 onwards:** stop, as above.

@@ -40,7 +40,8 @@ steps to this one; this skill can also run on its own.
 - **Typed in the terminal.** Record an answer with `plan-state answer <Q-NN|F-NN> --text "<his words>"`,
   a question left for later with `--status later`, and one that does not apply with
   `--status notApplicable --text "<his reason>"`. When he says the follow-up questions are done, run
-  `plan-state followups-done`. If the writer says Plan tab replies are waiting, run `plan-state replies`
+  `plan-state followups-done`; when he gives another question instead, run
+  `plan-state more-follow-ups --text "<his question>"`. If the writer says Plan tab replies are waiting, run `plan-state replies`
   first, then record the terminal answer. Both ways give the same result.
 
 ## S1: Intake
@@ -90,9 +91,10 @@ steps to this one; this skill can also run on its own.
    no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab or
    the terminal. On his reply (the notice line, or `plan-state followups-done` when he types it), run
    `plan-state step S4 done`. The writer refuses S4 done before he has said so.
-   While the plan waits for him to say he is done, nothing in S4 can change. If he raises a new question
-   instead, ask him to end this round first (`plan-state followups-done`); then ask the new question,
-   wait for its answer and for him to say he is done again.
+   While the plan waits for him to say he is done, nothing in S4 changes until he replies. If he gives
+   another question instead (`moreFollowUps` in the Plan tab, or `plan-state more-follow-ups` when he
+   types it), the wait ends: ask that question as the next `F-NN`, wait for its answer, and wait again
+   for him to say he is done. Once he has said so, no new follow-up question can be asked.
 5. Stop. S5 onwards are not part of this skill.
 
 ## Each time you stop

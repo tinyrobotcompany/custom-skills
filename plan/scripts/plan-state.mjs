@@ -29,14 +29,17 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   wait answers --step S3|S4 | wait followUpsDone
   answer <Q-NN|F-NN> [--status answered|later|notApplicable] [--text <text>]   (typed in the terminal)
   followups-done                                                               (typed in the terminal)
+  more-follow-ups --text <his question>                                        (typed in the terminal)
   replies                                                                      (act on the Plan tab's replies)`;
 
 const WORKFLOW_LIMIT = 256 * 1024; // a workflow version file (docs/contracts/plan-state.md in Switchboard)
 const LOCK_LIMIT = 20; // a process number
 const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
-const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone' };
+const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps' };
 // Replies on approvals (S5 onwards) are acted on by the approval skills that come with Switchboard PL3.
+// Every plan has an intake and asks its questions, and S4 ends only when Simon says so.
+const NEVER_SKIPPED = new Set(['S1', 'S3', 'S4']);
 const FOR_APPROVAL_SKILLS = new Set(['approve', 'requestChanges', 'comment']);
 
 class Refusal extends Error {
@@ -283,11 +286,12 @@ function step(plan, [id, status], o, now) {
   const previous = plan.steps[index - 1];
   if (status === 'notApplicable' && (!o.reason || !['simon', 'planner'].includes(o.by))) refuse(`${id} as not applicable needs --reason and --by simon|planner (WF-03)`);
   if (plan.waitingFor?.step === id) refuse(`${id} waits for Simon's ${plan.waitingFor.kind}: only his reply ends the wait`);
+  if (status === 'notApplicable' && NEVER_SKIPPED.has(id)) refuse(`${id} cannot be marked not applicable: every plan goes through it`);
   if (s.status === 'done' || s.status === 'notApplicable') refuse(`${id} is ${s.status === 'done' ? 'done' : 'not applicable'}: reopening a step comes with the A7 changes (PL3)`);
   if (status === 'done' && s.status !== 'working') refuse(`${id} has not started`);
   if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   if (id === 'S4' && status === 'done') {
-    if (!plan.history.some((h) => h.kind === 'followUpsDone' && h.target === 'S4' && h.by === 'simon')) refuse('S4 is done only after Simon says the follow-up questions are done (followups-done, or in the Plan tab)');
+    if (lastRound(plan) !== 'followUpsDone') refuse('S4 is done only after Simon says the follow-up questions are done (followups-done, or in the Plan tab)');
     followUpsSettled(plan, 'ask it before S4 is done');
   }
   Object.assign(s, { status, notApplicableReason: o.reason ?? null, decidedBy: status === 'notApplicable' ? o.by : null });
@@ -306,6 +310,7 @@ function ask(plan, workflow, [id], o) {
     stepId = 'S3';
   } else if (id?.startsWith('F-')) {
     if (plan.steps.find((s) => s.id === 'S3').status !== 'done') refuse('follow-up questions come after every base question is answered (WF-04)');
+    if (lastRound(plan) === 'followUpsDone') refuse('Simon said the follow-up questions are done: S4 has no new question after that');
     if (!text) refuse(`${id} needs --text`);
   } else usage('ask needs a question id, Q-NN or F-NN');
   if (plan.waitingFor?.step === stepId) refuse(stillWaiting(plan));
@@ -321,8 +326,12 @@ function wait(plan, [kind], o) {
   if (!s) usage('wait answers needs --step S3 or S4');
   if (plan.waitingFor) refuse(stillWaiting(plan));
   if (s.status !== 'working') refuse(`${stepId} is not under way`);
-  if (kind === 'answers' && !plan.questions.some((q) => q.step === stepId && (q.status === 'open' || q.status === 'later'))) refuse(`${stepId} has no question open or left for later to wait for`);
-  if (kind === 'followUpsDone') followUpsSettled(plan, 'wait for its answer before the follow-up questions can end');
+  if (kind === 'answers' && stepId === 'S3' && !plan.questions.some((q) => q.step === 'S3' && (q.status === 'open' || q.status === 'later'))) refuse('S3 has no question open or left for later to wait for');
+  if (kind === 'answers' && stepId === 'S4' && !plan.questions.some((q) => q.step === 'S4' && (q.status === 'open' || (q.blocking && q.status === 'later')))) refuse('S4 has no question open, nor one that blocks left for later, to wait for (IDEA-05)');
+  if (kind === 'followUpsDone') {
+    if (lastRound(plan) === 'followUpsDone') refuse('Simon already said the follow-up questions are done: mark S4 done');
+    followUpsSettled(plan, 'wait for its answer before the follow-up questions can end');
+  }
   s.status = 'waitingForSimon';
   plan.waitingFor = { kind, step: stepId, approval: null, outputs: [] };
   return `waiting for ${kind} in ${stepId}`;
@@ -346,6 +355,15 @@ function answer(planDir, plan, [id], o, now) {
 
 /** Simon says in the terminal that the follow-up questions are done. */
 const followUpsDone = (planDir, plan, now) => fromTerminal(planDir, plan, { kind: 'followUpsDone', target: 'S4', text: null }, now);
+
+/** Simon asks in the terminal for another follow-up question instead of saying they are done. */
+function moreFollowUps(planDir, plan, o, now) {
+  if (!o.text) refuse('more-follow-ups needs --text with the question Simon wants asked');
+  return fromTerminal(planDir, plan, { kind: 'moreFollowUps', target: 'S4', text: o.text }, now);
+}
+
+/** Simon's last word on a round of follow-up questions: "done" or "more", or null before either. */
+const lastRound = (plan) => plan.history.findLast((h) => h.by === 'simon' && h.target === 'S4' && (h.kind === 'followUpsDone' || h.kind === 'moreFollowUps'))?.kind ?? null;
 
 /** Records a reply Simon typed in the terminal exactly as the same reply from the Plan tab would be. */
 function fromTerminal(planDir, plan, { kind, target, text }, now) {
@@ -437,7 +455,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -461,7 +479,7 @@ function change(command, planDir, positional, options, at) {
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at) }[command]();
+  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at, seen)}` };
 }
 

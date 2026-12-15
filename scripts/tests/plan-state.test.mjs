@@ -299,7 +299,7 @@ test('the plan can wait only in a step that is under way', () => {
 
 test('a step is marked not applicable only in order, like any other change of step', () => {
   const planDir = inS3();
-  refused(sb(planDir, 'step', 'S4', 'notApplicable', '--reason', 'No follow-ups', '--by', 'simon'), /S3 is not finished/);
+  refused(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Stack already fixed', '--by', 'simon'), /S4 is not finished/);
 });
 
 test('later commands refuse a workflow copy, or its folder, that is a link or too big', () => {
@@ -436,7 +436,9 @@ test('steps only move forward: a finished step does not go back, and a step is d
   refused(sb(planDir, 'step', 'S2', 'done'), /S2 has not started/);
   ok(sb(planDir, 'step', 'S1', 'done'));
   refused(sb(planDir, 'step', 'S1', 'working'), /S1 is done: reopening a step comes with the A7 changes \(PL3\)/);
-  refused(sb(planDir, 'step', 'S1', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S1 is done: reopening a step comes with the A7 changes/);
+  ok(sb(planDir, 'step', 'S2', 'working'));
+  ok(sb(planDir, 'step', 'S2', 'done'));
+  refused(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S2 is done: reopening a step comes with the A7 changes/);
 });
 
 test('plan.json and an existing workflow copy are read only within their size limits, also when checked again', () => {
@@ -596,7 +598,7 @@ test('S3 and S4 move only by the rules: each wait has something to wait for, and
   };
   const planDir = inS4('s4-rules');
   const cases = [
-    [['wait', 'answers', '--step', 'S4'], /S4 has no question open or left for later to wait for/],
+    [['wait', 'answers', '--step', 'S4'], /S4 has no question open, nor one that blocks left for later, to wait for/],
     [['step', 'S4', 'done'], /S4 is done only after Simon says the follow-up questions are done/],
   ];
   for (const [args, reason] of cases) refused(sb(planDir, ...args), reason);
@@ -607,11 +609,70 @@ test('S3 and S4 move only by the rules: each wait has something to wait for, and
   ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
   ok(sb(planDir, 'wait', 'followUpsDone'));
   ok(sb(planDir, 'followups-done'));
-  ok(sb(planDir, 'ask', 'F-02', '--text', 'One more after he said done', '--not-blocking'));
-  refused(sb(planDir, 'step', 'S4', 'done'), /F-02 is not answered/);
+  refused(sb(planDir, 'ask', 'F-02', '--text', 'One more after he said done'), /Simon said the follow-up questions are done: S4 has no new question after that/);
+  ok(sb(planDir, 'step', 'S4', 'done'));
 
   const none = inS4('no-follow-ups');
   ok(sb(none, 'wait', 'followUpsDone'));
   ok(sb(none, 'followups-done'));
   ok(sb(none, 'step', 'S4', 'done'));
+});
+
+test('intake and the questions are never skipped: S1, S3 and S4 cannot be marked not applicable', () => {
+  const fresh = started('no-skip-s1');
+  refused(sb(fresh, 'step', 'S1', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S1 cannot be marked not applicable: every plan goes through it/);
+  const planDir = inS3('no-skip');
+  refused(sb(planDir, 'step', 'S3', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S3 cannot be marked not applicable: every plan goes through it/);
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  refused(sb(planDir, 'step', 'S4', 'notApplicable', '--reason', 'none needed', '--by', 'simon'), /S4 cannot be marked not applicable: every plan goes through it/);
+});
+
+test('in S4 a question that does not block, left for later, is not waited for again (IDEA-05)', () => {
+  const planDir = inS3('s4-later');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Seasons?', '--not-blocking'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  refused(sb(planDir, 'wait', 'answers', '--step', 'S4'), /S4 has no question open, nor one that blocks left for later, to wait for/);
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+});
+
+test('"more follow-ups" from the Plan tab or the terminal ends the wait with his question, and opens a new round', () => {
+  const inS4Waiting = (id) => {
+    const planDir = inS3(id);
+    for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+    ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+    for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+    ok(sb(planDir, 'step', 'S3', 'done'));
+    ok(sb(planDir, 'step', 'S4', 'working'));
+    ok(sb(planDir, 'wait', 'followUpsDone'));
+    return planDir;
+  };
+  const viaTerminal = inS4Waiting('more-terminal');
+  const viaTab = inS4Waiting('more-tab');
+  refused(sb(viaTerminal, 'more-follow-ups'), /more-follow-ups needs --text/);
+  assert.match(ok(sb(viaTerminal, 'more-follow-ups', '--text', 'What about offline reminders?')).out, /S4: moreFollowUps/);
+  replyFrom(viaTab, { kind: 'moreFollowUps', target: 'S4', text: 'What about offline reminders?' });
+  ok(sb(viaTab, 'replies'));
+  const shape = (planDir) => {
+    const p = plan(planDir);
+    return { s4: p.steps[3].status, waitingFor: p.waitingFor, last: (({ kind, target, text, by }) => ({ kind, target, text, by }))(p.history.at(-1)) };
+  };
+  assert.deepEqual(shape(viaTab), shape(viaTerminal));
+  assert.deepEqual(shape(viaTerminal), { s4: 'working', waitingFor: null, last: { kind: 'moreFollowUps', target: 'S4', text: 'What about offline reminders?', by: 'simon' } });
+  refused(sb(viaTerminal, 'step', 'S4', 'done'), /S4 is done only after Simon says the follow-up questions are done/);
+  ok(sb(viaTerminal, 'ask', 'F-01', '--text', 'Offline reminders: by email when back online?'));
+  ok(sb(viaTerminal, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(viaTerminal, 'answer', 'F-01', '--text', 'Yes'));
+  ok(sb(viaTerminal, 'wait', 'followUpsDone'));
+  ok(sb(viaTerminal, 'followups-done'));
+  ok(sb(viaTerminal, 'step', 'S4', 'done'));
 });

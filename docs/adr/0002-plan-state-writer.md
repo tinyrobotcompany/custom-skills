@@ -48,7 +48,10 @@ Answers typed in the terminal and replies from the Plan tab go through the same 
 same result. A terminal answer waits while a Plan tab reply written at the same revision is waiting, so
 recording one never makes the other stale: the planner runs `replies` first.
 "Follow-up questions done" can be said in either place too (`followups-done` in the terminal), and only
-once every blocking follow-up question is answered or not applicable (IDEA-05). Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
+once every blocking follow-up question is answered or not applicable (IDEA-05). Instead, Simon can give
+another question (`moreFollowUps` in the Plan tab, `more-follow-ups` in the terminal), which opens a new
+round. S4 is done only after his last word on a round is "done", and no question is asked after it.
+S1, S3 and S4 are never marked not applicable. Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
 in that step changes (no new question, no other wait, no change of step), so a reply he writes is never
 made stale by the planner. A wait for answers ends once no question in the step is open; one he left
 for later counts as his reply. Steps only move forward (not started, working, done, or not
