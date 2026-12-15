@@ -175,8 +175,9 @@ test('each instruction rule must be stated in its own section, and a missing or 
  for(const rule of INSTRUCTION_RULES){
   const section=instructionSection(files[rule.file],rule.section);
   const match=section.match(rule.pattern);assert.ok(match,rule.name);
-  const moved=files[rule.file].replace(section,section.replace(new RegExp(rule.pattern.source,rule.pattern.flags+'g'),''))+'\n## 99. Elsewhere\n\n'+match[0]+'\n';
-  assert.throws(()=>checkInstructionRules({...files,[rule.file]:moved}),new RegExp(`${rule.file.replace(/[.\/]/g,'\\$&')}: ${rule.name} is missing`),rule.name);
+  const moved=files[rule.file].replace(section,section.replace(new RegExp(rule.pattern.source,rule.pattern.flags.includes('g')?rule.pattern.flags:rule.pattern.flags+'g'),''))+'\n## 99. Elsewhere\n\n'+match[0]+'\n';
+  const expected=`${rule.file}: ${rule.name} is missing from its section "${rule.section}"`;
+  assert.throws(()=>checkInstructionRules({...files,[rule.file]:moved}),error=>error.message===expected,rule.name);
  }
 });
 
