@@ -205,6 +205,15 @@ function save(planDir, plan, workflow, now, seen) {
   return `revision ${plan.revision}`;
 }
 
+/** The follow-up questions can end only when none is unanswered, and none that blocks the plan is left
+ * for later (IDEA-05). */
+function followUpsSettled(plan, then) {
+  const open = plan.questions.find((q) => q.step === 'S4' && q.status === 'open');
+  if (open) refuse(`${open.id} is not answered: ${then}`);
+  const blocking = plan.questions.find((q) => q.step === 'S4' && q.blocking && q.status === 'later');
+  if (blocking) refuse(`${blocking.id} blocks the plan and is not answered: ask it again before the follow-up questions can end (IDEA-05)`);
+}
+
 const stillWaiting = (plan) => `${plan.waitingFor.step} waits for Simon's ${plan.waitingFor.kind}: nothing in it changes until his reply`;
 
 function endWait(plan) {
@@ -277,6 +286,10 @@ function step(plan, [id, status], o, now) {
   if (s.status === 'done' || s.status === 'notApplicable') refuse(`${id} is ${s.status === 'done' ? 'done' : 'not applicable'}: reopening a step comes with the A7 changes (PL3)`);
   if (status === 'done' && s.status !== 'working') refuse(`${id} has not started`);
   if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
+  if (id === 'S4' && status === 'done') {
+    if (!plan.history.some((h) => h.kind === 'followUpsDone' && h.target === 'S4' && h.by === 'simon')) refuse('S4 is done only after Simon says the follow-up questions are done (followups-done, or in the Plan tab)');
+    followUpsSettled(plan, 'ask it before S4 is done');
+  }
   Object.assign(s, { status, notApplicableReason: o.reason ?? null, decidedBy: status === 'notApplicable' ? o.by : null });
   if (status !== 'notApplicable') s.notApplicableReason = null;
   if (status === 'done') plan.history.push({ at: now.toISOString(), kind: 'stepDone', target: id, text: o.note ?? null, by: 'planner', source: 'planner' });
@@ -308,8 +321,8 @@ function wait(plan, [kind], o) {
   if (!s) usage('wait answers needs --step S3 or S4');
   if (plan.waitingFor) refuse(stillWaiting(plan));
   if (s.status !== 'working') refuse(`${stepId} is not under way`);
-  const unsettled = kind === 'followUpsDone' && plan.questions.find((q) => q.step === 'S4' && q.blocking && (q.status === 'open' || q.status === 'later'));
-  if (unsettled) refuse(`${unsettled.id} blocks the plan and is not answered: ask it again before the follow-up questions can end (IDEA-05)`);
+  if (kind === 'answers' && !plan.questions.some((q) => q.step === stepId && (q.status === 'open' || q.status === 'later'))) refuse(`${stepId} has no question open or left for later to wait for`);
+  if (kind === 'followUpsDone') followUpsSettled(plan, 'wait for its answer before the follow-up questions can end');
   s.status = 'waitingForSimon';
   plan.waitingFor = { kind, step: stepId, approval: null, outputs: [] };
   return `waiting for ${kind} in ${stepId}`;

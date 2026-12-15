@@ -582,3 +582,36 @@ test('the follow-up questions can end only once every blocking one is answered o
   ok(sb(planDir, 'answer', 'F-01', '--text', 'Email'));
   ok(sb(planDir, 'wait', 'followUpsDone'));
 });
+
+test('S3 and S4 move only by the rules: each wait has something to wait for, and S4 ends only after Simon says so', () => {
+  const inS4 = (id) => {
+    const planDir = inS3(id);
+    for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+    ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+    for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+    refused(sb(planDir, 'wait', 'answers', '--step', 'S3'), /S3 has no question open or left for later to wait for/);
+    ok(sb(planDir, 'step', 'S3', 'done'));
+    ok(sb(planDir, 'step', 'S4', 'working'));
+    return planDir;
+  };
+  const planDir = inS4('s4-rules');
+  const cases = [
+    [['wait', 'answers', '--step', 'S4'], /S4 has no question open or left for later to wait for/],
+    [['step', 'S4', 'done'], /S4 is done only after Simon says the follow-up questions are done/],
+  ];
+  for (const [args, reason] of cases) refused(sb(planDir, ...args), reason);
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Offline reminders?', '--not-blocking'));
+  refused(sb(planDir, 'wait', 'followUpsDone'), /F-01 is not answered: wait for its answer before the follow-up questions can end/);
+  refused(sb(planDir, 'step', 'S4', 'done'), /S4 is done only after Simon says the follow-up questions are done/);
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  ok(sb(planDir, 'followups-done'));
+  ok(sb(planDir, 'ask', 'F-02', '--text', 'One more after he said done', '--not-blocking'));
+  refused(sb(planDir, 'step', 'S4', 'done'), /F-02 is not answered/);
+
+  const none = inS4('no-follow-ups');
+  ok(sb(none, 'wait', 'followUpsDone'));
+  ok(sb(none, 'followups-done'));
+  ok(sb(none, 'step', 'S4', 'done'));
+});

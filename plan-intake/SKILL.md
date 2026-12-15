@@ -82,13 +82,17 @@ steps to this one; this skill can also run on its own.
    Add `--not-blocking` to a question that need not be settled before the PRD and the stack: it becomes a
    `type:decision` issue when the backlog is created (S9 and S10), since a new repository does not exist
    before S8 (IDEA-05).
-3. `plan-state wait answers --step S4`, and stop. Record the answers; ask more if they raise more.
+3. If you asked any, `plan-state wait answers --step S4`, and stop. Record the answers; ask more if
+   they raise more. If the idea raises no follow-up question, go straight to step 4.
    A blocking question left for later must be asked again (with a new wait, as in S3): the follow-up
    questions cannot end while one is unanswered.
-4. When the answers are in and you have no more questions, run `plan-state wait followUpsDone` and stop,
-   so Simon can say he is done in the Plan tab or the terminal. On his reply (the notice line, or
-   `plan-state followups-done` when he types it), run `plan-state step S4 done`. If he asks more
-   questions instead, record them in the next round.
+4. When every follow-up question is answered (or, if it does not block, left for later) and you have
+   no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab or
+   the terminal. On his reply (the notice line, or `plan-state followups-done` when he types it), run
+   `plan-state step S4 done`. The writer refuses S4 done before he has said so.
+   While the plan waits for him to say he is done, nothing in S4 can change. If he raises a new question
+   instead, ask him to end this round first (`plan-state followups-done`); then ask the new question,
+   wait for its answer and for him to say he is done again.
 5. Stop. S5 onwards are not part of this skill.
 
 ## Each time you stop
