@@ -159,23 +159,34 @@ test('CLI checks the real skill folders against the real routing table',async t=
  assert.equal(result.status,1);assert.match(result.stderr,/not routed in global-instructions\/AGENTS\.md: new-skill/);
 });
 
-// The instruction rules every agent must find in the shared files. One table, so a new
-// rule is one row and every rule is tested the same way.
-test('the global instructions state each mandatory rule, and a missing one is named',async()=>{
- const {checkInstructionRules,INSTRUCTION_RULES}=await import('../repository-checks.mjs');
- const agents=['# Title','','## These instructions are mandatory','','Text.','','## 1. Use the skills','',
-  '**Local review before every push.** It is never run in the hook.','',
-  '## Codex-specific notes','','- The local review is `/review` with the preset "Review against a base branch", or `codex review --base main`.'].join('\n');
- const claude='- **Local review before every push:** run `/code-review medium` on the branch diff.\n';
- const files={'global-instructions/AGENTS.md':agents,'global-instructions/CLAUDE.md':claude};
+// Every instruction rule is tested the same way against the real files: it passes where it
+// is, and fails, by name, once it is removed from its own section, even if the same words
+// still appear elsewhere in the file.
+const instructionFiles=async()=>{
+ const {readFileSync}=await import('node:fs');
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+ return {'global-instructions/AGENTS.md':read('global-instructions/AGENTS.md'),'global-instructions/CLAUDE.md':read('global-instructions/CLAUDE.md')};
+};
+
+test('each instruction rule must be stated in its own section, and a missing or moved one is named',async()=>{
+ const {checkInstructionRules,INSTRUCTION_RULES,instructionSection}=await import('../repository-checks.mjs');
+ const files=await instructionFiles();
  checkInstructionRules(files);
- assert.ok(INSTRUCTION_RULES.length>=5,'every stated rule has a row');
  for(const rule of INSTRUCTION_RULES){
-  const broken={...files,[rule.file]:files[rule.file].replace(rule.pattern,'')};
-  assert.throws(()=>checkInstructionRules(broken),new RegExp(`${rule.file.replace(/[.\/]/g,'\\$&')}: ${rule.name}`),rule.name);
+  const section=instructionSection(files[rule.file],rule.section);
+  const match=section.match(rule.pattern);assert.ok(match,rule.name);
+  const moved=files[rule.file].replace(section,section.replace(new RegExp(rule.pattern.source,rule.pattern.flags+'g'),''))+'\n## 99. Elsewhere\n\n'+match[0]+'\n';
+  assert.throws(()=>checkInstructionRules({...files,[rule.file]:moved}),new RegExp(`${rule.file.replace(/[.\/]/g,'\\$&')}: ${rule.name} is missing`),rule.name);
  }
- const late=agents.replace('## These instructions are mandatory\n\nText.\n\n','')+'\n## These instructions are mandatory\n';
+});
+
+test('the mandatory section comes before §1, and a missing section is an error',async()=>{
+ const {checkInstructionRules}=await import('../repository-checks.mjs');
+ const files=await instructionFiles();const agents=files['global-instructions/AGENTS.md'];
+ const mandatory=agents.match(/^## These instructions are mandatory\n[\s\S]*?(?=^## )/m)[0];
+ const late=agents.replace(mandatory,'')+'\n'+mandatory;
  assert.throws(()=>checkInstructionRules({...files,'global-instructions/AGENTS.md':late}),/before §1/);
+ assert.throws(()=>checkInstructionRules({...files,'global-instructions/AGENTS.md':agents.replace(/^## 14\. /m,'## Fourteen. ')}),/section "14\. " not found/);
 });
 
 test('CLI checks the instruction files in the working directory and names a missing rule',async t=>{
@@ -185,11 +196,10 @@ test('CLI checks the instruction files in the working directory and names a miss
  const script=new URL('../repository-checks.mjs',import.meta.url).pathname;
  mkdirSync('.artifacts',{recursive:true});const root=mkdtempSync(resolve('.artifacts/instructions-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
  mkdirSync(join(root,'global-instructions'));
- const agents='## These instructions are mandatory\n\n## 1. Use the skills\n\n### Local review before every push\n\nIt is never run in the hook.\n\n- \`/review\` with the preset "Review against a base branch (PR Style)", or \`codex review --base main\`.\n';
- writeFileSync(join(root,'global-instructions/AGENTS.md'),agents);
- writeFileSync(join(root,'global-instructions/CLAUDE.md'),'Run \`/code-review medium\`.\n');
+ const files=await instructionFiles();
+ for(const [path,text] of Object.entries(files))writeFileSync(join(root,path),text);
  const run=()=>spawnSync(process.execPath,[script,'instructions'],{cwd:root,encoding:'utf8'});
  assert.equal(run().status,0,run().stderr);
- writeFileSync(join(root,'global-instructions/CLAUDE.md'),'No review here.\n');
+ writeFileSync(join(root,'global-instructions/CLAUDE.md'),files['global-instructions/CLAUDE.md'].replace(/`\/code-review [a-z]+`/g,'a review'));
  const result=run();assert.equal(result.status,1);assert.match(result.stderr,/CLAUDE\.md: Claude local review command is missing/);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtempSync,mkdirSync,cpSync,writeFileSync,rmSync } from 'node:fs';
+import { mkdtempSync,mkdirSync,cpSync,readFileSync,writeFileSync,rmSync } from 'node:fs';
 import { resolve,join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -17,8 +17,9 @@ test('hook rejects a broken staged test even when the working copy is corrected'
  for(const path of ['scripts/skill-eval.mjs','scripts/skill-eval','evals'])cpSync(join(root,path),join(fixture,path),{recursive:true});
  writeFileSync(join(fixture,'.github/workflows/ci.yaml'),'permissions:\n  contents: read\njobs: {}\n');
  writeFileSync(join(fixture,'.gitignore'),'.artifacts/\n');
- writeFileSync(join(fixture,'global-instructions/AGENTS.md'),'## These instructions are mandatory\n\n## 1. Use the skills\n\n| When | Load |\n|---|---|\n| Never, no skills in this fixture | none |\n\n### Local review before every push\n\nIt is never run in the hook. Codex: `/review` with the preset "Review against a base branch (PR Style)", or `codex review --base main`.\n');
- writeFileSync(join(fixture,'global-instructions/CLAUDE.md'),'Claude: `/code-review medium`.\n');
+ const agents=readFileSync(join(root,'global-instructions/AGENTS.md'),'utf8').replace(/(^## 1\.[\s\S]*?^\|---\|---\|\n)(?:^\|.*\n)+/m,'$1| Never, no skills in this fixture | none |\n');
+ writeFileSync(join(fixture,'global-instructions/AGENTS.md'),agents);
+ cpSync(join(root,'global-instructions/CLAUDE.md'),join(fixture,'global-instructions/CLAUDE.md'));
  writeFileSync(join(fixture,'.github/scripts/example.test.mjs'),"import {test} from 'node:test'; test('example',()=>{});\n");
  const path=join(fixture,'scripts/tests/gate.test.mjs');
  writeFileSync(path,"import {test} from 'node:test'; import assert from 'node:assert/strict'; test('gate',()=>assert.equal(1,2));\n");

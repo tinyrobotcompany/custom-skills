@@ -68,20 +68,45 @@ export function checkSkillRouting(skills, agentsText) {
   if(missing.length)throw Error(`Skills not routed in global-instructions/AGENTS.md: ${missing.join(', ')}. Add a row to the §1 table.`);
   if(stale.length)throw Error(`global-instructions/AGENTS.md routes skills that do not exist: ${stale.join(', ')}`);
 }
-// Rules the shared instructions must state, so no edit can drop one unnoticed.
+// Rules the shared instructions must state, each in its own section, so no edit can drop
+// or move one unnoticed. A section is the text under the "## " heading that starts with it.
 const AGENTS='global-instructions/AGENTS.md',CLAUDE='global-instructions/CLAUDE.md';
+const MANDATORY='These instructions are mandatory';
 export const INSTRUCTION_RULES=[
-  {file:AGENTS,name:'mandatory section',pattern:/^## These instructions are mandatory$/m},
-  {file:AGENTS,name:'local review before every push',pattern:/Local review before every push/},
-  {file:AGENTS,name:'local review never in the hook',pattern:/never run in the hook/},
-  {file:AGENTS,name:'Codex local review command',pattern:/`codex review --base [^`]+`/},
-  {file:AGENTS,name:'Codex /review preset',pattern:/`\/review` with the preset "Review against a base branch/},
-  {file:CLAUDE,name:'Claude local review command',pattern:/`\/code-review [a-z]+`/},
+  {file:AGENTS,section:MANDATORY,name:'instructions are mandatory',pattern:/mandatory, not guidance/},
+  {file:AGENTS,section:MANDATORY,name:'purpose, not visible step',pattern:/followed only when its purpose is met/},
+  {file:AGENTS,section:MANDATORY,name:'stop instead of partial compliance',pattern:/Never follow part of a rule and report it as done/},
+  {file:AGENTS,section:'2. ',name:'no merge proposed while a check fails or a finding is open',pattern:/Never propose a merge/},
+  {file:AGENTS,section:'4. ',name:'TDD is mandatory',pattern:/TDD is mandatory for every behaviour change/},
+  {file:AGENTS,section:'4. ',name:'behaviours first',pattern:/\*\*Behaviours first\.\*\*/},
+  {file:AGENTS,section:'4. ',name:'evidence of the TDD order',pattern:/\*\*Evidence of the order\.\*\*/},
+  {file:AGENTS,section:'4. ',name:'test rules, not just cases',pattern:/\*\*Test rules, not just cases\.\*\*/},
+  {file:AGENTS,section:'4. ',name:'a finding names a class',pattern:/A finding names a class of bug/},
+  {file:AGENTS,section:'4. ',name:'two-round stop',pattern:/\*\*Two-round stop\.\*\*/},
+  {file:AGENTS,section:'6. ',name:'Instruction check in every PR',pattern:/\*\*Instruction check\*\*/},
+  {file:AGENTS,section:'6. ',name:'local review before every push',pattern:/^### Local review before every push$/m},
+  {file:AGENTS,section:'6. ',name:'local review never in the hook',pattern:/never run in the hook/},
+  {file:AGENTS,section:'6. ',name:'local review in addition to Codex Review',pattern:/in addition to CI's `Codex Review`/},
+  {file:AGENTS,section:'6. ',name:'push once',pattern:/One push per finding is not "push once"/},
+  {file:AGENTS,section:'14. ',name:'done: behaviours tested before the code',pattern:/behaviours and rules were stated/},
+  {file:AGENTS,section:'14. ',name:'done: local review on the final diff',pattern:/local review ran on the final diff/},
+  {file:AGENTS,section:'Codex-specific notes',name:'Codex local review command',pattern:/`codex review --base [^`]+`/},
+  {file:AGENTS,section:'Codex-specific notes',name:'Codex /review preset',pattern:/`\/review` with the preset "Review against a base branch/},
+  {file:CLAUDE,section:'Using the skills in Claude Code',name:'Claude local review command',pattern:/`\/code-review [a-z]+`/},
 ];
+export function instructionSection(text,start) {
+  const section=text.split(/^## /m).slice(1).find(part=>part.startsWith(start));
+  if(section===undefined)throw Error(`section "${start}" not found`);
+  return section;
+}
 export function checkInstructionRules(files) {
-  for(const rule of INSTRUCTION_RULES)if(!rule.pattern.test(files[rule.file]??''))throw Error(`${rule.file}: ${rule.name} is missing`);
+  for(const rule of INSTRUCTION_RULES) {
+    let section;
+    try{section=instructionSection(files[rule.file]??'',rule.section);}catch(error){throw Error(`${rule.file}: ${error.message}`);}
+    if(!rule.pattern.test(section))throw Error(`${rule.file}: ${rule.name} is missing from its section "${rule.section}"`);
+  }
   const text=files[AGENTS];
-  if(text.search(INSTRUCTION_RULES[0].pattern)>text.search(/^## 1\. /m))throw Error(`${AGENTS}: the mandatory section must come before §1`);
+  if(text.search(new RegExp(`^## ${MANDATORY}$`,'m'))>text.search(/^## 1\. /m))throw Error(`${AGENTS}: the mandatory section must come before §1`);
 }
 export function releasePlan(previousTag, texts, existingTag, expectedPackage='custom-skills') {
   if(!texts.length)return null;
