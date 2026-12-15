@@ -217,6 +217,9 @@ function followUpsSettled(plan, then) {
   if (blocking) refuse(`${blocking.id} blocks the plan and is not answered: ask it again before the follow-up questions can end (IDEA-05)`);
 }
 
+/** A date-time as a moment, so times written with different offsets or fractions compare correctly. */
+const moment = (dateTime) => Date.parse(dateTime);
+
 const stillWaiting = (plan) => `${plan.waitingFor.step} waits for Simon's ${plan.waitingFor.kind}: nothing in it changes until his reply`;
 
 function endWait(plan) {
@@ -238,6 +241,7 @@ function apply(plan, reply) {
 function start(planDir, o, now) {
   if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
   if (!o.idea || !o.agent || !('repo-path' in o) || !('repo-name' in o) || !('terminal' in o) || o.new === o.existing) usage('start needs --idea, --repo-path, --repo-name, --new or --existing, --agent and --terminal');
+  if (o.existing && dash(o['repo-path']) === null) refuse('an existing repository needs --repo-path, its local checkout, for the scan in S2 (IDEA-02)');
   const source = path.join(here, '../workflow.json');
   const text = readBounded(source, WORKFLOW_LIMIT);
   const workflow = parseChecked(source, text, workflowSchema, 'the workflow schema');
@@ -287,6 +291,7 @@ function step(plan, [id, status], o, now) {
   if (status === 'notApplicable' && (!o.reason || !['simon', 'planner'].includes(o.by))) refuse(`${id} as not applicable needs --reason and --by simon|planner (WF-03)`);
   if (plan.waitingFor?.step === id) refuse(`${id} waits for Simon's ${plan.waitingFor.kind}: only his reply ends the wait`);
   if (status === 'notApplicable' && NEVER_SKIPPED.has(id)) refuse(`${id} cannot be marked not applicable: every plan goes through it`);
+  if (status === 'notApplicable' && id !== 'S2' && o.by !== 'simon') refuse(`only Simon decides that ${id} is not applicable: --by simon, with his reason (WF-03)`);
   if (s.status === 'done' || s.status === 'notApplicable') refuse(`${id} is ${s.status === 'done' ? 'done' : 'not applicable'}: reopening a step comes with the A7 changes (PL3)`);
   if (id === 'S2' && plan.repository.isNew && status !== 'notApplicable') refuse('S2 is not applicable to a new repository: mark it notApplicable --reason "new repository" --by planner');
   if (id === 'S2' && !plan.repository.isNew && status === 'notApplicable') refuse('S2 scans an existing repository: it is not applicable only to a new one (IDEA-02)');
@@ -372,7 +377,7 @@ const lastRound = (plan) => plan.history.findLast((h) => h.by === 'simon' && h.t
  * wait for "done" starts, so one asked since then has been answered since. */
 function askedSinceMore(plan) {
   const more = plan.history.findLast((h) => h.by === 'simon' && h.target === 'S4' && h.kind === 'moreFollowUps');
-  return plan.questions.some((q) => q.step === 'S4' && q.answeredAt !== null && q.answeredAt > more.at);
+  return plan.questions.some((q) => q.step === 'S4' && q.answeredAt !== null && moment(q.answeredAt) > moment(more.at));
 }
 
 /** Records a reply Simon typed in the terminal exactly as the same reply from the Plan tab would be. */
@@ -406,7 +411,7 @@ function replies(planDir, plan) {
     else if (name !== replyFileName(reply)) { report.push(`${name}: not named as Switchboard names a reply, so set aside`); unreadable.push(name); }
     else readable.push({ name, reply });
   }
-  readable.sort((a, b) => a.reply.at.localeCompare(b.reply.at) || a.name.localeCompare(b.name));
+  readable.sort((a, b) => moment(a.reply.at) - moment(b.reply.at) || a.name.localeCompare(b.name));
   let changed = false;
   for (const { reply } of readable) {
     if (plan.history.some((h) => alreadyRecorded(h, reply))) { report.push(`${reply.target}: already recorded`); continue; }

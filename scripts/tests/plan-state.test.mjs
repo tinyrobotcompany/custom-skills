@@ -703,3 +703,39 @@ test('after Simon asks for another follow-up, the planner asks one before waitin
   ok(sb(planDir, 'answer', 'F-01', '--text', 'Yes'));
   ok(sb(planDir, 'wait', 'followUpsDone'));
 });
+
+test('times are compared as moments, so a reply written with a time-zone offset is ordered and checked right', () => {
+  const planDir = inS3('offsets');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  replyFrom(planDir, { kind: 'moreFollowUps', target: 'S4', text: 'Holidays?', at: '2099-01-01T10:00:00+09:00' });
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Pause on holiday?'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  const answeredAt = run(['answer', 'F-01', '--text', 'Yes', '--plan', planDir], { now: () => new Date('2099-01-01T02:00:00Z'), stateDir: path.dirname(path.dirname(planDir)) });
+  assert.equal(answeredAt.code, 0, answeredAt.out);
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+});
+
+test('the planner skips no step but S2 for a new repository; a later step is skipped only by Simon (WF-02, WF-05)', () => {
+  const planDir = inS3('planner-skips');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  ok(sb(planDir, 'followups-done'));
+  ok(sb(planDir, 'step', 'S4', 'done'));
+  refused(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Simon is in a hurry', '--by', 'planner'), /only Simon decides that S5 is not applicable: --by simon/);
+  ok(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Stack fixed by the customer', '--by', 'simon'));
+});
+
+test('an existing repository is started with its local path, so S2 can scan it', () => {
+  const plans = newState();
+  refused(sb(path.join(plans, 'no-path'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'), /an existing repository needs --repo-path, its local checkout, for the scan in S2/);
+});
