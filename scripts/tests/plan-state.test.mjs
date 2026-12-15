@@ -565,7 +565,7 @@ test('"follow-ups done" typed in the terminal and given in the Plan tab give the
   ok(sb(viaTerminal, 'step', 'S4', 'done'));
 });
 
-test('the follow-up questions can end only once every blocking one is answered or not applicable (IDEA-05)', () => {
+test('Simon leaving a follow-up question for later decides it does not block, so the questions can end (IDEA-05)', () => {
   const planDir = inS3('blocking-follow-up');
   for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
@@ -577,9 +577,7 @@ test('the follow-up questions can end only once every blocking one is answered o
   ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
   ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
   ok(sb(planDir, 'answer', 'F-02', '--status', 'later'));
-  refused(sb(planDir, 'wait', 'followUpsDone'), /F-01 blocks the plan and is not answered: ask it again before the follow-up questions can end/);
-  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
-  ok(sb(planDir, 'answer', 'F-01', '--text', 'Email'));
+  assert.deepEqual(plan(planDir).questions.filter((q) => q.step === 'S4').map((q) => q.blocking), [false, false], 'Simon leaving a follow-up for later decides it does not block (IDEA-05)');
   ok(sb(planDir, 'wait', 'followUpsDone'));
 });
 
@@ -596,7 +594,7 @@ test('S3 and S4 move only by the rules: each wait has something to wait for, and
   };
   const planDir = inS4('s4-rules');
   const cases = [
-    [['wait', 'answers', '--step', 'S4'], /S4 has no question open, nor one that blocks left for later, to wait for/],
+    [['wait', 'answers', '--step', 'S4'], /S4 has no question open to wait for/],
     [['step', 'S4', 'done'], /S4 is done only after Simon says the follow-up questions are done/],
   ];
   for (const [args, reason] of cases) refused(sb(planDir, ...args), reason);
@@ -639,7 +637,7 @@ test('in S4 a question that does not block, left for later, is not waited for ag
   ok(sb(planDir, 'ask', 'F-01', '--text', 'Seasons?', '--not-blocking'));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
   ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
-  refused(sb(planDir, 'wait', 'answers', '--step', 'S4'), /S4 has no question open, nor one that blocks left for later, to wait for/);
+  refused(sb(planDir, 'wait', 'answers', '--step', 'S4'), /S4 has no question open to wait for/);
   ok(sb(planDir, 'wait', 'followUpsDone'));
 });
 

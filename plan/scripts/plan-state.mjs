@@ -210,13 +210,10 @@ function save(planDir, plan, workflow, now, seen) {
   return `revision ${plan.revision}`;
 }
 
-/** The follow-up questions can end only when none is unanswered, and none that blocks the plan is left
- * for later (IDEA-05). */
+/** The follow-up questions can end only when none is unanswered (IDEA-05). */
 function followUpsSettled(plan, then) {
   const open = plan.questions.find((q) => q.step === 'S4' && q.status === 'open');
   if (open) refuse(`${open.id} is not answered: ${then}`);
-  const blocking = plan.questions.find((q) => q.step === 'S4' && q.blocking && q.status === 'later');
-  if (blocking) refuse(`${blocking.id} blocks the plan and is not answered: ask it again before the follow-up questions can end (IDEA-05)`);
 }
 
 /** A date-time as a moment, so times written with different offsets or fractions compare correctly. */
@@ -235,6 +232,8 @@ function apply(plan, reply) {
   const question = plan.questions.find((q) => q.id === reply.target);
   if (question) {
     Object.assign(question, { status: reply.kind === 'answer' ? 'answered' : reply.kind, answer: reply.text ?? '', answeredAt: reply.at, source: reply.source });
+    // Simon leaving a follow-up question for later decides it does not block: it becomes a type:decision issue (IDEA-05).
+    if (reply.kind === 'later' && question.step === 'S4') question.blocking = false;
     const waiting = plan.waitingFor;
     if (waiting?.kind === 'answers' && !plan.questions.some((q) => q.step === waiting.step && q.status === 'open')) endWait(plan);
   } else endWait(plan);
@@ -339,7 +338,7 @@ function wait(plan, [kind], o) {
   if (plan.waitingFor) refuse(stillWaiting(plan));
   if (s.status !== 'working') refuse(`${stepId} is not under way`);
   if (kind === 'answers' && stepId === 'S3' && !plan.questions.some((q) => q.step === 'S3' && (q.status === 'open' || q.status === 'later'))) refuse('S3 has no question open or left for later to wait for');
-  if (kind === 'answers' && stepId === 'S4' && !plan.questions.some((q) => q.step === 'S4' && (q.status === 'open' || (q.blocking && q.status === 'later')))) refuse('S4 has no question open, nor one that blocks left for later, to wait for (IDEA-05)');
+  if (kind === 'answers' && stepId === 'S4' && !plan.questions.some((q) => q.step === 'S4' && q.status === 'open')) refuse('S4 has no question open to wait for: one left for later becomes a decision issue (IDEA-05)');
   if (kind === 'followUpsDone') {
     if (lastRound(plan) === 'followUpsDone') refuse('Simon already said the follow-up questions are done: mark S4 done');
     if (lastRound(plan) === 'moreFollowUps' && !askedSinceMore(plan)) refuse('Simon asked for another follow-up question: ask it before waiting for him to say he is done');

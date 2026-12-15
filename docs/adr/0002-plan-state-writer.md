@@ -48,7 +48,8 @@ Answers typed in the terminal and replies from the Plan tab go through the same 
 same result. A terminal answer waits while a Plan tab reply written at the same revision is waiting, so
 recording one never makes the other stale: the planner runs `replies` first.
 "Follow-up questions done" can be said in either place too (`followups-done` in the terminal), and only
-once every blocking follow-up question is answered or not applicable (IDEA-05). Instead, Simon can give
+once no follow-up question is unanswered. Simon leaving a follow-up question for later is his decision
+that it does not block: it becomes a `type:decision` issue (IDEA-05). Instead, Simon can give
 another question (`moreFollowUps` in the Plan tab, `more-follow-ups` in the terminal), which opens a new
 round. S4 is done only after his last word on a round is "done", and no question is asked after it.
 S1, S3 and S4 are never marked not applicable, and S2 is not applicable exactly when the repository is
@@ -77,10 +78,9 @@ Every rule below is refused by the writer when broken, and tested in `scripts/te
 | S1 Intake | `start` | `step S1 done --note` with the idea restated in one paragraph | not applicable |
 | S2 Repository scan | S1 is done, and the repository exists (`--existing` needs its local path) | `step S2 done --note` with the scan notes; for a new repository, `step S2 notApplicable --by planner` instead | not applicable for an existing repository; scanned for a new one |
 | S3 Base questions | S2 is finished | every base question is answered or not applicable (Switchboard's plan rules) | not applicable; base questions out of order |
-| S4 Follow-up questions | S3 is done | Simon's last word on a round is "done" (`followUpsDone`), no question is unanswered and none that blocks is left for later | not applicable; a question after his "done" |
+| S4 Follow-up questions | S3 is done | Simon's last word on a round is "done" (`followUpsDone`), no question is unanswered (one he left for later does not block) | not applicable; a question after his "done" |
 
-Waits: `wait answers` needs a question to wait for (S3: open or left for later; S4: open, or blocking and
-left for later); `wait followUpsDone` needs the follow-up questions settled, and after Simon's
+Waits: `wait answers` needs a question to wait for (S3: open or left for later; S4: open); `wait followUpsDone` needs the follow-up questions settled, and after Simon's
 "more follow-ups" a question asked and answered since. Only Simon's reply ends a wait, and nothing in a
 waiting step changes. Steps after S4 are marked not applicable only by Simon.
 

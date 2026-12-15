@@ -85,9 +85,9 @@ steps to this one; this skill can also run on its own.
    before S8 (IDEA-05).
 3. If you asked any, `plan-state wait answers --step S4`, and stop. Record the answers; ask more if
    they raise more. If the idea raises no follow-up question, go straight to step 4.
-   A blocking question left for later must be asked again (with a new wait, as in S3): the follow-up
-   questions cannot end while one is unanswered.
-4. When every follow-up question is answered (or, if it does not block, left for later) and you have
+   Before Simon leaves a blocking question for later, tell him it blocks the plan: if he still leaves it
+   for later, that is his decision that it does not block, and it becomes a `type:decision` issue.
+4. When every follow-up question is answered or left for later and you have
    no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab or
    the terminal. On his reply (the notice line, or `plan-state followups-done` when he types it), run
    `plan-state step S4 done`. The writer refuses S4 done before he has said so.
