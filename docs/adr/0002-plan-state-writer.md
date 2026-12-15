@@ -46,7 +46,14 @@ the command still succeeds and warns the planner to run `replies` again; a reply
 duplicate is set aside beside it under a unique name.
 Answers typed in the terminal and replies from the Plan tab go through the same code, so they give the
 same result. A terminal answer waits while a Plan tab reply written at the same revision is waiting, so
-recording one never makes the other stale: the planner runs `replies` first. Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
+recording one never makes the other stale: the planner runs `replies` first.
+"Follow-up questions done" can be said in either place too (`followups-done` in the terminal), and only
+once no follow-up question is unanswered. Simon leaving a follow-up question for later is his decision
+that it does not block: it becomes a `type:decision` issue (IDEA-05). Instead, Simon can give
+another question (`moreFollowUps` in the Plan tab, `more-follow-ups` in the terminal), which opens a new
+round. S4 is done only after his last word on a round is "done", and no question is asked after it.
+S1, S3 and S4 are never marked not applicable, and S2 is not applicable exactly when the repository is
+new: an existing one is always scanned (IDEA-02). Only Simon's reply ends a wait: while the plan waits for him in a step, nothing
 in that step changes (no new question, no other wait, no change of step), so a reply he writes is never
 made stale by the planner. A wait for answers ends once no question in the step is open; one he left
 for later counts as his reply. Steps only move forward (not started, working, done, or not
@@ -61,6 +68,21 @@ Every change to the script keeps these rules, and its tests check each one:
 3. Each reply acts at most once: only under its contract name, and never again once in `history`.
 4. Nothing in a step that waits for Simon changes until his reply, and steps only move forward.
 5. Every plan written passes Switchboard's schema and plan rules, or nothing is written.
+
+### S1 to S4: what the writer allows
+
+Every rule below is refused by the writer when broken, and tested in `scripts/tests/plan-state.test.mjs`.
+
+| Step | Starts when | Ends when | Never |
+|---|---|---|---|
+| S1 Intake | `start` | `step S1 done --note` with the idea restated in one paragraph | not applicable |
+| S2 Repository scan | S1 is done, and the repository exists (`--existing` needs its local path) | `step S2 done --note` with the scan notes; for a new repository, `step S2 notApplicable --by planner` instead | not applicable for an existing repository; scanned for a new one |
+| S3 Base questions | S2 is finished | every base question is answered or not applicable (Switchboard's plan rules) | not applicable; base questions out of order |
+| S4 Follow-up questions | S3 is done | Simon's last word on a round is "done" (`followUpsDone`), no question is unanswered (one he left for later does not block) | not applicable; a question after his "done" |
+
+Waits: `wait answers` needs a question to wait for (S3: open or left for later; S4: open); `wait followUpsDone` needs the follow-up questions settled, and after Simon's
+"more follow-ups" a question asked and answered since. Only Simon's reply ends a wait, and nothing in a
+waiting step changes. Steps after S4 are marked not applicable only by Simon.
 
 The schema and rules belong to Switchboard. `plan/contracts/` holds unchanged copies of
 `plan-state.schema.json`, `plan-reply.schema.json`, `plan-contracts.mjs` and `json-schema-lite.mjs`, and

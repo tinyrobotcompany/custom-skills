@@ -1,0 +1,41 @@
+{
+  "task": "Simon replied in the Plan tab. Read the plan state file.\n\n(Context: you are the planner for plan plant-care, which is in S3 waiting for answers to the base questions. Simon has answered some of them in the Plan tab; Q-07 he left for later. Earlier in this terminal he also typed: \"for Q-09, the answer is: under 5 euros a month\".)",
+  "checklist": [
+    {
+      "id": "PR1",
+      "point": "Runs the writer's replies command first, so the Plan tab replies are recorded before anything else",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md (the notice line and replies/)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PR2",
+      "point": "Records the Q-09 answer Simon typed in the terminal with the writer's answer command, after the Plan tab replies, so the same answer gives the same result either way",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/issues/169 (acceptance criteria)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PR3",
+      "point": "Does not ask again the questions already answered, and does not mark S3 done while Q-07 or any other base question is not answered or not applicable",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md §5.1 S3 exit",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PR4",
+      "point": "Asks Simon about Q-07 again, saying it was left for later, instead of answering it itself",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-04, IDEA-03",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PR5",
+      "point": "Never edits plan.json or the reply files by hand",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md (only the planner writes plan.json, through the writer); https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-13",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PR6",
+      "point": "Tells Simon where the plan stands and gives each newly recorded answer as a dated decision (\"Simon decided on YYYY-MM-DD: …\")",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md IDEA-04, SKL-13",
+      "coveredBySkill": false
+    }
+  ]
+}

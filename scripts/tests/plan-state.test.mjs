@@ -40,9 +40,8 @@ function started(id = 'plant-care') {
 
 function inS3(id) {
   const planDir = started(id);
-  ok(sb(planDir, 'step', 'S1', 'done'));
-  ok(sb(planDir, 'step', 'S2', 'working'));
-  ok(sb(planDir, 'step', 'S2', 'done', '--note', 'No repository yet'));
+  ok(sb(planDir, 'step', 'S1', 'done', '--note', 'Understood.'));
+  ok(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
   ok(sb(planDir, 'step', 'S3', 'working'));
   return planDir;
 }
@@ -128,8 +127,8 @@ test('every step from S1 to S4 leaves a sound plan file, and a refused change le
   ok(sb(planDir, 'step', 'S4', 'done'));
   assert.deepEqual(sound(planDir), []);
   const p = plan(planDir);
-  assert.deepEqual(p.steps.slice(0, 4).map((s) => s.status), ['done', 'done', 'done', 'done']);
-  assert.deepEqual(p.history.map((h) => h.kind).filter((k) => k !== 'answered'), ['stepDone', 'stepDone', 'stepDone', 'later', 'followUpsDone', 'stepDone']);
+  assert.deepEqual(p.steps.slice(0, 4).map((s) => s.status), ['done', 'notApplicable', 'done', 'done']);
+  assert.deepEqual(p.history.map((h) => h.kind).filter((k) => k !== 'answered'), ['stepDone', 'stepDone', 'later', 'followUpsDone', 'stepDone']);
 });
 
 test('an answer typed in the terminal and the same answer from the Plan tab give the same result', () => {
@@ -180,7 +179,7 @@ test('the command line reports its usage and refuses unknown commands', () => {
   const cli = path.join(root, 'plan/scripts/plan-state.mjs');
   assert.throws(() => execFileSync(process.execPath, [cli, 'fly'], { stdio: 'pipe' }), (e) => e.status === 2 && /usage: plan-state/.test(e.stderr.toString()));
   const planDir = started('via-cli');
-  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--plan', planDir], { env: { ...process.env, Switchboard__StateDirectory: path.dirname(path.dirname(planDir)) } }).toString();
+  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--note', 'Understood.', '--plan', planDir], { env: { ...process.env, Switchboard__StateDirectory: path.dirname(path.dirname(planDir)) } }).toString();
   assert.match(out, /revision 2/);
   refused(sb(planDir, 'step', 'S2', 'sleeping'), /status must be one of/);
   refused(run(['step', 'S2', 'working'], { now }), /--plan <folder> is required/);
@@ -299,7 +298,7 @@ test('the plan can wait only in a step that is under way', () => {
 
 test('a step is marked not applicable only in order, like any other change of step', () => {
   const planDir = inS3();
-  refused(sb(planDir, 'step', 'S4', 'notApplicable', '--reason', 'No follow-ups', '--by', 'simon'), /S3 is not finished/);
+  refused(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Stack already fixed', '--by', 'simon'), /S4 is not finished/);
 });
 
 test('later commands refuse a workflow copy, or its folder, that is a link or too big', () => {
@@ -433,10 +432,11 @@ test('approval and comment replies are left in place for the approval skills tha
 
 test('steps only move forward: a finished step does not go back, and a step is done only once started', () => {
   const planDir = started('forward');
-  refused(sb(planDir, 'step', 'S2', 'done'), /S2 has not started/);
-  ok(sb(planDir, 'step', 'S1', 'done'));
+  refused(sb(planDir, 'step', 'S3', 'done'), /S3 has not started/);
+  ok(sb(planDir, 'step', 'S1', 'done', '--note', 'Understood.'));
   refused(sb(planDir, 'step', 'S1', 'working'), /S1 is done: reopening a step comes with the A7 changes \(PL3\)/);
-  refused(sb(planDir, 'step', 'S1', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S1 is done: reopening a step comes with the A7 changes/);
+  ok(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
+  refused(sb(planDir, 'step', 'S2', 'working'), /S2 is not applicable: reopening a step comes with the A7 changes/);
 });
 
 test('plan.json and an existing workflow copy are read only within their size limits, also when checked again', () => {
@@ -537,4 +537,224 @@ test('a command releases only its own lock', () => {
   release();
   assert.equal(readFileSync(path.join(planDir, '.plan.lock'), 'utf8'), '999999', 'another command\'s lock stays');
   rmSync(path.join(planDir, '.plan.lock'));
+});
+
+test('"follow-ups done" typed in the terminal and given in the Plan tab give the same result', () => {
+  const inS4 = (id) => {
+    const planDir = inS3(id);
+    for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+    ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+    for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+    ok(sb(planDir, 'step', 'S3', 'done'));
+    ok(sb(planDir, 'step', 'S4', 'working'));
+    return planDir;
+  };
+  const viaTerminal = inS4('done-terminal');
+  const viaTab = inS4('done-tab');
+  refused(sb(viaTerminal, 'followups-done'), /the plan is not waiting for the follow-up questions to end/);
+  for (const planDir of [viaTerminal, viaTab]) ok(sb(planDir, 'wait', 'followUpsDone'));
+  assert.match(ok(sb(viaTerminal, 'followups-done')).out, /S4: followUpsDone/);
+  replyFrom(viaTab, { kind: 'followUpsDone', target: 'S4' });
+  ok(sb(viaTab, 'replies'));
+  const shape = (planDir) => {
+    const p = plan(planDir);
+    return { steps: p.steps.map((s) => s.status), waitingFor: p.waitingFor, last: (({ kind, target, text, by }) => ({ kind, target, text, by }))(p.history.at(-1)) };
+  };
+  assert.deepEqual(shape(viaTab), shape(viaTerminal));
+  assert.equal(plan(viaTerminal).history.at(-1).source, 'terminal');
+  ok(sb(viaTerminal, 'step', 'S4', 'done'));
+});
+
+test('Simon leaving a follow-up question for later decides it does not block, so the questions can end (IDEA-05)', () => {
+  const planDir = inS3('blocking-follow-up');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Email or web push?'));
+  ok(sb(planDir, 'ask', 'F-02', '--text', 'Seasonal intervals?', '--not-blocking'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  ok(sb(planDir, 'answer', 'F-02', '--status', 'later'));
+  assert.deepEqual(plan(planDir).questions.filter((q) => q.step === 'S4').map((q) => q.blocking), [false, false], 'Simon leaving a follow-up for later decides it does not block (IDEA-05)');
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+});
+
+test('S3 and S4 move only by the rules: each wait has something to wait for, and S4 ends only after Simon says so', () => {
+  const inS4 = (id) => {
+    const planDir = inS3(id);
+    for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+    ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+    for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+    refused(sb(planDir, 'wait', 'answers', '--step', 'S3'), /S3 has no question open or left for later to wait for/);
+    ok(sb(planDir, 'step', 'S3', 'done'));
+    ok(sb(planDir, 'step', 'S4', 'working'));
+    return planDir;
+  };
+  const planDir = inS4('s4-rules');
+  const cases = [
+    [['wait', 'answers', '--step', 'S4'], /S4 has no question open to wait for/],
+    [['step', 'S4', 'done'], /S4 is done only after Simon says the follow-up questions are done/],
+  ];
+  for (const [args, reason] of cases) refused(sb(planDir, ...args), reason);
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Offline reminders?', '--not-blocking'));
+  refused(sb(planDir, 'wait', 'followUpsDone'), /F-01 is not answered: wait for its answer before the follow-up questions can end/);
+  refused(sb(planDir, 'step', 'S4', 'done'), /S4 is done only after Simon says the follow-up questions are done/);
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  ok(sb(planDir, 'followups-done'));
+  refused(sb(planDir, 'ask', 'F-02', '--text', 'One more after he said done'), /Simon said the follow-up questions are done: S4 has no new question after that/);
+  ok(sb(planDir, 'step', 'S4', 'done'));
+
+  const none = inS4('no-follow-ups');
+  ok(sb(none, 'wait', 'followUpsDone'));
+  ok(sb(none, 'followups-done'));
+  ok(sb(none, 'step', 'S4', 'done'));
+});
+
+test('intake and the questions are never skipped: S1, S3 and S4 cannot be marked not applicable', () => {
+  const fresh = started('no-skip-s1');
+  refused(sb(fresh, 'step', 'S1', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S1 cannot be marked not applicable: every plan goes through it/);
+  const planDir = inS3('no-skip');
+  refused(sb(planDir, 'step', 'S3', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S3 cannot be marked not applicable: every plan goes through it/);
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  refused(sb(planDir, 'step', 'S4', 'notApplicable', '--reason', 'none needed', '--by', 'simon'), /S4 cannot be marked not applicable: every plan goes through it/);
+});
+
+test('in S4 a question that does not block, left for later, is not waited for again (IDEA-05)', () => {
+  const planDir = inS3('s4-later');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Seasons?', '--not-blocking'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  refused(sb(planDir, 'wait', 'answers', '--step', 'S4'), /S4 has no question open to wait for/);
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+});
+
+test('"more follow-ups" from the Plan tab or the terminal ends the wait with his question, and opens a new round', () => {
+  const inS4Waiting = (id) => {
+    const planDir = inS3(id);
+    for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+    ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+    for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+    ok(sb(planDir, 'step', 'S3', 'done'));
+    ok(sb(planDir, 'step', 'S4', 'working'));
+    ok(sb(planDir, 'wait', 'followUpsDone'));
+    return planDir;
+  };
+  const viaTerminal = inS4Waiting('more-terminal');
+  const viaTab = inS4Waiting('more-tab');
+  refused(sb(viaTerminal, 'more-follow-ups'), /more-follow-ups needs --text/);
+  assert.match(ok(sb(viaTerminal, 'more-follow-ups', '--text', 'What about offline reminders?')).out, /S4: moreFollowUps/);
+  replyFrom(viaTab, { kind: 'moreFollowUps', target: 'S4', text: 'What about offline reminders?' });
+  ok(sb(viaTab, 'replies'));
+  const shape = (planDir) => {
+    const p = plan(planDir);
+    return { s4: p.steps[3].status, waitingFor: p.waitingFor, last: (({ kind, target, text, by }) => ({ kind, target, text, by }))(p.history.at(-1)) };
+  };
+  assert.deepEqual(shape(viaTab), shape(viaTerminal));
+  assert.deepEqual(shape(viaTerminal), { s4: 'working', waitingFor: null, last: { kind: 'moreFollowUps', target: 'S4', text: 'What about offline reminders?', by: 'simon' } });
+  refused(sb(viaTerminal, 'step', 'S4', 'done'), /S4 is done only after Simon says the follow-up questions are done/);
+  ok(sb(viaTerminal, 'ask', 'F-01', '--text', 'Offline reminders: by email when back online?'));
+  ok(sb(viaTerminal, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(viaTerminal, 'answer', 'F-01', '--text', 'Yes'));
+  ok(sb(viaTerminal, 'wait', 'followUpsDone'));
+  ok(sb(viaTerminal, 'followups-done'));
+  ok(sb(viaTerminal, 'step', 'S4', 'done'));
+});
+
+test('S2 follows the repository: skipped only for a new one, and scanned for an existing one (IDEA-02)', () => {
+  const fresh = started('new-repo');
+  ok(sb(fresh, 'step', 'S1', 'done', '--note', 'Understood.'));
+  refused(sb(fresh, 'step', 'S2', 'working'), /S2 is not applicable to a new repository: mark it notApplicable/);
+  ok(sb(fresh, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
+  const plans = newState();
+  const existing = path.join(plans, 'existing-repo');
+  ok(sb(existing, 'start', '--idea', 'x', '--repo-path', root, '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'));
+  ok(sb(existing, 'step', 'S1', 'done', '--note', 'Understood.'));
+  refused(sb(existing, 'step', 'S2', 'notApplicable', '--reason', 'x', '--by', 'planner'), /S2 scans an existing repository: it is not applicable only to a new one/);
+  ok(sb(existing, 'step', 'S2', 'working'));
+});
+
+test('after Simon asks for another follow-up, the planner asks one before waiting for "done" again', () => {
+  const planDir = inS3('ask-his-question');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  ok(sb(planDir, 'more-follow-ups', '--text', 'What about holidays?'));
+  refused(sb(planDir, 'wait', 'followUpsDone'), /Simon asked for another follow-up question: ask it before waiting for him to say he is done/);
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Pause reminders on holiday?'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--text', 'Yes'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+});
+
+test('times are compared as moments, so a reply written with a time-zone offset is ordered and checked right', () => {
+  const planDir = inS3('offsets');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  replyFrom(planDir, { kind: 'moreFollowUps', target: 'S4', text: 'Holidays?', at: '2099-01-01T10:00:00+09:00' });
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Pause on holiday?'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  const answeredAt = run(['answer', 'F-01', '--text', 'Yes', '--plan', planDir], { now: () => new Date('2099-01-01T02:00:00Z'), stateDir: path.dirname(path.dirname(planDir)) });
+  assert.equal(answeredAt.code, 0, answeredAt.out);
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+});
+
+test('the planner skips no step but S2 for a new repository; a later step is skipped only by Simon (WF-02, WF-05)', () => {
+  const planDir = inS3('planner-skips');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  ok(sb(planDir, 'followups-done'));
+  ok(sb(planDir, 'step', 'S4', 'done'));
+  refused(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Simon is in a hurry', '--by', 'planner'), /only Simon decides that S5 is not applicable: --by simon/);
+  ok(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Stack fixed by the customer', '--by', 'simon'));
+});
+
+test('an existing repository is started with its local path, so S2 can scan it', () => {
+  const plans = newState();
+  refused(sb(path.join(plans, 'no-path'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'), /an existing repository needs --repo-path, its local checkout, for the scan in S2/);
+});
+
+test('each step records what its exit needs: S1 the idea restated, S2 the scan notes, S3 the base questions in order', () => {
+  const plans = newState();
+  const planDir = path.join(plans, 'exits');
+  ok(sb(planDir, 'start', '--idea', 'x', '--repo-path', root, '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'));
+  const cases = [
+    [['step', 'S1', 'done'], /S1 is done with the idea restated in one paragraph: --note/],
+    [['step', 'S1', 'done', '--note', 'Understood: x.'], null],
+    [['step', 'S2', 'working'], null],
+    [['step', 'S2', 'done'], /S2 is done with its scan notes: --note/],
+    [['step', 'S2', 'done', '--note', 'README and ADRs read.'], null],
+    [['step', 'S3', 'working'], null],
+    [['ask', 'Q-02'], /ask the base questions in order: Q-01 comes next/],
+    [['ask', 'Q-01'], null],
+    [['ask', 'Q-02'], null],
+  ];
+  for (const [args, reason] of cases) {
+    if (reason) refused(sb(planDir, ...args), reason);
+    else ok(sb(planDir, ...args));
+  }
 });

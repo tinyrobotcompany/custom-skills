@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Intake"
+  short_description: "Run S1 to S4 of a Switchboard plan: idea, repository scan, base and follow-up questions."
+  default_prompt: "Use this skill to take an idea through intake, the repository scan and the base and follow-up questions of a Switchboard plan."

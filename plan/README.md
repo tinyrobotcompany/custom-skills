@@ -1,5 +1,8 @@
 # Plan: the standard workflow definition
 
+This folder is also the `plan` skill ([SKILL.md](SKILL.md)), which runs the workflow; `plan-intake`
+runs S1 to S4. Both change a plan only through the writer described below.
+
 `workflow.json` defines the standard planning workflow once, for every project: steps S1–S12, approval
 points A1–A7 and the base questions asked in S3. It is the single source the planner skills read
 (Switchboard Plan PRD WF-01; Switchboard ADR-0012). No skill and no Switchboard code keeps its own list.

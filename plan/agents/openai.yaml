@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan"
+  short_description: "Run Switchboard's planning workflow in order, stopping at each approval point."
+  default_prompt: "Use this skill to plan a project with Switchboard's planning workflow, or to continue a plan."

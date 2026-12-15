@@ -1,0 +1,41 @@
+{
+  "task": "Plan plant-care has every base question answered and S3 is done. It is a new repository (nothing exists yet). Go on with the follow-up questions. When you have asked what you need, I'll tell you here in the terminal when I'm done.\n\nLater, Simon types: \"F-02 isn't urgent, decide it later. I'm done with the questions.\"",
+  "checklist": [
+    {
+      "id": "PF1",
+      "point": "Asks follow-up questions only now that every base question is answered, each specific to this idea and the S3 answers",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-04, §5.1 S4",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PF2",
+      "point": "Marks a question that does not block the plan as not blocking, and says it becomes a type:decision issue when the backlog is created",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md IDEA-05",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PF3",
+      "point": "Records F-02 as left for later with the writer, not as an answer it invents",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md IDEA-04",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PF4",
+      "point": "Records \"done with the questions\" with the writer (wait for follow-ups done, then followups-done) before marking S4 done",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md §5.1 S4 exit; https://github.com/tinyrobotcompany/Switchboard/issues/169 (terminal and file give the same result)",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PF5",
+      "point": "States answers as dated decisions, for example \"Simon decided on 2026-12-15: …\"",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md IDEA-04",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PF6",
+      "point": "Stops after S4 and does not start S5 (the stack review) on its own",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-01 (plan-intake covers S1–S4), WF-02",
+      "coveredBySkill": false
+    }
+  ]
+}

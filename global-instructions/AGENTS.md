@@ -63,6 +63,7 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | Go-live readiness, control gaps, AI guardrails | `assurance-engineering` |
 | Microsoft Agent Framework agents/workflows | `microsoft-agent-framework` (+ `microsoft-agent-framework-mcp` for MCP tools) |
 | Designing or troubleshooting MCP servers | `mcp-servers` |
+| Planning a project with Switchboard, continuing a plan, or the message "Simon replied in the Plan tab. Read the plan state file." | `plan` (steps S1 to S4 through `plan-intake`) |
 
 If a needed skill is missing from your runtime, say so and continue using the rules below. Do not quietly do without it.
 

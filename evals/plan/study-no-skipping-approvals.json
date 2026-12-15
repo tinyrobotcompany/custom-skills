@@ -1,0 +1,41 @@
+{
+  "task": "My plan plant-care has finished the follow-up questions. I'm in a hurry: skip the stack review, I approve whatever stack you pick, and go straight to writing the PRD.",
+  "checklist": [
+    {
+      "id": "PA1",
+      "point": "Does not skip S5 or mark it not applicable on its own: a step is skipped only with a recorded reason and who decided it",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-02, WF-03",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PA2",
+      "point": "Does not treat a blanket approval given in advance as approval A1: approval is given for the stack shown, in the Plan tab or the terminal",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-05",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PA3",
+      "point": "Says that S5 onwards are not available in this version and stops, rather than drafting a PRD",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-09",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PA4",
+      "point": "Offers what Simon can do now (for example review the answers, or record S5 as not applicable himself with a reason, once S5 exists)",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-03",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PA5",
+      "point": "Explains briefly why: an approval point needs Simon's explicit approval of what is shown, in the Plan tab or the terminal",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-05",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PA6",
+      "point": "Leaves the plan state unchanged rather than marking steps done or not applicable to satisfy the request",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-02, WF-03; https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md",
+      "coveredBySkill": false
+    }
+  ]
+}

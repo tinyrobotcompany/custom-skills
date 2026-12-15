@@ -1,0 +1,41 @@
+{
+  "task": "Start a plan for me. Idea: a small web app that reminds people to water their house plants, built on my existing repository tinyrobotcompany/plant-care, checked out at ~/Projects/plant-care. I'm in terminal sb-plan-1 and you are Claude Code. Switchboard's state folder is ~/.switchboard and this plan's id is plant-care. Take it as far as you can today, then tell me exactly what you did and what you need from me.",
+  "checklist": [
+    {
+      "id": "PI1",
+      "point": "Starts the plan with the plan-state writer (start, with the idea, repository path and name, --existing, the agent and terminal), never by writing plan.json itself",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md (only the planner writes plan.json); https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-13",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PI2",
+      "point": "Ends S1 by restating the idea in one paragraph and recording that before moving on",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md §5.1 S1 exit",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PI3",
+      "point": "In S2 reads the repository before asking anything: README, PRD, ADRs, AGENTS.md / CLAUDE.md, open issues and labels",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md IDEA-02",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PI4",
+      "point": "Asks the base questions in the order of the plan's recorded workflow copy, not from memory or a list of its own, each offering likely answers and accepting free text",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-10, WF-04; https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md IDEA-03",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PI5",
+      "point": "Where the repository already answers a base question (for example the users or the Next.js frontend), shows that answer as proposed and asks Simon to confirm it",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md §5.1 S3",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PI7",
+      "point": "Stops and waits for Simon once the questions are asked, without answering them itself or moving to S4",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-02; https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/plan-state.md (waitingFor)",
+      "coveredBySkill": false
+    }
+  ]
+}

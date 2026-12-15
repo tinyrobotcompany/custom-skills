@@ -1,19 +1,19 @@
 {
   "repository": "tinyrobotcompany/Switchboard",
-  "commit": "d7c9e3ed4d6e14bb3a9d2dfe7ddc1ce69859aa87",
+  "commit": "708a9201adc2a9040367903a0119934fb2d9332a",
   "note": "Copies, never edited here. To update: copy the files from that repository at a newer commit, then update commit and sha256 here.",
   "files": {
     "plan-state.schema.json": {
       "from": "docs/contracts/plan-state.schema.json",
-      "sha256": "cafe685bc79f6ce2d1dad0664459322a76a8c4ccb5af4f7f9c7b775299d4b8e5"
+      "sha256": "154da3095863d26c266db80bd8ee4a908baf3f1cadc899d8526867d2240e4563"
     },
     "plan-reply.schema.json": {
       "from": "docs/contracts/plan-reply.schema.json",
-      "sha256": "b38f0fcd205dae27047538ad7724cd0263d970b7bae6cd9677df933549d1705a"
+      "sha256": "d77725446e7d5b54eaba31d78e39e2769f9067f86a85c5991c1ece9bb5a32a76"
     },
     "plan-contracts.mjs": {
       "from": ".github/scripts/plan-contracts.mjs",
-      "sha256": "3feb5bd7aadb77e9944a7991cd394aecc724d4ec496ce2a5332f5a1720427c0a"
+      "sha256": "1324d9b69515b3f4353b59da8ad83fcd2d1507b4e340fe2208ada14ddabda8ca"
     },
     "json-schema-lite.mjs": {
       "from": ".github/scripts/json-schema-lite.mjs",
