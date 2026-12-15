@@ -94,10 +94,14 @@ export const INSTRUCTION_RULES=[
   {file:AGENTS,section:'Codex-specific notes',name:'Codex /review preset',pattern:/`\/review` with the preset "Review against a base branch/},
   {file:CLAUDE,section:'Using the skills in Claude Code',name:'Claude local review command',pattern:/`\/code-review [a-z]+`/},
 ];
+// One lookup for every section, so the rule checks and the order check cannot disagree.
+function sectionIndex(text,start) {
+  const index=text.split(/^## /m).findIndex((part,i)=>i>0&&part.startsWith(start));
+  if(index<0)throw Error(`section "${start}" not found`);
+  return index;
+}
 export function instructionSection(text,start) {
-  const section=text.split(/^## /m).slice(1).find(part=>part.startsWith(start));
-  if(section===undefined)throw Error(`section "${start}" not found`);
-  return section;
+  return text.split(/^## /m)[sectionIndex(text,start)];
 }
 export function checkInstructionRules(files) {
   for(const rule of INSTRUCTION_RULES) {
@@ -106,7 +110,9 @@ export function checkInstructionRules(files) {
     if(!rule.pattern.test(section))throw Error(`${rule.file}: ${rule.name} is missing from its section "${rule.section}"`);
   }
   const text=files[AGENTS];
-  if(text.search(new RegExp(`^## ${MANDATORY}$`,'m'))>text.search(/^## 1\. /m))throw Error(`${AGENTS}: the mandatory section must come before §1`);
+  let order;
+  try{order=sectionIndex(text,MANDATORY)<sectionIndex(text,'1. ');}catch(error){throw Error(`${AGENTS}: ${error.message}`);}
+  if(!order)throw Error(`${AGENTS}: the mandatory section must come before §1`);
 }
 export function releasePlan(previousTag, texts, existingTag, expectedPackage='custom-skills') {
   if(!texts.length)return null;

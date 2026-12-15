@@ -186,6 +186,9 @@ test('the mandatory section comes before §1, and a missing section is an error'
  const mandatory=agents.match(/^## These instructions are mandatory\n[\s\S]*?(?=^## )/m)[0];
  const late=agents.replace(mandatory,'')+'\n'+mandatory;
  assert.throws(()=>checkInstructionRules({...files,'global-instructions/AGENTS.md':late}),/before §1/);
+ const renamedLate=late.replace('## These instructions are mandatory','## These instructions are mandatory (read first)');
+ assert.throws(()=>checkInstructionRules({...files,'global-instructions/AGENTS.md':renamedLate}),/before §1/,'a renamed heading is found the same way as for the rules');
+ assert.throws(()=>checkInstructionRules({...files,'global-instructions/AGENTS.md':agents.replace(/^## 1\. /m,'## One. ')}),/section "1\. " not found/);
  assert.throws(()=>checkInstructionRules({...files,'global-instructions/AGENTS.md':agents.replace(/^## 14\. /m,'## Fourteen. ')}),/section "14\. " not found/);
 });
 
