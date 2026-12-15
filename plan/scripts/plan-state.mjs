@@ -38,6 +38,8 @@ const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'term
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps' };
 // Replies on approvals (S5 onwards) are acted on by the approval skills that come with Switchboard PL3.
+// What a step's exit records in its history note (workflow S1 exit, S2 output).
+const EXIT_NOTE = { S1: 'the idea restated in one paragraph', S2: 'its scan notes' };
 // Every plan has an intake and asks its questions, and S4 ends only when Simon says so.
 const NEVER_SKIPPED = new Set(['S1', 'S3', 'S4']);
 const FOR_APPROVAL_SKILLS = new Set(['approve', 'requestChanges', 'comment']);
@@ -301,6 +303,7 @@ function step(plan, [id, status], o, now) {
     if (lastRound(plan) !== 'followUpsDone') refuse('S4 is done only after Simon says the follow-up questions are done (followups-done, or in the Plan tab)');
     followUpsSettled(plan, 'ask it before S4 is done');
   }
+  if (status === 'done' && EXIT_NOTE[id] && !o.note) refuse(`${id} is done with ${EXIT_NOTE[id]}: --note`);
   Object.assign(s, { status, notApplicableReason: o.reason ?? null, decidedBy: status === 'notApplicable' ? o.by : null });
   if (status !== 'notApplicable') s.notApplicableReason = null;
   if (status === 'done') plan.history.push({ at: now.toISOString(), kind: 'stepDone', target: id, text: o.note ?? null, by: 'planner', source: 'planner' });
@@ -314,6 +317,8 @@ function ask(plan, workflow, [id], o) {
   if (id?.startsWith('Q-')) {
     text = workflow.questions.find((q) => q.id === id)?.text;
     if (!text) refuse(`${id} is not a base question of workflow ${workflow.name} ${workflow.version}`);
+    const next = workflow.questions.find((q) => !plan.questions.some((asked) => asked.id === q.id));
+    if (next && next.id !== id) refuse(`ask the base questions in order: ${next.id} comes next (WF-04)`);
     stepId = 'S3';
   } else if (id?.startsWith('F-')) {
     if (plan.steps.find((s) => s.id === 'S3').status !== 'done') refuse('follow-up questions come after every base question is answered (WF-04)');

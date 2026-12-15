@@ -40,7 +40,7 @@ function started(id = 'plant-care') {
 
 function inS3(id) {
   const planDir = started(id);
-  ok(sb(planDir, 'step', 'S1', 'done'));
+  ok(sb(planDir, 'step', 'S1', 'done', '--note', 'Understood.'));
   ok(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
   ok(sb(planDir, 'step', 'S3', 'working'));
   return planDir;
@@ -179,7 +179,7 @@ test('the command line reports its usage and refuses unknown commands', () => {
   const cli = path.join(root, 'plan/scripts/plan-state.mjs');
   assert.throws(() => execFileSync(process.execPath, [cli, 'fly'], { stdio: 'pipe' }), (e) => e.status === 2 && /usage: plan-state/.test(e.stderr.toString()));
   const planDir = started('via-cli');
-  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--plan', planDir], { env: { ...process.env, Switchboard__StateDirectory: path.dirname(path.dirname(planDir)) } }).toString();
+  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--note', 'Understood.', '--plan', planDir], { env: { ...process.env, Switchboard__StateDirectory: path.dirname(path.dirname(planDir)) } }).toString();
   assert.match(out, /revision 2/);
   refused(sb(planDir, 'step', 'S2', 'sleeping'), /status must be one of/);
   refused(run(['step', 'S2', 'working'], { now }), /--plan <folder> is required/);
@@ -433,7 +433,7 @@ test('approval and comment replies are left in place for the approval skills tha
 test('steps only move forward: a finished step does not go back, and a step is done only once started', () => {
   const planDir = started('forward');
   refused(sb(planDir, 'step', 'S3', 'done'), /S3 has not started/);
-  ok(sb(planDir, 'step', 'S1', 'done'));
+  ok(sb(planDir, 'step', 'S1', 'done', '--note', 'Understood.'));
   refused(sb(planDir, 'step', 'S1', 'working'), /S1 is done: reopening a step comes with the A7 changes \(PL3\)/);
   ok(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
   refused(sb(planDir, 'step', 'S2', 'working'), /S2 is not applicable: reopening a step comes with the A7 changes/);
@@ -677,13 +677,13 @@ test('"more follow-ups" from the Plan tab or the terminal ends the wait with his
 
 test('S2 follows the repository: skipped only for a new one, and scanned for an existing one (IDEA-02)', () => {
   const fresh = started('new-repo');
-  ok(sb(fresh, 'step', 'S1', 'done'));
+  ok(sb(fresh, 'step', 'S1', 'done', '--note', 'Understood.'));
   refused(sb(fresh, 'step', 'S2', 'working'), /S2 is not applicable to a new repository: mark it notApplicable/);
   ok(sb(fresh, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
   const plans = newState();
   const existing = path.join(plans, 'existing-repo');
   ok(sb(existing, 'start', '--idea', 'x', '--repo-path', root, '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'));
-  ok(sb(existing, 'step', 'S1', 'done'));
+  ok(sb(existing, 'step', 'S1', 'done', '--note', 'Understood.'));
   refused(sb(existing, 'step', 'S2', 'notApplicable', '--reason', 'x', '--by', 'planner'), /S2 scans an existing repository: it is not applicable only to a new one/);
   ok(sb(existing, 'step', 'S2', 'working'));
 });
@@ -738,4 +738,25 @@ test('the planner skips no step but S2 for a new repository; a later step is ski
 test('an existing repository is started with its local path, so S2 can scan it', () => {
   const plans = newState();
   refused(sb(path.join(plans, 'no-path'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'), /an existing repository needs --repo-path, its local checkout, for the scan in S2/);
+});
+
+test('each step records what its exit needs: S1 the idea restated, S2 the scan notes, S3 the base questions in order', () => {
+  const plans = newState();
+  const planDir = path.join(plans, 'exits');
+  ok(sb(planDir, 'start', '--idea', 'x', '--repo-path', root, '--repo-name', 'tinyrobotcompany/custom-skills', '--existing', '--agent', 'claudeCode', '--terminal', '-'));
+  const cases = [
+    [['step', 'S1', 'done'], /S1 is done with the idea restated in one paragraph: --note/],
+    [['step', 'S1', 'done', '--note', 'Understood: x.'], null],
+    [['step', 'S2', 'working'], null],
+    [['step', 'S2', 'done'], /S2 is done with its scan notes: --note/],
+    [['step', 'S2', 'done', '--note', 'README and ADRs read.'], null],
+    [['step', 'S3', 'working'], null],
+    [['ask', 'Q-02'], /ask the base questions in order: Q-01 comes next/],
+    [['ask', 'Q-01'], null],
+    [['ask', 'Q-02'], null],
+  ];
+  for (const [args, reason] of cases) {
+    if (reason) refused(sb(planDir, ...args), reason);
+    else ok(sb(planDir, ...args));
+  }
 });
