@@ -1,0 +1,540 @@
+// The plan state writer (plan/scripts/plan-state.mjs): every file it writes passes Switchboard's
+// schema and plan rules (plan/contracts/), and answers typed in the terminal and replies from the Plan
+// tab give the same result (Switchboard PRD SKL-12, SKL-13; ADR 0002).
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { run, forTests } from '../../plan/scripts/plan-state.mjs';
+import { validate } from '../../plan/contracts/json-schema-lite.mjs';
+import { planProblems, replyFileName } from '../../plan/contracts/plan-contracts.mjs';
+
+const root = path.resolve(import.meta.dirname, '../..');
+const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+const schema = read('plan/contracts/plan-state.schema.json');
+const workflow = read('plan/workflow.json');
+mkdirSync(path.join(root, '.artifacts'), { recursive: true });
+const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-state-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+let clock = Date.parse('2026-12-14T10:00:00Z');
+const now = () => new Date((clock += 60_000));
+let count = 0;
+const newState = () => path.join(scratch, `state-${++count}`, 'plans');
+const sb = (planDir, ...args) => run([...args, '--plan', planDir], { now, stateDir: path.dirname(path.dirname(planDir)) });
+const plan = (planDir) => JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
+const sound = (planDir) => {
+  const p = plan(planDir);
+  return [...validate(schema, p), ...planProblems(p, workflow, readdirSync(planDir))];
+};
+const ok = (result) => { assert.equal(result.code, 0, result.out); return result; };
+const refused = (result, text) => { assert.notEqual(result.code, 0); assert.match(result.out, text); };
+
+function started(id = 'plant-care') {
+  const planDir = path.join(newState(), id);
+  ok(sb(planDir, 'start', '--idea', 'Remind me to water my plants', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', 'sb-plan-1'));
+  return planDir;
+}
+
+function inS3(id) {
+  const planDir = started(id);
+  ok(sb(planDir, 'step', 'S1', 'done'));
+  ok(sb(planDir, 'step', 'S2', 'working'));
+  ok(sb(planDir, 'step', 'S2', 'done', '--note', 'No repository yet'));
+  ok(sb(planDir, 'step', 'S3', 'working'));
+  return planDir;
+}
+
+const replyFrom = (planDir, fields) => {
+  const p = plan(planDir);
+  const reply = { schemaVersion: 1, planId: p.id, revision: p.revision, at: now().toISOString(), source: 'tab', text: null, part: null, ...fields };
+  mkdirSync(path.join(planDir, 'replies'), { recursive: true });
+  writeFileSync(path.join(planDir, 'replies', replyFileName(reply, '0a1b2c3d')), JSON.stringify(reply));
+  return reply;
+};
+
+test('the contract files are unchanged copies of the Switchboard commit named in SOURCE.json', () => {
+  const source = read('plan/contracts/SOURCE.json');
+  assert.equal(source.repository, 'tinyrobotcompany/Switchboard');
+  assert.match(source.commit, /^[0-9a-f]{40}$/);
+  const files = readdirSync(path.join(root, 'plan/contracts')).filter((f) => f !== 'SOURCE.json').sort();
+  assert.deepEqual(Object.keys(source.files).sort(), files);
+  for (const [file, { sha256 }] of Object.entries(source.files)) {
+    assert.equal(createHash('sha256').update(readFileSync(path.join(root, 'plan/contracts', file))).digest('hex'), sha256, file);
+  }
+});
+
+test('start writes a sound plan in S1, private to its owner, and keeps one copy of the workflow version', () => {
+  const planDir = started();
+  assert.deepEqual(sound(planDir), []);
+  const p = plan(planDir);
+  assert.equal(p.revision, 1);
+  assert.deepEqual(p.workflow, { name: workflow.name, version: workflow.version });
+  assert.deepEqual(p.steps.map((s) => s.status).slice(0, 2), ['working', 'notStarted']);
+  assert.equal(statSync(planDir).mode & 0o777, 0o700);
+  assert.equal(statSync(path.join(planDir, 'plan.json')).mode & 0o777, 0o600);
+  const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
+  assert.equal(readFileSync(copy, 'utf8'), readFileSync(path.join(root, 'plan/workflow.json'), 'utf8'));
+  const second = path.join(path.dirname(planDir), 'second');
+  ok(sb(second, 'start', '--idea', 'Another', '--repo-path', '/Users/example/demo', '--repo-name', 'example/demo', '--existing', '--agent', 'claudeCode', '--terminal', '-'));
+  assert.deepEqual(readdirSync(path.join(path.dirname(planDir), '_workflows')), [`${workflow.name}-${workflow.version}.json`]);
+  refused(sb(planDir, 'start', '--idea', 'Again', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /already has a plan/);
+});
+
+test('start refuses a workflow copy of the same version that differs from this one', () => {
+  const plans = newState();
+  mkdirSync(path.join(plans, '_workflows'), { recursive: true });
+  writeFileSync(path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`), '{"changed":true}');
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /differs/);
+  assert.equal(existsSync(path.join(plans, 'p', 'plan.json')), false);
+});
+
+test('every step from S1 to S4 leaves a sound plan file, and a refused change leaves it as it was', () => {
+  const planDir = inS3();
+  assert.deepEqual(sound(planDir), []);
+  ok(sb(planDir, 'ask', 'Q-01', '--proposed', 'Forgetting to water plants', '--option', 'Forgetting to water plants'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  refused(sb(planDir, 'step', 'S3', 'done'), /S3 is done but base question Q-03 is missing/);
+  for (const q of workflow.questions.slice(2)) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  assert.deepEqual(sound(planDir), []);
+  assert.equal(plan(planDir).questions[0].text, workflow.questions[0].text);
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  refused(sb(planDir, 'step', 'S3', 'done'), /S3 waits for Simon's answers: only his reply ends the wait/);
+  refused(sb(planDir, 'step', 'S3', 'working'), /S3 waits for Simon's answers/);
+  refused(sb(planDir, 'step', 'S5', 'working'), /S4 is not finished/);
+  refused(sb(planDir, 'ask', 'F-01', '--text', 'Which plants?'), /follow-up questions come after every base question is answered/);
+  refused(sb(planDir, 'ask', 'Q-99'), /Q-99 is not a base question/);
+  refused(sb(planDir, 'step', 'S6', 'notApplicable'), /needs --reason and --by/);
+  refused(sb(planDir, 'ask', 'Q-01'), /S3 waits for Simon's answers: nothing in it changes until his reply/);
+  refused(sb(planDir, 'wait', 'followUpsDone'), /S3 waits for Simon's answers: nothing in it changes until his reply/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  assert.equal(plan(planDir).waitingFor, null, 'the wait ends with the last open question');
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'ask', 'F-01', '--text', 'Which plants?', '--not-blocking'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S4'));
+  ok(sb(planDir, 'answer', 'F-01', '--status', 'later'));
+  assert.equal(plan(planDir).waitingFor, null, 'a question left for later is a reply too: the wait ends');
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  refused(sb(planDir, 'step', 'S4', 'done'), /S4 waits for Simon's followUpsDone: only his reply ends the wait/);
+  assert.deepEqual(sound(planDir), []);
+  replyFrom(planDir, { kind: 'followUpsDone', target: 'S4' });
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'step', 'S4', 'done'));
+  assert.deepEqual(sound(planDir), []);
+  const p = plan(planDir);
+  assert.deepEqual(p.steps.slice(0, 4).map((s) => s.status), ['done', 'done', 'done', 'done']);
+  assert.deepEqual(p.history.map((h) => h.kind).filter((k) => k !== 'answered'), ['stepDone', 'stepDone', 'stepDone', 'later', 'followUpsDone', 'stepDone']);
+});
+
+test('an answer typed in the terminal and the same answer from the Plan tab give the same result', () => {
+  const viaTerminal = inS3('via-terminal');
+  const viaTab = inS3('via-tab');
+  for (const planDir of [viaTerminal, viaTab]) { ok(sb(planDir, 'ask', 'Q-01')); ok(sb(planDir, 'ask', 'Q-02')); ok(sb(planDir, 'wait', 'answers', '--step', 'S3')); }
+  ok(sb(viaTerminal, 'answer', 'Q-01', '--text', 'Forgetting to water plants'));
+  ok(sb(viaTerminal, 'answer', 'Q-02', '--status', 'notApplicable', '--text', 'Only Simon'));
+  replyFrom(viaTab, { kind: 'answer', target: 'Q-01', text: 'Forgetting to water plants' });
+  replyFrom(viaTab, { kind: 'notApplicable', target: 'Q-02', text: 'Only Simon' });
+  const result = ok(sb(viaTab, 'replies'));
+  assert.match(result.out, /Q-01: answered/);
+  const shape = (planDir) => {
+    const p = plan(planDir);
+    return {
+      questions: p.questions.map(({ id, status, answer }) => ({ id, status, answer })),
+      history: p.history.filter((h) => h.by === 'simon').map(({ kind, target, text }) => ({ kind, target, text })),
+      waitingFor: p.waitingFor,
+    };
+  };
+  assert.deepEqual(shape(viaTab), shape(viaTerminal));
+  assert.deepEqual(plan(viaTab).questions.map((q) => q.source), ['tab', 'tab']);
+  assert.deepEqual(plan(viaTerminal).questions.map((q) => q.source), ['terminal', 'terminal']);
+  assert.deepEqual(readdirSync(path.join(viaTab, 'replies')), ['done']);
+  assert.equal(readdirSync(path.join(viaTab, 'replies', 'done')).length, 2);
+});
+
+test('a reply the plan has moved past, or one that cannot be read, is set aside and the plan stays sound', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const stale = replyFrom(planDir, { kind: 'answer', target: 'Q-02', text: 'Simon', revision: plan(planDir).revision - 1 });
+  ok(sb(planDir, 'answer', 'Q-01', '--text', 'Typed in the terminal'));
+  writeFileSync(path.join(planDir, 'replies', 'broken.json'), '{ not json');
+  const result = ok(sb(planDir, 'replies'));
+  assert.match(result.out, /Q-02: refused, the plan has moved on/);
+  assert.match(result.out, /broken.json: could not be read/);
+  const p = plan(planDir);
+  assert.equal(p.questions[1].status, 'open');
+  assert.deepEqual(p.history.at(-1), { at: stale.at, kind: 'refused', target: 'Q-02', text: 'the plan has moved on: reload it', by: 'simon', source: 'tab' });
+  assert.deepEqual(sound(planDir), []);
+  assert.deepEqual(readdirSync(path.join(planDir, 'replies')), ['done']);
+  assert.match(ok(sb(planDir, 'replies')).out, /no replies/);
+});
+
+test('the command line reports its usage and refuses unknown commands', () => {
+  const cli = path.join(root, 'plan/scripts/plan-state.mjs');
+  assert.throws(() => execFileSync(process.execPath, [cli, 'fly'], { stdio: 'pipe' }), (e) => e.status === 2 && /usage: plan-state/.test(e.stderr.toString()));
+  const planDir = started('via-cli');
+  const out = execFileSync(process.execPath, [cli, 'step', 'S1', 'done', '--plan', planDir], { env: { ...process.env, Switchboard__StateDirectory: path.dirname(path.dirname(planDir)) } }).toString();
+  assert.match(out, /revision 2/);
+  refused(sb(planDir, 'step', 'S2', 'sleeping'), /status must be one of/);
+  refused(run(['step', 'S2', 'working'], { now }), /--plan <folder> is required/);
+});
+
+test('start follows only the skill\'s own workflow file, so no other file can name where the copy goes', () => {
+  refused(sb(path.join(newState(), 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-', '--workflow', '/elsewhere.json'), /unknown or incomplete option --workflow/);
+});
+
+test('start checks the whole new plan before writing anything', () => {
+  const plans = newState();
+  refused(sb(path.join(plans, 'Not-An-Id'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /the plan id Not-An-Id must match/);
+  assert.equal(existsSync(plans), false, 'nothing was written');
+});
+
+test('the plan folder must be inside a plans folder, and commands need their ids', () => {
+  refused(sb(path.join(scratch, 'elsewhere', 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /must be a folder inside <state>\/plans/);
+  const planDir = started('ids');
+  refused(sb(planDir, 'answer', '--text', 'x'), /answer needs a question id/);
+  refused(sb(planDir, 'step'), /step needs a step id/);
+  refused(sb(planDir, 'ask'), /ask needs a question id/);
+});
+
+test('a plan folder, replies folder or done folder that is a link is refused, and nothing is written through it', () => {
+  const plans = newState();
+  const outside = path.join(scratch, `outside-${count}`);
+  mkdirSync(outside, { recursive: true });
+  mkdirSync(plans, { recursive: true });
+  symlinkSync(outside, path.join(plans, 'linked'));
+  refused(sb(path.join(plans, 'linked'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /is a link/);
+  assert.deepEqual(readdirSync(outside), []);
+  const planDir = inS3('real');
+  symlinkSync(planDir, path.join(path.dirname(planDir), 'alias'));
+  refused(sb(path.join(path.dirname(planDir), 'alias'), 'step', 'S3', 'done'), /is a link/);
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
+  symlinkSync(outside, path.join(planDir, 'replies', 'done'));
+  refused(sb(planDir, 'replies'), /replies\/done is a link/);
+  assert.deepEqual(readdirSync(outside), []);
+  assert.equal(plan(planDir).questions[0].status, 'open', 'nothing was recorded');
+});
+
+test('a reply already recorded is only set aside when seen again, so a retry after a failed move is clean', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const reply = replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'Forgetting to water plants' });
+  const name = replyFileName(reply, '0a1b2c3d');
+  ok(sb(planDir, 'replies'));
+  const recorded = plan(planDir);
+  copyFileSync(path.join(planDir, 'replies', 'done', name), path.join(planDir, 'replies', name));
+  assert.match(ok(sb(planDir, 'replies')).out, /Q-01: already recorded/);
+  assert.deepEqual(plan(planDir), recorded, 'the plan is unchanged');
+  assert.deepEqual(readdirSync(path.join(planDir, 'replies')), ['done']);
+  assert.equal(readdirSync(path.join(planDir, 'replies', 'done')).length, 2, 'the archived reply is kept, the duplicate set aside beside it');
+});
+
+test('a reply over 16 KiB is not read', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const reply = replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
+  const file = path.join(planDir, 'replies', replyFileName(reply, '0a1b2c3d'));
+  writeFileSync(file, JSON.stringify(reply) + ' '.repeat(17 * 1024));
+  assert.match(ok(sb(planDir, 'replies')).out, /Q-01-r\d+\.json: could not be read/);
+  assert.equal(plan(planDir).questions[0].status, 'open');
+});
+
+test('when a reply cannot be set aside, the planner is told to run replies again, and the retry is clean', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'ask', 'Q-02'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'x' });
+  const done = path.join(planDir, 'replies', 'done');
+  mkdirSync(done);
+  chmodSync(done, 0o500);
+  assert.match(ok(sb(planDir, 'replies')).out, /revision \d+\nwarning: could not set aside the replies.*run replies again/s, 'the save succeeded, so it is not reported as refused');
+  assert.equal(plan(planDir).questions[0].status, 'answered');
+  chmodSync(done, 0o700);
+  assert.match(ok(sb(planDir, 'replies')).out, /Q-01: already recorded/);
+  assert.equal(plan(planDir).history.filter((h) => h.target === 'Q-01').length, 1);
+});
+
+test('a plan.json edited by hand is checked before anything in it is used', () => {
+  const planDir = inS3();
+  const file = path.join(planDir, 'plan.json');
+  const good = readFileSync(file, 'utf8');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(good), workflow: { name: '../../elsewhere', version: 1 } }));
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json does not match its schema.*\/workflow\/name/s);
+  writeFileSync(file, good + ' '.repeat(1024 * 1024));
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json is over 1048576 bytes/);
+  const elsewhere = path.join(scratch, `elsewhere-${count}.json`);
+  writeFileSync(elsewhere, good);
+  rmSync(file);
+  symlinkSync(elsewhere, file);
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json is a link/);
+});
+
+test('start refuses a _workflows folder that is a link', () => {
+  const plans = newState();
+  const outside = path.join(scratch, `workflows-${count}`);
+  mkdirSync(outside, { recursive: true });
+  mkdirSync(plans, { recursive: true });
+  symlinkSync(outside, path.join(plans, '_workflows'));
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /_workflows is a link/);
+  assert.deepEqual(readdirSync(outside), []);
+});
+
+test('the plan can wait only in a step that is under way', () => {
+  const planDir = inS3();
+  refused(sb(planDir, 'wait', 'answers', '--step', 'S4'), /S4 is not under way/);
+});
+
+test('a step is marked not applicable only in order, like any other change of step', () => {
+  const planDir = inS3();
+  refused(sb(planDir, 'step', 'S4', 'notApplicable', '--reason', 'No follow-ups', '--by', 'simon'), /S3 is not finished/);
+});
+
+test('later commands refuse a workflow copy, or its folder, that is a link or too big', () => {
+  const planDir = inS3();
+  const plans = path.dirname(planDir);
+  const copy = path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`);
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  const elsewhere = path.join(scratch, `workflow-copy-${count}.json`);
+  copyFileSync(copy, elsewhere);
+  rmSync(copy);
+  symlinkSync(elsewhere, copy);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json is a link/);
+  rmSync(copy);
+  writeFileSync(copy, readFileSync(elsewhere, 'utf8') + ' '.repeat(256 * 1024));
+  refused(sb(planDir, 'ask', 'Q-01'), /is over 262144 bytes/);
+  rmSync(path.join(plans, '_workflows'), { recursive: true });
+  const folder = path.join(scratch, `workflows-folder-${count}`);
+  mkdirSync(folder);
+  copyFileSync(elsewhere, path.join(folder, `${workflow.name}-${workflow.version}.json`));
+  symlinkSync(folder, path.join(plans, '_workflows'));
+  refused(sb(planDir, 'ask', 'Q-01'), /_workflows is a link/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+});
+
+test('later commands refuse a workflow copy edited out of shape', () => {
+  const planDir = inS3();
+  const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
+  writeFileSync(copy, JSON.stringify({ ...workflow, steps: 'none' }));
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json does not match the workflow schema.*\/steps: must be array/s);
+});
+
+test('text that is not JSON in plan.json or the workflow copy is refused, not a crash', () => {
+  const planDir = inS3();
+  const file = path.join(planDir, 'plan.json');
+  const good = readFileSync(file, 'utf8');
+  writeFileSync(file, '{ half');
+  refused(sb(planDir, 'ask', 'Q-01'), /plan.json could not be read as JSON/);
+  writeFileSync(file, good);
+  writeFileSync(path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`), '{ half');
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json could not be read as JSON/);
+});
+
+test('start refuses a workflow copy that is a link, even to the same content, and writes no plan', () => {
+  const plans = newState();
+  mkdirSync(path.join(plans, '_workflows'), { recursive: true });
+  const elsewhere = path.join(scratch, `same-${count}.json`);
+  copyFileSync(path.join(root, 'plan/workflow.json'), elsewhere);
+  symlinkSync(elsewhere, path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`));
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /standard-1.json is a link/);
+  assert.equal(existsSync(path.join(plans, 'p')), false);
+});
+
+test('a change based on a revision that has since moved on is refused, so no change is lost', () => {
+  const planDir = inS3();
+  const { plan: stale, workflow: wf, seen } = forTests.load(planDir);
+  ok(sb(planDir, 'ask', 'Q-01'));
+  stale.questions.push({ id: 'Q-02', step: 'S3', text: workflow.questions[1].text, proposed: null, options: [], blocking: true, status: 'open', answer: null, answeredAt: null, source: null });
+  assert.throws(() => forTests.save(planDir, stale, wf, now(), seen), /plan.json changed since it was read: run the command again/);
+  assert.deepEqual(plan(planDir).questions.map((q) => q.id), ['Q-01']);
+});
+
+test('a file where a folder belongs, or a folder where a file belongs, is refused before anything is written', () => {
+  const plans = newState();
+  mkdirSync(plans, { recursive: true });
+  writeFileSync(path.join(plans, 'p'), 'a file');
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /p is not a folder/);
+  assert.equal(existsSync(path.join(plans, '_workflows')), false);
+  writeFileSync(path.join(plans, '_workflows'), 'a file');
+  refused(sb(path.join(plans, 'q'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /_workflows is not a folder/);
+  const planDir = inS3();
+  writeFileSync(path.join(planDir, 'replies'), 'a file');
+  refused(sb(planDir, 'replies'), /replies is not a folder/);
+  rmSync(path.join(planDir, 'replies'));
+  mkdirSync(path.join(planDir, 'replies'));
+  writeFileSync(path.join(planDir, 'replies', 'done'), 'a file');
+  refused(sb(planDir, 'replies'), /done is not a folder/);
+  const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
+  rmSync(copy);
+  mkdirSync(copy);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json is not a file/);
+});
+
+test('the plan folder must be in the plans folder of Switchboard\'s own state folder, by real path', () => {
+  const planDir = started('anchored');
+  const other = path.join(scratch, `other-state-${count}`);
+  refused(run(['step', 'S1', 'done', '--plan', planDir], { now, stateDir: other }), /must be a folder inside <state>\/plans/);
+  const state = path.join(scratch, `linked-state-${count}`);
+  mkdirSync(state);
+  symlinkSync(path.dirname(planDir), path.join(state, 'plans'));
+  refused(run(['step', 'S1', 'done', '--plan', path.join(state, 'plans', 'anchored')], { now, stateDir: state }), /must be a folder inside <state>\/plans/);
+  refused(sb(path.join(path.dirname(planDir), '_workflows'), 'step', 'S1', 'done'), /the plan id _workflows must match/);
+});
+
+test('a command waits for no one: while another holds the plan it is refused, and a lock left by a dead process is taken over', () => {
+  const planDir = inS3();
+  const lockFile = path.join(planDir, '.plan.lock');
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  writeFileSync(lockFile, String(process.pid));
+  refused(sb(planDir, 'ask', 'Q-01'), /another plan-state command is running on this plan: run the command again/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+  writeFileSync(lockFile, String(spawnSync(process.execPath, ['-e', '0']).pid));
+  ok(sb(planDir, 'ask', 'Q-01'));
+  assert.equal(existsSync(lockFile), false, 'the lock is released');
+});
+
+test('a lock that is not a file with a process number is refused with what to do, not a crash', () => {
+  const planDir = inS3();
+  const lockFile = path.join(planDir, '.plan.lock');
+  mkdirSync(lockFile);
+  refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock is not a lock file: remove it if no plan-state command is running/);
+  rmSync(lockFile, { recursive: true });
+  for (const content of ['garbage', '']) {
+    writeFileSync(lockFile, content);
+    refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock does not hold a process number: remove it if no plan-state command is running/);
+  }
+  rmSync(lockFile);
+  ok(sb(planDir, 'ask', 'Q-01'));
+});
+
+test('approval and comment replies are left in place for the approval skills that come with PL3', () => {
+  const planDir = inS3();
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  const approve = replyFrom(planDir, { kind: 'approve', target: 'A2' });
+  const result = ok(sb(planDir, 'replies'));
+  assert.match(result.out, /A2-r\d+\.json: left for the approval skills \(PL3\)/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before, 'nothing was recorded');
+  assert.ok(existsSync(path.join(planDir, 'replies', replyFileName(approve))), 'the reply stays where Switchboard wrote it');
+});
+
+test('steps only move forward: a finished step does not go back, and a step is done only once started', () => {
+  const planDir = started('forward');
+  refused(sb(planDir, 'step', 'S2', 'done'), /S2 has not started/);
+  ok(sb(planDir, 'step', 'S1', 'done'));
+  refused(sb(planDir, 'step', 'S1', 'working'), /S1 is done: reopening a step comes with the A7 changes \(PL3\)/);
+  refused(sb(planDir, 'step', 'S1', 'notApplicable', '--reason', 'x', '--by', 'simon'), /S1 is done: reopening a step comes with the A7 changes/);
+});
+
+test('plan.json and an existing workflow copy are read only within their size limits, also when checked again', () => {
+  const planDir = started('size-checked');
+  const { plan: loaded, workflow: wf, seen } = forTests.load(planDir);
+  writeFileSync(path.join(planDir, 'plan.json'), ' '.repeat(1024 * 1024 + 1));
+  assert.throws(() => forTests.save(planDir, loaded, wf, now(), seen), /plan\.json is over \d+ bytes/);
+
+  const plans = newState();
+  mkdirSync(path.join(plans, '_workflows'), { recursive: true });
+  writeFileSync(path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`), ' '.repeat(256 * 1024 + 1));
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /is over 262144 bytes/);
+  assert.equal(existsSync(path.join(plans, 'p')), false);
+});
+
+test('a plan.json whose id is not its folder name is refused', () => {
+  const planDir = started('folder-name');
+  const edited = plan(planDir);
+  edited.id = 'another-plan';
+  writeFileSync(path.join(planDir, 'plan.json'), JSON.stringify(edited));
+  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  refused(sb(planDir, 'step', 'S1', 'done'), /plan\.json names plan another-plan, not folder-name/);
+  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before);
+});
+
+test('a folder or link named like a reply is refused, not passed over', () => {
+  const planDir = inS3('reply-kinds');
+  mkdirSync(path.join(planDir, 'replies', 'odd.json'), { recursive: true });
+  refused(sb(planDir, 'replies'), /odd\.json is not a file/);
+  rmSync(path.join(planDir, 'replies', 'odd.json'), { recursive: true });
+  symlinkSync(path.join(planDir, 'plan.json'), path.join(planDir, 'replies', 'linked.json'));
+  refused(sb(planDir, 'replies'), /linked\.json is a link/);
+});
+
+test('an edit to plan.json that keeps its revision is not overwritten', () => {
+  const planDir = started('same-revision-edit');
+  const { plan: loaded, workflow: wf, seen } = forTests.load(planDir);
+  const edited = plan(planDir);
+  edited.idea = 'An idea changed by another tool';
+  writeFileSync(path.join(planDir, 'plan.json'), JSON.stringify(edited));
+  assert.throws(() => forTests.save(planDir, loaded, wf, now(), seen), /plan\.json changed since it was read: run the command again/);
+  assert.equal(plan(planDir).idea, 'An idea changed by another tool');
+});
+
+test('a reply that acts counts only under the name Switchboard gives it, so one question gets one reply per revision', () => {
+  const planDir = inS3('one-reply');
+  ok(sb(planDir, 'ask', 'Q-01'));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  const first = replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'First' });
+  writeFileSync(path.join(planDir, 'replies', 'Q-01-copy.json'), JSON.stringify({ ...first, at: now().toISOString(), text: 'Second' }));
+  const result = ok(sb(planDir, 'replies'));
+  assert.match(result.out, /Q-01-copy\.json: not named as Switchboard names a reply/);
+  assert.equal(plan(planDir).questions[0].answer, 'First');
+  assert.ok(existsSync(path.join(planDir, 'replies', 'done', 'Q-01-copy.json')), 'set aside, not acted on');
+});
+
+test('a lock file too large to hold a process number is refused without reading it whole', () => {
+  const planDir = started('big-lock');
+  writeFileSync(path.join(planDir, '.plan.lock'), '1'.repeat(64));
+  refused(sb(planDir, 'ask', 'Q-01'), /\.plan\.lock does not hold a process number/);
+});
+
+test('the script works when run through a linked folder, as sync-local.sh installs skills', () => {
+  const linked = path.join(scratch, 'linked-skill');
+  symlinkSync(path.join(root, 'plan'), linked);
+  const result = spawnSync(process.execPath, [path.join(linked, 'scripts', 'plan-state.mjs')], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /usage: plan-state/);
+});
+
+test('the first start works when the state folder is reached through a link', () => {
+  const real = path.join(scratch, 'real-state');
+  mkdirSync(real);
+  const linkedState = path.join(scratch, 'linked-state');
+  symlinkSync(real, linkedState);
+  const planDir = path.join(linkedState, 'plans', 'via-link');
+  const result = run(['start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-', '--plan', planDir], { now, stateDir: linkedState });
+  assert.equal(result.code, 0, result.out);
+  assert.ok(existsSync(path.join(real, 'plans', 'via-link', 'plan.json')));
+});
+
+test('a terminal answer waits until the Plan tab replies are recorded, so none is made stale', () => {
+  const planDir = inS3('tab-then-terminal');
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  replyFrom(planDir, { kind: 'answer', target: 'Q-01', text: 'From the tab' });
+  refused(sb(planDir, 'answer', 'Q-02', '--text', 'From the terminal'), /Simon has replies waiting from the Plan tab: run replies first/);
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'answer', 'Q-02', '--text', 'From the terminal'));
+  const p = plan(planDir);
+  assert.deepEqual(p.questions.slice(0, 2).map((q) => q.answer), ['From the tab', 'From the terminal']);
+});
+
+test('a command releases only its own lock', () => {
+  const planDir = started('own-lock');
+  const release = forTests.lock(planDir);
+  writeFileSync(path.join(planDir, '.plan.lock'), '999999');
+  release();
+  assert.equal(readFileSync(path.join(planDir, '.plan.lock'), 'utf8'), '999999', 'another command\'s lock stays');
+  rmSync(path.join(planDir, '.plan.lock'));
+});

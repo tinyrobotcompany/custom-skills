@@ -19,3 +19,11 @@ against the rules above.
 
 A change is a pull request on this file that raises `version`. A change to an approval point also
 needs an ADR. Plans already started keep the version they recorded.
+
+## Writing a plan's state
+
+The planner skills change a plan state file only through `scripts/plan-state.mjs` (ADR 0002). Run
+`node plan/scripts/plan-state.mjs` without arguments for its commands. Every write is checked against
+Switchboard's schema and plan rules first, copied unchanged in `contracts/` from the Switchboard commit
+named in `contracts/SOURCE.json`. To take a newer contract, copy the files at that commit and update
+`SOURCE.json` in the same PR. `scripts/tests/plan-state.test.mjs` tests the writer.
