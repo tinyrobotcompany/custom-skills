@@ -62,10 +62,10 @@ for (const skill of SKILLS) {
     assert.match(text, /absolute path/);
   });
 
-  test(`${skill}: uses the plan folder and terminal Switchboard gives when it started the session`, () => {
+  test(`${skill}: starts a plan Switchboard started from its start file, never retyping the idea (Switchboard #170)`, () => {
     const text = all(skill);
     assert.match(text, /Switchboard started/);
-    assert.match(text, /tmux display-message -p '#S'/);
+    assert.match(text, /plan-state(?:\.mjs)? start --from/);
   });
 
   test(`${skill}: acts on the fixed notice line by running replies, and records terminal answers with the writer`, () => {

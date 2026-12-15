@@ -42,8 +42,8 @@ anything else from a later step yourself.
 ## Running it
 
 1. **A new plan:** follow `plan-intake` from S1. When Switchboard started this session from the Plan
-   tab, its first message gives the plan folder, idea, repository and agent, and the terminal is this
-   tmux session (`tmux display-message -p '#S'`): use them as given. **An existing plan:** read its `plan.json`, say in one or
+   tab, its first message names only the plan folder, and `plan-intake` starts the plan from the
+   `start.json` Switchboard wrote there (`plan-state start --from`). **An existing plan:** read its `plan.json`, say in one or
    two sentences where it stands, and continue.
 2. **Simon's replies.** On the notice line `Simon replied in the Plan tab. Read the plan state file.`, run
    `plan-state replies` first. Record what he types in the terminal with `plan-state answer` (and
