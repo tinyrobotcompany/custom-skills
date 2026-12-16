@@ -126,3 +126,13 @@ test('plan-intake: its sample run on a fixture repository leaves a sound plan af
   assert.ok(plan.history.some((h) => h.kind === 'moreFollowUps'), 'Simon asks for one more question instead of saying done');
   assert.ok(plan.questions.filter((q) => q.step === 'S3' && q.source === 'tab').length >= 2, 'two questions left for later are answered in turn');
 });
+
+// Simon, 2026-12-16: "I NO LONGER WANT ANYTHING IN THE TERMINAL". The planner sends him to the Plan tab, where he
+// answers one question at a time; it never lists the questions for him to answer in its terminal. An answer he
+// types there anyway is still recorded (the writer's terminal commands stay), but it is never asked for.
+test('plan-intake: sends Simon to the Plan tab to answer, and never asks him to answer in the terminal', () => {
+  const skill = readFileSync(path.join(root, 'plan-intake', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('Answer them in the Plan tab, one at a time.'), 'names the Plan tab as the place to answer');
+  assert.ok(!/Show the questions in the terminal/.test(skill), 'lists the questions in the terminal');
+  assert.ok(!/in the Plan tab or (in )?the terminal/.test(skill), 'offers the terminal as a place to answer');
+});

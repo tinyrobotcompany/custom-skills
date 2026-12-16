@@ -73,8 +73,9 @@ steps to this one; this skill can also run on its own.
 1. `plan-state step S3 working`.
 2. Ask every base question of the recorded copy, in its order: `plan-state ask Q-NN --option "<likely answer>" ...`,
    with two to four likely answers. Where S2 found the answer, add `--proposed "<answer> (<where it was found>)"`.
-3. `plan-state wait answers --step S3`. Show the questions in the terminal by group, mark the proposed
-   answers "from the repository: confirm or change", and stop.
+3. `plan-state wait answers --step S3`. Tell Simon in one short message how many questions wait for him and
+   where: "Answer them in the Plan tab, one at a time." Do not list the questions in the terminal: the Plan tab
+   shows each one with its likely answers (and a proposed answer as "from the repository: confirm or change"). Stop.
 4. Record his answers as above. The wait ends once no question is open. If he left some for later, ask
    them again: run `plan-state wait answers --step S3`, and again after each answer while any is still
    left for later, because one answer ends that wait. S3 is done only when every base question is
@@ -87,13 +88,14 @@ steps to this one; this skill can also run on its own.
    Add `--not-blocking` to a question that need not be settled before the PRD and the stack: it becomes a
    `type:decision` issue when the backlog is created (S9 and S10), since a new repository does not exist
    before S8 (IDEA-05).
-3. If you asked any, `plan-state wait answers --step S4`, and stop. Record the answers; ask more if
+3. If you asked any, `plan-state wait answers --step S4`, tell Simon how many follow-up questions wait for him:
+   "Answer them in the Plan tab, one at a time.", and stop. Record the answers; ask more if
    they raise more. If the idea raises no follow-up question, go straight to step 4.
    Before Simon leaves a blocking question for later, tell him it blocks the plan: if he still leaves it
    for later, that is his decision that it does not block, and it becomes a `type:decision` issue.
 4. When every follow-up question is answered or left for later and you have
-   no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab or
-   the terminal. On his reply (the notice line, or `plan-state followups-done` when he types it), run
+   no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab.
+   On his reply (the notice line, or `plan-state followups-done` if he types it anyway), run
    `plan-state step S4 done`. The writer refuses S4 done before he has said so.
    While the plan waits for him to say he is done, nothing in S4 changes until he replies. If he gives
    another question instead (`moreFollowUps` in the Plan tab, or `plan-state more-follow-ups` when he
