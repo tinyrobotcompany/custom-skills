@@ -24,6 +24,7 @@ const workflowSchema = readJson(path.join(here, '../workflow.schema.json'));
 const USAGE = `usage: plan-state <command> --plan <folder> [options]
   start --idea <text> --repo-path <path|-> --repo-name <owner/name|-> (--new|--existing)
         --agent claudeCode|codex --terminal <name|->   (follows this skill's own workflow.json)
+        or: start --from <plan>/start.json             (as Switchboard writes it: the same values, from a file)
   step <S#> working|done|notApplicable [--note <text>] [--reason <text> --by simon|planner]
   ask <Q-NN|F-NN> [--text <text>] [--proposed <text>] [--option <text>]... [--not-blocking]
   wait answers --step S3|S4 | wait followUpsDone
@@ -34,7 +35,10 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
 
 const WORKFLOW_LIMIT = 256 * 1024; // a workflow version file (docs/contracts/plan-state.md in Switchboard)
 const LOCK_LIMIT = 20; // a process number
-const VALUED = new Set(['plan', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
+const START_LIMIT = 64 * 1024; // a start file: an idea of at most 4,000 characters and a repository
+const START_FIELDS = ['schemaVersion', 'idea', 'repository', 'agent', 'terminal'];
+const START_OPTIONS = ['idea', 'repo-path', 'repo-name', 'new', 'existing', 'agent', 'terminal'];
+const VALUED = new Set(['plan', 'from', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps' };
 // Replies on approvals (S5 onwards) are acted on by the approval skills that come with Switchboard PL3.
@@ -147,7 +151,7 @@ function writePrivate(file, text, flag = 'w') {
 /** The text of a file, read only if it is a file (not a link) within its size limit. The file is opened
  * once without following a link, and no more than limit + 1 bytes are read from it, so a file that
  * grows or is swapped after the check is still refused. */
-function readBounded(file, limit, tooLarge = `is over ${limit} bytes`) {
+function readBounded(file, limit, tooLarge = `is over ${limit} bytes`, check = () => {}) {
   if (!expect(file, 'file')) refuse(`${file} is missing`);
   let fd;
   try { fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch (error) {
@@ -156,7 +160,9 @@ function readBounded(file, limit, tooLarge = `is over ${limit} bytes`) {
     throw error;
   }
   try {
-    if (!fstatSync(fd).isFile()) refuse(`${file} is not a file`);
+    const opened = fstatSync(fd);
+    if (!opened.isFile()) refuse(`${file} is not a file`);
+    check(opened); // On the file actually read, never on an earlier look at its path.
     const buffer = Buffer.alloc(limit + 1);
     let length = 0;
     for (let read; length <= limit && (read = readSync(fd, buffer, length, limit + 1 - length, null)) > 0;) length += read;
@@ -239,8 +245,42 @@ function apply(plan, reply) {
   } else endWait(plan);
 }
 
-function start(planDir, o, now) {
+/** The start options from the start file Switchboard writes in the plan folder (Switchboard #170): the idea
+ * reaches the plan from a file private to Simon, never through a command line or a terminal. Only this plan's
+ * own start.json is read, only as a plain file no one else can read, and only with exactly its fields. */
+function startOptions(planDir, from) {
+  const file = path.join(planDir, 'start.json');
+  if (path.resolve(from) !== path.resolve(file)) refuse(`--from must name this plan's own start.json, ${file}`);
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) refuse(`${planDir} has no start file`);
+  if (!stat.isFile()) refuse(`${file} is not a plain file`);
+  let body;
+  try { body = JSON.parse(readBounded(file, START_LIMIT, undefined, opened => {
+    if (opened.mode & 0o077) refuse(`${file} is readable by others: it must be private to its owner (mode 600)`);
+  })); } catch (error) {
+    if (error instanceof Refusal) throw error;
+    refuse(`${file} is not valid JSON`);
+  }
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse(`${file} must hold one object`);
+  for (const key of Object.keys(body)) if (!START_FIELDS.includes(key)) refuse(`${file} has an unknown field ${key}`);
+  for (const key of START_FIELDS) if (!(key in body)) refuse(`${file} needs ${key}`);
+  const { schemaVersion, idea, repository: r, agent, terminal } = body;
+  if (schemaVersion !== 1) refuse(`${file} must be schemaVersion 1`);
+  if (typeof idea !== 'string') refuse(`${file}: idea must be text`);
+  if (r === null || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).sort().join() !== 'isNew,name,path'
+    || typeof r.isNew !== 'boolean' || ![r.path, r.name].every((v) => v === null || typeof v === 'string')) {
+    refuse(`${file}: repository must be { path, name, isNew }`);
+  }
+  if (typeof agent !== 'string') refuse(`${file}: agent must be text`);
+  if (terminal !== null && typeof terminal !== 'string') refuse(`${file}: terminal must be text or null`);
+  // The values are checked as the plan's, by its schema and rules, when start builds the plan from them.
+  return { idea, 'repo-path': r.path ?? '-', 'repo-name': r.name ?? '-', new: r.isNew, existing: !r.isNew, agent, terminal: terminal ?? '-' };
+}
+
+function start(planDir, given, now) {
   if (existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} already has a plan`);
+  if ('from' in given && START_OPTIONS.some((name) => name in given)) usage('start takes --from or the flags, not both');
+  const o = 'from' in given ? startOptions(planDir, given.from) : given;
   if (!o.idea || !o.agent || !('repo-path' in o) || !('repo-name' in o) || !('terminal' in o) || o.new === o.existing) usage('start needs --idea, --repo-path, --repo-name, --new or --existing, --agent and --terminal');
   if (o.existing && dash(o['repo-path']) === null) refuse('an existing repository needs --repo-path, its local checkout, for the scan in S2 (IDEA-02)');
   const source = path.join(here, '../workflow.json');

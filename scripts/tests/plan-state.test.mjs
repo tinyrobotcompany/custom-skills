@@ -82,6 +82,49 @@ test('start writes a sound plan in S1, private to its owner, and keeps one copy 
   refused(sb(planDir, 'start', '--idea', 'Again', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /already has a plan/);
 });
 
+// Switchboard starts a plan by writing <plan>/start.json, private to Simon, and a fixed first message that names
+// only the plan folder, so the idea never reaches a command line (Switchboard #170, Option A).
+const hostileIdea = 'Water $(rm -rf ~) `id` "quoted" \'single\' #{session_name} ; && | > /tmp/x \\ \u00e9t\u00e9 \ud83c\udf31';
+function startFile(planDir, fields = {}, mode = 0o600) {
+  mkdirSync(planDir, { recursive: true, mode: 0o700 });
+  const file = path.join(planDir, 'start.json');
+  const body = { schemaVersion: 1, idea: hostileIdea, repository: { path: '/Users/example/Projects/plant-care', name: 'example/plant-care', isNew: true }, agent: 'claudeCode', terminal: 'swb-plan-plant-care', ...fields };
+  writeFileSync(file, JSON.stringify(body));
+  chmodSync(file, mode);
+  return file;
+}
+
+test('start --from takes the idea, repository, agent and terminal from the start file, unchanged', () => {
+  const planDir = path.join(newState(), 'plant-care');
+  ok(sb(planDir, 'start', '--from', startFile(planDir)));
+  const p = plan(planDir);
+  assert.equal(p.idea, hostileIdea);
+  assert.deepEqual(p.repository, { path: '/Users/example/Projects/plant-care', name: 'example/plant-care', isNew: true });
+  assert.deepEqual(p.planner, { agent: 'claudeCode', terminal: 'swb-plan-plant-care' });
+  assert.deepEqual(sound(planDir), []);
+});
+
+test('start --from refuses a start file it cannot trust, and starts nothing', () => {
+  const cases = [
+    ['others can read it', (dir) => startFile(dir, {}, 0o644), /readable by others/],
+    ['it is missing', (dir) => { mkdirSync(dir, { recursive: true }); return path.join(dir, 'start.json'); }, /no start file/],
+    ['it is a link', (dir) => { const real = startFile(path.join(dir, '..', 'elsewhere')); mkdirSync(dir, { recursive: true }); symlinkSync(real, path.join(dir, 'start.json')); return path.join(dir, 'start.json'); }, /not a plain file/],
+    ['it is not JSON', (dir) => { const f = startFile(dir); writeFileSync(f, '{ not json'); return f; }, /not valid JSON/],
+    ['a field is unknown', (dir) => startFile(dir, { extra: 1 }), /unknown field extra/],
+    ['a field is missing', (dir) => { const f = startFile(dir); const b = JSON.parse(readFileSync(f, 'utf8')); delete b.agent; writeFileSync(f, JSON.stringify(b)); return f; }, /needs agent/],
+    ['the version is not 1', (dir) => startFile(dir, { schemaVersion: 2 }), /schemaVersion 1/],
+    ['the idea is not text', (dir) => startFile(dir, { idea: 42 }), /idea must be text/],
+    ['it is in another plan folder', (dir) => startFile(path.join(dir, '..', 'another')), /this plan's own start\.json/],
+  ];
+  for (const [name, make, text] of cases) {
+    const planDir = path.join(newState(), 'plant-care');
+    refused(sb(planDir, 'start', '--from', make(planDir)), text);
+    assert.equal(existsSync(path.join(planDir, 'plan.json')), false, name);
+  }
+  const planDir = path.join(newState(), 'plant-care');
+  refused(sb(planDir, 'start', '--from', startFile(planDir), '--idea', 'Another'), /--from or the flags, not both/);
+});
+
 test('start refuses a workflow copy of the same version that differs from this one', () => {
   const plans = newState();
   mkdirSync(path.join(plans, '_workflows'), { recursive: true });

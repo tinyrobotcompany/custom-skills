@@ -46,13 +46,17 @@ steps to this one; this skill can also run on its own.
 
 ## S1: Intake
 
-1. **When Switchboard started this session** from the Plan tab, its first message gives the plan folder,
-   the idea, the repository and the agent: use them exactly as given. The terminal is the tmux session
-   this runs in (`tmux display-message -p '#S'` when `$TMUX` is set, otherwise `-`).
+1. **When Switchboard started this session** from the Plan tab, its first message names only the plan
+   folder. Switchboard has written the idea, the repository, the agent and the terminal to `start.json`
+   in it, so the idea never passes through a command line: run
+   `plan-state start --from <plan folder>/start.json --plan <plan folder>`, then read the idea from
+   `plan.json`. Never retype the idea or put it on a command line.
    **When the plan is started by hand,** take the idea in Simon's words and the target repository (its
    path and `owner/name`, or new), and choose a short plan id (lowercase letters, digits and dashes);
-   ask if unsure.
-2. `plan-state start --idea "<idea>" --repo-path <path|-> --repo-name <owner/name|-> --new|--existing --agent claudeCode|codex --terminal <name|->`
+   ask if unsure. The terminal is the tmux session this runs in (`tmux display-message -p '#S'` when
+   `$TMUX` is set, otherwise `-`). Then
+   `plan-state start --idea "<idea>" --repo-path <path|-> --repo-name <owner/name|-> --new|--existing --agent claudeCode|codex --terminal <name|->`.
+2. A new repository's `--repo-path` is the folder it is created in, when known, otherwise `-`.
 3. Restate the idea in one paragraph. Take any correction, then `plan-state step S1 done --note "<the paragraph>"`.
 
 ## S2: Repository scan
