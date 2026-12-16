@@ -74,11 +74,10 @@ steps to this one; this skill can also run on its own.
 1. `plan-state step S3 working`.
 2. Ask every base question of the recorded copy, in its order: `plan-state ask Q-NN --option "<likely answer>" ...`,
    with two to four likely answers. Where S2 found the answer, add `--proposed "<answer> (<where it was found>)"`,
-   and give that proposed answer as the first option too, worded "<answer> (from the repository)", so the Plan tab
-   shows it.
-3. `plan-state wait answers --step S3`. Tell Simon in one short message how many questions wait for him and
-   where: "Answer them in the Plan tab, one at a time." Never list them here: the Plan tab
-   shows each one with its likely answers (and a proposed answer as "from the repository: confirm or change"). Stop.
+   and give that proposed answer, exactly as he would record it, as the first option too, so the Plan tab offers it.
+3. `plan-state wait answers --step S3`. Tell Simon in one short message how many questions wait for him,
+   which questions the repository already answers (their first option is that answer), and where: "Answer them in
+   the Plan tab, one at a time." Never list the questions here: the Plan tab shows each one with its likely answers. Stop.
 4. Record his answers as above. The wait ends once no question is open. If he left some for later, ask
    them again: run `plan-state wait answers --step S3`, and again after each answer while any is still
    left for later, because one answer ends that wait. Each time it waits again, tell Simon in one line how many
@@ -90,7 +89,8 @@ steps to this one; this skill can also run on its own.
 1. `plan-state step S4 working`. Ask only after every base question is answered (WF-04).
 2. Ask the questions this idea and the S3 answers raise: `plan-state ask F-NN --text "<question>" --option "<likely answer>" ...`.
    End the text of a question that blocks the plan with "(This blocks the plan.)", so Simon sees it in the Plan
-   tab before he leaves it for later.
+   tab before he leaves it for later. When one he left for later becomes a `type:decision` issue, leave out that
+   ending, since he decided it does not block.
    Add `--not-blocking` to a question that need not be settled before the PRD and the stack: it becomes a
    `type:decision` issue when the backlog is created (S9 and S10), since a new repository does not exist
    before S8 (IDEA-05).

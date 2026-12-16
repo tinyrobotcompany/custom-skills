@@ -136,6 +136,9 @@ const NEVER_IN_THE_TERMINAL = [
   [/some in the terminal/i, 'shows answering in the terminal as a normal way'],
   [/take any correction/i, 'waits in the terminal for a correction'],
   [/tell him it blocks the plan/i, 'warns in the terminal before a blocking question is left for later'],
+  [/shows the questions/i, 'shows the questions in the terminal'],
+  [/confirm or change/i, 'promises a "confirm or change" display the Plan tab does not have'],
+  [/\(from the repository\)"/i, 'adds a note to an option, which would become part of Simon\'s answer'],
 ];
 for (const skill of SKILLS) {
   for (const { file, text } of texts(skill)) {
@@ -155,10 +158,31 @@ function section(step) {
   return skill.slice(start, end < 0 ? undefined : end).replace(/\s+/g, ' ');
 }
 
+// The sample run is the reference a planner copies: each proposed answer is also the first option, word for word, and
+// each follow-up question that blocks the plan says so (Codex and local review of custom-skills #57).
+test('plan-intake sample run: a proposed answer is the first option, and a blocking follow-up says it blocks', () => {
+  const sample = readFileSync(path.join(root, 'plan-intake', 'references', 'sample-run.md'), 'utf8');
+  const asks = sample.split('\n').filter((line) => line.startsWith('plan-state ask '));
+  for (const line of asks.filter((l) => l.includes('--proposed'))) {
+    const proposed = line.match(/--proposed "([^"(]+?)\s*(?:\(|")/)[1].trim();
+    const first = line.match(/--option "([^"]+)"/)[1];
+    assert.equal(first, proposed, line);
+  }
+  for (const line of asks.filter((l) => /ask F-/.test(l) && !l.includes('--not-blocking'))) {
+    assert.match(line, /\(This blocks the plan\.\)"/, line);
+  }
+});
+
+test('plan: the no-terminal rule leaves S1 by hand alone, where no plan or Plan tab exists yet', () => {
+  assert.match(readFileSync(path.join(root, 'plan', 'SKILL.md'), 'utf8').replace(/\s+/g, ' '), /started by hand[^.]*S1/i);
+});
+
 for (const [step, rule] of [
   ['S3', /Answer them in the Plan tab, one at a time\./],
   ['S4', /Answer them in the Plan tab, one at a time\./],
   ['S3', /proposed answer[^.]*first option/i],
+  ['S3', /which questions the repository already answers/i],
+  ['S4', /leave(s)? (out )?that ending/i],
   ['S4', /\(This blocks the plan\.\)/],
   ['S3', /each time it waits again[^.]*Plan tab/i],
 ]) {

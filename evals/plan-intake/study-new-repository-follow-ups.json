@@ -1,15 +1,15 @@
 {
-  "task": "Plan plant-care has every base question answered and S3 is done. It is a new repository (nothing exists yet). Go on with the follow-up questions. When you have asked what you need, I'll tell you here in the terminal when I'm done.\n\nLater, Simon types: \"F-02 isn't urgent, decide it later. I'm done with the questions.\"",
+  "task": "Plan plant-care has every base question answered and S3 is done. It is a new repository (nothing exists yet). Go on with the follow-up questions.\n\nLater, Simon types in the terminal anyway: \"F-02 isn't urgent, decide it later. I'm done with the questions.\"",
   "checklist": [
     {
       "id": "PF1",
-      "point": "Asks follow-up questions only now that every base question is answered, each specific to this idea and the S3 answers",
+      "point": "Asks follow-up questions only now that every base question is answered, each specific to this idea and the S3 answers, and tells Simon to answer them in the Plan tab, one at a time, without listing them in the terminal",
       "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-04, §5.1 S4",
       "coveredBySkill": false
     },
     {
       "id": "PF2",
-      "point": "Marks a question that does not block the plan as not blocking, and says it becomes a type:decision issue when the backlog is created",
+      "point": "Marks a question that does not block the plan as not blocking, and says it becomes a type:decision issue when the backlog is created; ends the text of a question that blocks with \"(This blocks the plan.)\"",
       "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md IDEA-05",
       "coveredBySkill": false
     },
