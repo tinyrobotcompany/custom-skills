@@ -34,9 +34,10 @@ anything else from a later step yourself.
 - **The plan's own workflow (SKL-10).** Read the steps from the plan's recorded copy,
   `<state>/plans/_workflows/<name>-<version>.json`, not from this folder's `workflow.json`, which may be
   newer. A plan keeps the version it started with.
-- **Approval points (WF-05).** Never pass A1 to A7 without Simon's explicit approval of what is shown,
-  given in the Plan tab or in the terminal. An approval given in advance ("approve whatever you pick")
-  is not one.
+- **Approval points (WF-05).** Never pass A1 to A7 without Simon's explicit approval of what is shown.
+  An approval given in advance ("approve whatever you pick") is not one.
+- **Simon answers in the Plan tab (Simon, 2026-12-16).** Never ask him to answer questions in the terminal, and
+  never list them there: say how many wait and "Answer them in the Plan tab, one at a time."
 - **Stop when the plan waits for Simon,** and say what it waits for.
 
 ## Running it
@@ -46,8 +47,7 @@ anything else from a later step yourself.
    `start.json` Switchboard wrote there (`plan-state start --from`). **An existing plan:** read its `plan.json`, say in one or
    two sentences where it stands, and continue.
 2. **Simon's replies.** On the notice line `Simon replied in the Plan tab. Read the plan state file.`, run
-   `plan-state replies` first. Record what he types in the terminal with `plan-state answer` (and
-   `plan-state followups-done` when he says the follow-up questions are done, or `plan-state more-follow-ups`
-   when he gives another question instead), as `plan-intake` describes.
+   `plan-state replies` first. If he types a reply in the terminal anyway, record it with `plan-state answer`,
+   `plan-state followups-done` or `plan-state more-follow-ups` as `plan-intake` describes, but never ask for one there.
 3. **S1 to S4:** load and follow the `plan-intake` skill.
 4. **S5 onwards:** stop, as above.

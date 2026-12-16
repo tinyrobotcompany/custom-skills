@@ -46,7 +46,8 @@ plan-state ask Q-21 --option "Add one plant and get one reminder"
 plan-state wait answers --step S3
 plan-state step S3 done   # refused: only Simon's answers end the wait
 
-# Simon answers, some in the terminal (answer) and some in the Plan tab (replies after the notice line)
+# Simon answers in the Plan tab (replies after the notice line); the writer's `answer` stands in for them here,
+# as it records an answer he types in the terminal anyway
 plan-state answer Q-01 --text "People with a few house plants who forget to water them"
 plan-state answer Q-02 --text "The public"
 plan-state answer Q-03 --status notApplicable --text "Simon is the owner"

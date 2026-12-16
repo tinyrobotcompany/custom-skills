@@ -130,9 +130,36 @@ test('plan-intake: its sample run on a fixture repository leaves a sound plan af
 // Simon, 2026-12-16: "I NO LONGER WANT ANYTHING IN THE TERMINAL". The planner sends him to the Plan tab, where he
 // answers one question at a time; it never lists the questions for him to answer in its terminal. An answer he
 // types there anyway is still recorded (the writer's terminal commands stay), but it is never asked for.
-test('plan-intake: sends Simon to the Plan tab to answer, and never asks him to answer in the terminal', () => {
-  const skill = readFileSync(path.join(root, 'plan-intake', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(skill.includes('Answer them in the Plan tab, one at a time.'), 'names the Plan tab as the place to answer');
-  assert.ok(!/Show the questions in the terminal/.test(skill), 'lists the questions in the terminal');
-  assert.ok(!/in the Plan tab or (in )?the terminal/.test(skill), 'offers the terminal as a place to answer');
-});
+const NEVER_IN_THE_TERMINAL = [
+  [/in the Plan tab or (in )?the terminal/i, 'offers the terminal as a place to reply'],
+  [/(show|list) the (follow-up )?questions in the terminal/i, 'lists the questions in the terminal'],
+  [/some in the terminal/i, 'shows answering in the terminal as a normal way'],
+  [/take any correction/i, 'waits in the terminal for a correction'],
+];
+for (const skill of SKILLS) {
+  for (const { file, text } of texts(skill)) {
+    test(`${file}: never asks Simon to reply in the terminal`, () => {
+      const flat = text.replace(/\s+/g, ' ');
+      for (const [pattern, why] of NEVER_IN_THE_TERMINAL) assert.ok(!pattern.test(flat), `${file} ${why}`);
+    });
+  }
+}
+
+/** One step's section of plan-intake/SKILL.md, from its heading to the next. */
+function section(step) {
+  const skill = readFileSync(path.join(root, 'plan-intake', 'SKILL.md'), 'utf8');
+  const start = skill.indexOf(`## ${step}:`);
+  assert.ok(start >= 0, `no ${step} section`);
+  const end = skill.indexOf('\n## ', start + 1);
+  return skill.slice(start, end < 0 ? undefined : end).replace(/\s+/g, ' ');
+}
+
+for (const [step, rule] of [
+  ['S3', /Answer them in the Plan tab, one at a time\./],
+  ['S4', /Answer them in the Plan tab, one at a time\./],
+  ['S3', /proposed answer[^.]*first option/i],
+  ['S4', /\(This blocks the plan\.\)/],
+  ['S3', /each time it waits again[^.]*Plan tab/i],
+]) {
+  test(`plan-intake ${step}: ${rule.source}`, () => assert.match(section(step), rule));
+}
