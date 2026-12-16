@@ -97,8 +97,8 @@ steps to this one; this skill can also run on its own.
 3. If you asked any, `plan-state wait answers --step S4`, tell Simon how many follow-up questions wait for him:
    "Answer them in the Plan tab, one at a time.", and stop. Record the answers; ask more if
    they raise more. If the idea raises no follow-up question, go straight to step 4.
-   Before Simon leaves a blocking question for later, tell him it blocks the plan: if he still leaves it
-   for later, that is his decision that it does not block, and it becomes a `type:decision` issue.
+   The "(This blocks the plan.)" ending is the only warning: if Simon still leaves such a question for later
+   in the Plan tab, that is his decision that it does not block, and it becomes a `type:decision` issue.
 4. When every follow-up question is answered or left for later and you have
    no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab.
    On his reply (the notice line, or `plan-state followups-done` if he types it anyway), run

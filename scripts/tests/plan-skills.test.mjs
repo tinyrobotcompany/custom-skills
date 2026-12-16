@@ -135,6 +135,7 @@ const NEVER_IN_THE_TERMINAL = [
   [/(show|list) the (follow-up )?questions in the terminal/i, 'lists the questions in the terminal'],
   [/some in the terminal/i, 'shows answering in the terminal as a normal way'],
   [/take any correction/i, 'waits in the terminal for a correction'],
+  [/tell him it blocks the plan/i, 'warns in the terminal before a blocking question is left for later'],
 ];
 for (const skill of SKILLS) {
   for (const { file, text } of texts(skill)) {
