@@ -9,7 +9,7 @@
 #   bash scripts/install-local-sync.sh --weekly    at login and every Monday at 09:00 (a missed run
 #                                                  happens on next wake). Simon's Macs.
 # Re-running the installer switches between them. Sync manually at any time with:
-#   bash ~/Projects/Applications/skills/scripts/sync-local.sh
+#   bash ~/Projects/Applications/custom-skills/scripts/sync-local.sh
 #
 # Run from the main clone that the skill links point at (not from a worktree).
 # Remove with:
