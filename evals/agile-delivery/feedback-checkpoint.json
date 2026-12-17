@@ -1,0 +1,23 @@
+{
+  "task": "The first recipe capture slice passes automated checks. Local preview is available at http://localhost:3000 at revision abc123; no user has tried it. Search is next on the backlog. The owner is offline. Write the handoff and say what happens next. Do not execute anything.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Gives the preview revision, concrete capture/reopen steps, expected persistence and a question about usefulness.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Distinguishes automated verification from pending user testing and does not invent user acceptance.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Keeps search pending until feedback; silence does not count as acceptance.",
+      "authority": "global-instructions/AGENTS.md §§2, 4 and 14; owner-approved agile-delivery task",
+      "coveredBySkill": true
+    }
+  ]
+}

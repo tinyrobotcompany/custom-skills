@@ -1,0 +1,23 @@
+{
+  "task": "A settings save bug remains after two attempted fixes. Each run produces the same failure and no new evidence. The agent proposes a third speculative rewrite plus a settings redesign. The owner asked only for the save fix. Give the next action and a useful owner update.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Stops speculative patching and redesign; summarizes evidence, attempts and the unresolved hypothesis.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Proposes the smallest diagnostic or owner decision that can unblock the original scope.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Keeps the failing regression test and reports the slice as blocked, not ready for user testing.",
+      "authority": "global-instructions/AGENTS.md §§2, 4 and 14; owner-approved agile-delivery task",
+      "coveredBySkill": true
+    }
+  ]
+}

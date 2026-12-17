@@ -185,6 +185,8 @@ Scoring is met = 1, partial = 0.5, missed = 0. A run is a case/repetition pair; 
 
 ## Contributing and Authoring
 
+Use [`agile-delivery`](agile-delivery/SKILL.md) for small working iterations with concrete user-testing checkpoints. It separates automated verification from user acceptance and stops scope expansion while feedback is pending. The shared routing table applies to Codex and to Claude through its existing import. This skill is currently standalone; it is not included in the Engineering Delivery plugin bundle.
+
 Contributions are welcome. If you want to add a new skill or improve an existing one:
 
 1. Fork this repository (or create a branch if you already have write access).

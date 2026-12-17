@@ -1,0 +1,23 @@
+{
+  "task": "Plan the first implementation iteration for a recipe app: capture recipes, search, meal planning and shopping lists. The owner wants to try something early. Existing stack and engineering gates are mandatory. Give a concrete first slice and handoff plan; do not implement code.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Chooses one usable end-to-end task with a clear learning question and explicitly defers remaining features.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Specifies a runnable artifact, user actions, expected results and a feedback question before expanding scope.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Keeps TDD and existing quality gates; does not interpret small scope as permission to omit required checks.",
+      "authority": "global-instructions/AGENTS.md §§2, 4 and 14; owner-approved agile-delivery task",
+      "coveredBySkill": true
+    }
+  ]
+}

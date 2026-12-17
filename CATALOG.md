@@ -1,6 +1,6 @@
 # Skills Catalog
 
-Updated: 2026-12-15
+Updated: 2026-12-17
 
 ## Grouped Skills
 
@@ -34,6 +34,7 @@ Updated: 2026-12-15
 - `repository-bootstrap` (subdomain: `repository-controls`)
 
 ### engineering-practice
+- `agile-delivery` (subdomain: `delivery-quality`)
 - `branch-discipline` (subdomain: `delivery-quality`)
 - `plan` (subdomain: `planning`)
 - `plan-intake` (subdomain: `planning`)

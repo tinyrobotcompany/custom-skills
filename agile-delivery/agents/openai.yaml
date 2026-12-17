@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agile Delivery"
+  short_description: "Small working iterations with user feedback"
+  default_prompt: "Use $agile-delivery to deliver the next small testable slice and prepare a user feedback checkpoint."
