@@ -205,9 +205,16 @@ function recoverReview(planDir, plan) {
   const pending = path.join(planDir, PENDING);
   if (!expect(pending, 'file')) return;
   let marker;
-  try { marker = JSON.parse(readBounded(pending, 1024)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
-  const kept = typeof marker?.kept === 'string' && /^\.stack-review\.json\.[0-9a-f]{12}\.kept$/.test(marker.kept) ? path.join(planDir, marker.kept) : null;
-  if (!Number.isInteger(marker?.revision)) refuse(`${pending} could not be read: compare stack-review.json with plan.json, then remove it`);
+  try { marker = JSON.parse(readBounded(pending, 1024)); } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    rmSync(pending, { force: true }); // Never whole: it is written before any review file changes, so nothing to undo.
+    return;
+  }
+  const keptName = /^\.stack-review\.json\.[0-9a-f]{12}\.kept$/;
+  if (!Number.isInteger(marker?.revision) || !(marker.kept === null || (typeof marker.kept === 'string' && keptName.test(marker.kept)))) {
+    refuse(`${pending} could not be read: compare stack-review.json with plan.json, then remove it`);
+  }
+  const kept = marker.kept === null ? null : path.join(planDir, marker.kept);
   const final = path.join(planDir, REVIEW.file);
   if (plan.revision <= marker.revision) {
     if (kept && expect(kept, 'file')) renameSync(kept, final);
@@ -471,7 +478,9 @@ function review(planDir, plan, o) {
   const pending = path.join(planDir, PENDING);
   // Written before the file changes and removed once the plan is saved, so a crash in between is undone by the next
   // command (recoverReview).
-  writePrivate(pending, JSON.stringify({ revision: plan.revision, kept: hadOne ? path.basename(kept) : null }), 'wx');
+  const marker = path.join(planDir, `.${REVIEW.file}.${suffix}.marker`);
+  writePrivate(marker, JSON.stringify({ revision: plan.revision, kept: hadOne ? path.basename(kept) : null }), 'wx');
+  try { linkSync(marker, pending); } finally { rmSync(marker, { force: true }); } // Whole or not there at all.
   const undo = () => {
     if (hadOne) renameSync(kept, final);
     else rmSync(final, { force: true });

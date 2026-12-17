@@ -200,6 +200,19 @@ test('PS2: a review left half-recorded by a crash is undone by the next command'
   assert.equal(readFileSync(path.join(saved, 'stack-review.json'), 'utf8'), current);
   assert.deepEqual(leftovers(saved), []);
   assert.deepEqual(sound(saved), []);
+
+  // A marker cut short by a crash is from before any review file changed: removed, and the command goes on.
+  const cut = inS5();
+  writeFileSync(path.join(cut, '.stack-review.json.pending'), '{"revis');
+  ok(sb(cut, 'replies'));
+  assert.deepEqual(leftovers(cut), []);
+
+  // A marker naming a file that is not a kept review is refused, never dropped: someone must look.
+  const odd = inS5();
+  ok(sb(odd, 'review', '--file', draft(odd)));
+  pending(odd, { revision: plan(odd).revision, kept: '../plan.json' });
+  refused(sb(odd, 'replies'), /could not be read: compare stack-review\.json with plan\.json/);
+  assert.ok(existsSync(path.join(odd, '.stack-review.json.pending')));
 });
 
 test('PS3: comments alone never let the review change; a request for changes does', () => {
