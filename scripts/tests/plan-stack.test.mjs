@@ -166,6 +166,42 @@ test('PS2: a save that fails leaves the review file as it was: none the first ti
   assert.deepEqual(readdirSync(recordedDir).filter((f) => f.startsWith('.')), [], 'nothing left behind');
 });
 
+test('PS2: a review left half-recorded by a crash is undone by the next command', () => {
+  const pending = (planDir, fields) => writeFileSync(path.join(planDir, '.stack-review.json.pending'), JSON.stringify(fields), { mode: 0o600 });
+  const leftovers = (planDir) => readdirSync(planDir).filter((f) => f.startsWith('.'));
+
+  // Replaced, then a crash before the save: the recorded review comes back.
+  const replaced = inS5();
+  ok(sb(replaced, 'review', '--file', draft(replaced)));
+  const recorded = readFileSync(path.join(replaced, 'stack-review.json'), 'utf8');
+  const keptName = '.stack-review.json.0a1b2c3d4e5f.kept';
+  copyFileSync(path.join(replaced, 'stack-review.json'), path.join(replaced, keptName));
+  writeFileSync(path.join(replaced, 'stack-review.json'), '{"never":"recorded"}');
+  pending(replaced, { revision: plan(replaced).revision, kept: keptName });
+  ok(sb(replaced, 'replies'));
+  assert.equal(readFileSync(path.join(replaced, 'stack-review.json'), 'utf8'), recorded);
+  assert.deepEqual(leftovers(replaced), []);
+
+  // The first one, then a crash before the save: no review file is left.
+  const first = inS5();
+  writeFileSync(path.join(first, 'stack-review.json'), '{"never":"recorded"}');
+  pending(first, { revision: plan(first).revision, kept: null });
+  ok(sb(first, 'replies'));
+  assert.ok(!existsSync(path.join(first, 'stack-review.json')));
+  assert.deepEqual(leftovers(first), []);
+
+  // Saved, then a crash before the tidy-up: the new review stays, the rest is tidied.
+  const saved = inS5();
+  ok(sb(saved, 'review', '--file', draft(saved)));
+  const current = readFileSync(path.join(saved, 'stack-review.json'), 'utf8');
+  copyFileSync(path.join(saved, 'stack-review.json'), path.join(saved, keptName));
+  pending(saved, { revision: plan(saved).revision - 1, kept: keptName });
+  ok(sb(saved, 'replies'));
+  assert.equal(readFileSync(path.join(saved, 'stack-review.json'), 'utf8'), current);
+  assert.deepEqual(leftovers(saved), []);
+  assert.deepEqual(sound(saved), []);
+});
+
 test('PS3: comments alone never let the review change; a request for changes does', () => {
   const planDir = waitingAtA1();
   replyFrom(planDir, { kind: 'comment', target: 'A1', text: 'Why not Cosmos DB?', part: { output: 'stack-review', id: 'data-storage' } });

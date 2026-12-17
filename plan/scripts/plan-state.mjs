@@ -50,6 +50,7 @@ const EXIT_NOTE = { S1: 'the idea restated in one paragraph', S2: 'its scan note
 const NEVER_SKIPPED = new Set(['S1', 'S3', 'S4']);
 const REVIEW = { id: 'stack-review', file: 'stack-review.json', step: 'S5' }; // docs/rules/PS-plan-stack.md
 const HISTORY_TEXT_LIMIT = 4000;
+const PENDING = `.${REVIEW.file}.pending`; // A review being recorded: { revision, kept } (PS2)
 
 class Refusal extends Error {
   constructor(problems, code = 1) { super(problems.join('\n')); this.code = code; }
@@ -192,9 +193,27 @@ function load(planDir) {
   const seen = readBounded(file, LIMITS.planFile);
   const plan = parseChecked(file, seen, planSchema, 'its schema');
   if (plan.id !== path.basename(planDir)) refuse(`${file} names plan ${plan.id}, not ${path.basename(planDir)}`);
+  recoverReview(planDir, plan);
   const workflowFile = path.join(path.dirname(planDir), workflowFileName(plan.workflow));
   expect(path.dirname(workflowFile), 'folder');
   return { plan, seen, workflow: readChecked(workflowFile, WORKFLOW_LIMIT, workflowSchema, 'the workflow schema') };
+}
+
+/** Finishes a review recording a crash interrupted (PS2): if the plan was saved after it, only the leftovers go; if not,
+ * the review file goes back to the one the plan names (or none). Runs under the plan's lock, before anything else. */
+function recoverReview(planDir, plan) {
+  const pending = path.join(planDir, PENDING);
+  if (!expect(pending, 'file')) return;
+  let marker;
+  try { marker = JSON.parse(readBounded(pending, 1024)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+  const kept = typeof marker?.kept === 'string' && /^\.stack-review\.json\.[0-9a-f]{12}\.kept$/.test(marker.kept) ? path.join(planDir, marker.kept) : null;
+  if (!Number.isInteger(marker?.revision)) refuse(`${pending} could not be read: compare stack-review.json with plan.json, then remove it`);
+  const final = path.join(planDir, REVIEW.file);
+  if (plan.revision <= marker.revision) {
+    if (kept && expect(kept, 'file')) renameSync(kept, final);
+    else if (marker.kept === null) rmSync(final, { force: true });
+  } else if (kept) rmSync(kept, { force: true });
+  rmSync(pending, { force: true });
 }
 
 /** Writes the plan with a raised revision, if plan.json still holds the text it was read from
@@ -449,20 +468,29 @@ function review(planDir, plan, o) {
   const temporary = path.join(planDir, `.${REVIEW.file}.${suffix}.tmp`);
   const kept = path.join(planDir, `.${REVIEW.file}.${suffix}.kept`);
   const hadOne = expect(final, 'file');
+  const pending = path.join(planDir, PENDING);
+  // Written before the file changes and removed once the plan is saved, so a crash in between is undone by the next
+  // command (recoverReview).
+  writePrivate(pending, JSON.stringify({ revision: plan.revision, kept: hadOne ? path.basename(kept) : null }), 'wx');
+  const undo = () => {
+    if (hadOne) renameSync(kept, final);
+    else rmSync(final, { force: true });
+    rmSync(pending, { force: true });
+  };
   try {
     writePrivate(temporary, `${JSON.stringify(reviewed, null, 2)}\n`, 'wx');
     if (hadOne) linkSync(final, kept);
     renameSync(temporary, final);
   } catch (error) {
     rmSync(temporary, { force: true });
-    if (hadOne && existsSync(kept)) renameSync(kept, final);
+    if (!hadOne || existsSync(kept)) undo();
     throw error;
   }
   plan.outputs = [...plan.outputs.filter((x) => x.id !== REVIEW.id), output];
   return {
     out: 'stack review recorded',
-    undo: () => (hadOne ? renameSync(kept, final) : rmSync(final, { force: true })),
-    keep: () => rmSync(kept, { force: true }),
+    undo,
+    keep: () => { rmSync(kept, { force: true }); rmSync(pending, { force: true }); },
   };
 }
 
