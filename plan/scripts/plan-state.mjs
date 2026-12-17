@@ -254,8 +254,9 @@ function apply(plan, reply) {
 /** What the history records of a reply: a comment on one row names the row, within the history's text limit (PS5). */
 function historyText(reply) {
   if (reply.kind !== 'comment' || !reply.part) return reply.text;
-  const text = `On ${reply.part.id}: ${reply.text}`;
-  return text.length > HISTORY_TEXT_LIMIT ? `${text.slice(0, HISTORY_TEXT_LIMIT - 1)}…` : text;
+  // Counted in characters (code points), as the schemas count maxLength, and never cut inside one.
+  const characters = [...`On ${reply.part.id}: ${reply.text}`];
+  return characters.length > HISTORY_TEXT_LIMIT ? `${characters.slice(0, HISTORY_TEXT_LIMIT - 1).join('')}…` : characters.join('');
 }
 
 /** The start options from the start file Switchboard writes in the plan folder (Switchboard #170): the idea

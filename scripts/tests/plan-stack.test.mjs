@@ -262,6 +262,21 @@ test('PS5: comments are recorded with the row they name, in the order sent, and 
   assert.deepEqual(sound(waiting), []);
 });
 
+test('PS5: a row comment is measured and cut in characters, never inside one', () => {
+  const planDir = waitingAtA1();
+  const fits = '🌱'.repeat(2500); // 5,000 UTF-16 units, 2,500 characters: within the 4,000 a reply allows.
+  const long = '🌱'.repeat(4000);
+  replyFrom(planDir, { kind: 'comment', target: 'A1', text: fits, part: { output: 'stack-review', id: 'backend' } });
+  replyFrom(planDir, { kind: 'comment', target: 'A1', text: long, part: { output: 'stack-review', id: 'testing' } });
+  ok(sb(planDir, 'replies'));
+  const [first, second] = plan(planDir).history.filter((h) => h.kind === 'commented').map((h) => h.text);
+  assert.equal(first, `On backend: ${fits}`, 'a comment that fits is kept whole');
+  assert.equal([...second].length, 4000);
+  assert.ok(second.endsWith('…'));
+  for (const text of [first, second]) assert.doesNotMatch(text, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/, 'no half character');
+  assert.deepEqual(sound(planDir), []);
+});
+
 test('PS6: a reply for another approval, an old revision, or a plan not waiting is refused with the Plan tab sentence', () => {
   const cases = [
     ['an old revision', () => waitingAtA1(), (p) => ({ kind: 'approve', target: 'A1', revision: p.revision - 1 })],
