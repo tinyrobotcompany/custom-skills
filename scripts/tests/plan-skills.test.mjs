@@ -126,3 +126,76 @@ test('plan-intake: its sample run on a fixture repository leaves a sound plan af
   assert.ok(plan.history.some((h) => h.kind === 'moreFollowUps'), 'Simon asks for one more question instead of saying done');
   assert.ok(plan.questions.filter((q) => q.step === 'S3' && q.source === 'tab').length >= 2, 'two questions left for later are answered in turn');
 });
+
+// Simon, 2026-12-16: "I NO LONGER WANT ANYTHING IN THE TERMINAL". The planner sends him to the Plan tab, where he
+// answers one question at a time; it never lists the questions for him to answer in its terminal. An answer he
+// types there anyway is still recorded (the writer's terminal commands stay), but it is never asked for.
+const NEVER_IN_THE_TERMINAL = [
+  [/in the Plan tab or (in )?the terminal/i, 'offers the terminal as a place to reply'],
+  [/(show|list) the (follow-up )?questions in the terminal/i, 'lists the questions in the terminal'],
+  [/some in the terminal/i, 'shows answering in the terminal as a normal way'],
+  [/take any correction/i, 'waits in the terminal for a correction'],
+  [/tell him it blocks the plan/i, 'warns in the terminal before a blocking question is left for later'],
+  [/shows the questions/i, 'shows the questions in the terminal'],
+  [/confirm or change/i, 'promises a "confirm or change" display the Plan tab does not have'],
+  [/\(from the repository\)"/i, 'adds a note to an option, which would become part of Simon\'s answer'],
+];
+for (const skill of SKILLS) {
+  for (const { file, text } of texts(skill)) {
+    test(`${file}: never asks Simon to reply in the terminal`, () => {
+      const flat = text.replace(/\s+/g, ' ');
+      for (const [pattern, why] of NEVER_IN_THE_TERMINAL) assert.ok(!pattern.test(flat), `${file} ${why}`);
+    });
+  }
+}
+
+/** One step's section of plan-intake/SKILL.md, from its heading to the next. */
+function section(step) {
+  const skill = readFileSync(path.join(root, 'plan-intake', 'SKILL.md'), 'utf8');
+  const start = skill.indexOf(`## ${step}:`);
+  assert.ok(start >= 0, `no ${step} section`);
+  const end = skill.indexOf('\n## ', start + 1);
+  return skill.slice(start, end < 0 ? undefined : end).replace(/\s+/g, ' ');
+}
+
+// The sample run is the reference a planner copies: each proposed answer is also the first option, word for word, and
+// each follow-up question that blocks the plan says so (Codex and local review of custom-skills #57).
+test('plan-intake sample run: a proposed answer is the first option, and a blocking follow-up says it blocks', () => {
+  const sample = readFileSync(path.join(root, 'plan-intake', 'references', 'sample-run.md'), 'utf8');
+  const asks = sample.split('\n').filter((line) => line.startsWith('plan-state ask '));
+  for (const line of asks.filter((l) => l.includes('--proposed'))) {
+    const proposed = line.match(/--proposed "([^"(]+?)\s*(?:\(|")/)[1].trim();
+    const first = line.match(/--option "([^"]+)"/)[1];
+    assert.equal(first, proposed, line);
+  }
+  for (const line of asks.filter((l) => /ask F-/.test(l))) {
+    // The ending appears exactly on the questions that block (local review of #57).
+    if (line.includes('--not-blocking')) assert.doesNotMatch(line, /This blocks the plan/, line);
+    else assert.match(line, /\(This blocks the plan\.\)"/, line);
+  }
+});
+
+for (const skill of SKILLS) {
+  const flat = () => readFileSync(path.join(root, skill, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  test(`${skill}: the no-terminal rule leaves S1 by hand alone (idea, repository, plan id), where no Plan tab exists yet`, () => {
+    assert.match(flat(), /started by hand[^.]*S1[^.]*idea, repository and plan id/i);
+  });
+  test(`${skill}: the Plan tab rule wins over an older recorded workflow copy`, () => {
+    assert.match(flat(), /Plan tab rule wins over[^.]*recorded copy/i);
+  });
+  test(`${skill}: the stop message may name the questions the repository already answers`, () => {
+    assert.match(flat(), /which questions the repository already answers/i);
+  });
+}
+
+for (const [step, rule] of [
+  ['S3', /Answer them in the Plan tab, one at a time\./],
+  ['S4', /Answer them in the Plan tab, one at a time\./],
+  ['S3', /proposed answer[^.]*first option/i],
+  ['S3', /which questions the repository already answers/i],
+  ['S4', /leave(s)? (out )?that ending/i],
+  ['S4', /\(This blocks the plan\.\)/],
+  ['S3', /each time it waits again[^.]*Plan tab/i],
+]) {
+  test(`plan-intake ${step}: ${rule.source}`, () => assert.match(section(step), rule));
+}

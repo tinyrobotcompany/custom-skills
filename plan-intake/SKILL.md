@@ -37,7 +37,10 @@ steps to this one; this skill can also run on its own.
 
 - **The notice line.** When the message is exactly `Simon replied in the Plan tab. Read the plan state file.`,
   run `plan-state replies` first, then read `plan.json` again and continue from there.
-- **Typed in the terminal.** Record an answer with `plan-state answer <Q-NN|F-NN> --text "<his words>"`,
+- **Typed in the terminal anyway.** Simon answers in the Plan tab; never ask him to type here. A plan started by hand
+  is the one exception, in S1 only: before the plan exists there is no Plan tab, so take its idea, repository and plan id
+  here. The Plan tab rule wins over an older recorded copy: where a plan's recorded copy (workflow version 1) says to
+  show an answer and ask Simon to confirm it, offer that answer first in the Plan tab instead. If he does, record an answer with `plan-state answer <Q-NN|F-NN> --text "<his words>"`,
   a question left for later with `--status later`, and one that does not apply with
   `--status notApplicable --text "<his reason>"`. When he says the follow-up questions are done, run
   `plan-state followups-done`; when he gives another question instead, run
@@ -57,7 +60,8 @@ steps to this one; this skill can also run on its own.
    `$TMUX` is set, otherwise `-`). Then
    `plan-state start --idea "<idea>" --repo-path <path|-> --repo-name <owner/name|-> --new|--existing --agent claudeCode|codex --terminal <name|->`.
 2. A new repository's `--repo-path` is the folder it is created in, when known, otherwise `-`.
-3. Restate the idea in one paragraph. Take any correction, then `plan-state step S1 done --note "<the paragraph>"`.
+3. Restate the idea in one paragraph and record it: `plan-state step S1 done --note "<the paragraph>"`. Do not stop
+   for a correction: Simon corrects the idea through his answers in the Plan tab.
 
 ## S2: Repository scan
 
@@ -72,28 +76,35 @@ steps to this one; this skill can also run on its own.
 
 1. `plan-state step S3 working`.
 2. Ask every base question of the recorded copy, in its order: `plan-state ask Q-NN --option "<likely answer>" ...`,
-   with two to four likely answers. Where S2 found the answer, add `--proposed "<answer> (<where it was found>)"`.
-3. `plan-state wait answers --step S3`. Show the questions in the terminal by group, mark the proposed
-   answers "from the repository: confirm or change", and stop.
+   with two to four likely answers. Where S2 found the answer, add `--proposed "<answer> (<where it was found>)"`,
+   and give that proposed answer, exactly as he would record it, as the first option too, so the Plan tab offers it.
+3. `plan-state wait answers --step S3`. Tell Simon in one short message how many questions wait for him,
+   which questions the repository already answers (their first option is that answer), and where: "Answer them in
+   the Plan tab, one at a time." Never list the questions here: the Plan tab shows each one with its likely answers. Stop.
 4. Record his answers as above. The wait ends once no question is open. If he left some for later, ask
    them again: run `plan-state wait answers --step S3`, and again after each answer while any is still
-   left for later, because one answer ends that wait. S3 is done only when every base question is
+   left for later, because one answer ends that wait. Each time it waits again, tell Simon in one line how many
+   questions wait and "Answer them in the Plan tab, one at a time." S3 is done only when every base question is
    answered or not applicable. Then `plan-state step S3 done`.
 
 ## S4: Follow-up questions
 
 1. `plan-state step S4 working`. Ask only after every base question is answered (WF-04).
 2. Ask the questions this idea and the S3 answers raise: `plan-state ask F-NN --text "<question>" --option "<likely answer>" ...`.
+   End the text of a question that blocks the plan with "(This blocks the plan.)", so Simon sees it in the Plan
+   tab before he leaves it for later. When one he left for later becomes a `type:decision` issue, leave out that
+   ending, since he decided it does not block.
    Add `--not-blocking` to a question that need not be settled before the PRD and the stack: it becomes a
    `type:decision` issue when the backlog is created (S9 and S10), since a new repository does not exist
    before S8 (IDEA-05).
-3. If you asked any, `plan-state wait answers --step S4`, and stop. Record the answers; ask more if
+3. If you asked any, `plan-state wait answers --step S4`, tell Simon how many follow-up questions wait for him:
+   "Answer them in the Plan tab, one at a time.", and stop. Record the answers; ask more if
    they raise more. If the idea raises no follow-up question, go straight to step 4.
-   Before Simon leaves a blocking question for later, tell him it blocks the plan: if he still leaves it
-   for later, that is his decision that it does not block, and it becomes a `type:decision` issue.
+   The "(This blocks the plan.)" ending is the only warning: if Simon still leaves such a question for later
+   in the Plan tab, that is his decision that it does not block, and it becomes a `type:decision` issue.
 4. When every follow-up question is answered or left for later and you have
-   no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab or
-   the terminal. On his reply (the notice line, or `plan-state followups-done` when he types it), run
+   no more, run `plan-state wait followUpsDone` and stop, so Simon can say he is done in the Plan tab.
+   On his reply (the notice line, or `plan-state followups-done` if he types it anyway), run
    `plan-state step S4 done`. The writer refuses S4 done before he has said so.
    While the plan waits for him to say he is done, nothing in S4 changes until he replies. If he gives
    another question instead (`moreFollowUps` in the Plan tab, or `plan-state more-follow-ups` when he

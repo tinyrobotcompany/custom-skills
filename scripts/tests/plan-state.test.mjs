@@ -353,7 +353,7 @@ test('later commands refuse a workflow copy, or its folder, that is a link or to
   copyFileSync(copy, elsewhere);
   rmSync(copy);
   symlinkSync(elsewhere, copy);
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json is a link/);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json is a link/);
   rmSync(copy);
   writeFileSync(copy, readFileSync(elsewhere, 'utf8') + ' '.repeat(256 * 1024));
   refused(sb(planDir, 'ask', 'Q-01'), /is over 262144 bytes/);
@@ -370,7 +370,7 @@ test('later commands refuse a workflow copy edited out of shape', () => {
   const planDir = inS3();
   const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
   writeFileSync(copy, JSON.stringify({ ...workflow, steps: 'none' }));
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json does not match the workflow schema.*\/steps: must be array/s);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json does not match the workflow schema.*\/steps: must be array/s);
 });
 
 test('text that is not JSON in plan.json or the workflow copy is refused, not a crash', () => {
@@ -381,7 +381,7 @@ test('text that is not JSON in plan.json or the workflow copy is refused, not a 
   refused(sb(planDir, 'ask', 'Q-01'), /plan.json could not be read as JSON/);
   writeFileSync(file, good);
   writeFileSync(path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`), '{ half');
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json could not be read as JSON/);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json could not be read as JSON/);
 });
 
 test('start refuses a workflow copy that is a link, even to the same content, and writes no plan', () => {
@@ -390,7 +390,7 @@ test('start refuses a workflow copy that is a link, even to the same content, an
   const elsewhere = path.join(scratch, `same-${count}.json`);
   copyFileSync(path.join(root, 'plan/workflow.json'), elsewhere);
   symlinkSync(elsewhere, path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`));
-  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /standard-1.json is a link/);
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /standard-2.json is a link/);
   assert.equal(existsSync(path.join(plans, 'p')), false);
 });
 
@@ -421,7 +421,7 @@ test('a file where a folder belongs, or a folder where a file belongs, is refuse
   const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
   rmSync(copy);
   mkdirSync(copy);
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-1.json is not a file/);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json is not a file/);
 });
 
 test('the plan folder must be in the plans folder of Switchboard\'s own state folder, by real path', () => {

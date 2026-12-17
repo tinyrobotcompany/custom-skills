@@ -27,7 +27,7 @@
     },
     {
       "id": "PI5",
-      "point": "Where the repository already answers a base question (for example the users or the Next.js frontend), shows that answer as proposed and asks Simon to confirm it",
+      "point": "Where the repository already answers a base question (for example the users or the Next.js frontend), records it as proposed and gives it as the first option, says which questions the repository answers, and tells Simon to answer them in the Plan tab, one at a time, without listing the questions in the terminal",
       "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md §5.1 S3",
       "coveredBySkill": false
     },

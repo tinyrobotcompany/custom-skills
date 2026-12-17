@@ -8,8 +8,8 @@ and `$REPO` for the repository's path. `scripts/tests/plan-skills.test.mjs` runs
 `scripts/tests/fixtures/plan-intake-repo` and checks the plan state after each one. A line marked
 `# refused` must be refused and leave the plan unchanged.
 
-Between the commands the planner talks to Simon: it restates the idea, shows the questions with their
-likely answers, and stops while the plan waits for him.
+Between the commands the planner talks to Simon: it records the idea, tells him how many questions wait and to
+answer them in the Plan tab, one at a time, and stops while the plan waits for him.
 
 ```sh
 # S1: the idea and the repository
@@ -46,7 +46,8 @@ plan-state ask Q-21 --option "Add one plant and get one reminder"
 plan-state wait answers --step S3
 plan-state step S3 done   # refused: only Simon's answers end the wait
 
-# Simon answers, some in the terminal (answer) and some in the Plan tab (replies after the notice line)
+# Simon answers in the Plan tab (replies after the notice line); the writer's `answer` stands in for them here,
+# as it records an answer he types in the terminal anyway
 plan-state answer Q-01 --text "People with a few house plants who forget to water them"
 plan-state answer Q-02 --text "The public"
 plan-state answer Q-03 --status notApplicable --text "Simon is the owner"
@@ -79,16 +80,16 @@ plan-state step S3 done
 
 # S4: follow-up questions for this project, only after every base question is answered
 plan-state step S4 working
-plan-state ask F-01 --text "How should reminders reach people: email, web push, or both?" --option "Email" --option "Web push" --option "Both"
+plan-state ask F-01 --text "How should reminders reach people: email, web push, or both? (This blocks the plan.)" --option "Email" --option "Web push" --option "Both"
 plan-state ask F-02 --text "Should a plant's watering interval change with the season?" --option "Yes" --option "No" --not-blocking
 plan-state wait answers --step S4
 plan-tab answer F-01 "Email"
 plan-tab later F-02
 plan-state replies
-plan-state wait followUpsDone   # no more questions: wait for Simon to say so, in the Plan tab or the terminal
+plan-state wait followUpsDone   # no more questions: wait for Simon to say so in the Plan tab
 plan-tab moreFollowUps S4 "What about reminders while I am away?"
 plan-state replies
-plan-state ask F-03 --text "Should reminders pause while you are away?" --option "Yes, with a holiday mode" --option "No"
+plan-state ask F-03 --text "Should reminders pause while you are away? (This blocks the plan.)" --option "Yes, with a holiday mode" --option "No"
 plan-state wait answers --step S4
 plan-state answer F-03 --text "Yes, with a holiday mode"
 plan-state wait followUpsDone
