@@ -6,9 +6,9 @@ const workflow = JSON.parse(readFileSync('plan/workflow.json', 'utf8'));
 const schema = JSON.parse(readFileSync('plan/workflow.schema.json', 'utf8'));
 const groups = schema.properties.questions.items.properties.group.enum;
 
-test('the workflow is version 1 of the standard workflow', () => {
+test('the workflow is version 2 of the standard workflow', () => {
   assert.equal(workflow.name, 'standard');
-  assert.equal(workflow.version, 1);
+  assert.equal(workflow.version, 2); // 2: S3 answers in the Plan tab (Simon, 2026-12-16); a changed text needs a new version.
 });
 
 test('it has exactly the top-level fields its schema allows', () => {
@@ -58,4 +58,12 @@ test('the rules that protect Simon\'s approvals are switched on', () => {
   assert.equal(workflow.rules.stepsInOrder, true);
   assert.equal(workflow.rules.notApplicableNeedsReason, true);
   assert.equal(workflow.rules.baseQuestionsBeforeFollowUps, true);
+});
+
+// Simon, 2026-12-16: the planner never asks him to answer in the terminal. The workflow the planner follows must not
+// either: S3 offers a proposed answer in the Plan tab instead of asking him to confirm it (local review of #57).
+test('no workflow step asks Simon to confirm an answer outside the Plan tab', () => {
+  const s3 = workflow.steps.find((step) => step.id === 'S3');
+  assert.doesNotMatch(s3.does, /asks Simon to confirm/);
+  assert.match(s3.does, /Plan tab/);
 });

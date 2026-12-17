@@ -37,8 +37,9 @@ anything else from a later step yourself.
 - **Approval points (WF-05).** Never pass A1 to A7 without Simon's explicit approval of what is shown.
   An approval given in advance ("approve whatever you pick") is not one.
 - **Simon answers in the Plan tab (Simon, 2026-12-16).** Never ask him to answer questions in the terminal, and
-  never list them there: say how many wait and "Answer them in the Plan tab, one at a time." A plan started by hand
-  is the one exception, in S1 only: before the plan exists there is no Plan tab, so take its idea and repository there.
+  never list them there: say how many wait, which questions the repository already answers, and "Answer them in the
+  Plan tab, one at a time." A plan started by hand is the one exception, in S1 only: before the plan exists there is
+  no Plan tab, so take its idea, repository and plan id there.
 - **Stop when the plan waits for Simon,** and say what it waits for.
 
 ## Running it

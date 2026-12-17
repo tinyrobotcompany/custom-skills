@@ -1,7 +1,7 @@
 {
   "$schema": "./workflow.schema.json",
   "name": "standard",
-  "version": 1,
+  "version": 2,
   "steps": [
     {
       "id": "S1",
@@ -24,7 +24,7 @@
     {
       "id": "S3",
       "name": "Base questions",
-      "does": "The planner asks every base question in §5.2, in order. Where S2 already answers one, it shows the answer and asks Simon to confirm",
+      "does": "The planner asks every base question in §5.2, in order. Where S2 already answers one, it offers that answer first, for Simon to confirm or change in the Plan tab",
       "output": "Dated answers to all base questions",
       "exit": "All base questions answered or explicitly marked \"not applicable\" by Simon",
       "approval": null,

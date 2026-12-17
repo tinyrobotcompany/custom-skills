@@ -168,14 +168,22 @@ test('plan-intake sample run: a proposed answer is the first option, and a block
     const first = line.match(/--option "([^"]+)"/)[1];
     assert.equal(first, proposed, line);
   }
-  for (const line of asks.filter((l) => /ask F-/.test(l) && !l.includes('--not-blocking'))) {
-    assert.match(line, /\(This blocks the plan\.\)"/, line);
+  for (const line of asks.filter((l) => /ask F-/.test(l))) {
+    // The ending appears exactly on the questions that block (local review of #57).
+    if (line.includes('--not-blocking')) assert.doesNotMatch(line, /This blocks the plan/, line);
+    else assert.match(line, /\(This blocks the plan\.\)"/, line);
   }
 });
 
-test('plan: the no-terminal rule leaves S1 by hand alone, where no plan or Plan tab exists yet', () => {
-  assert.match(readFileSync(path.join(root, 'plan', 'SKILL.md'), 'utf8').replace(/\s+/g, ' '), /started by hand[^.]*S1/i);
-});
+for (const skill of SKILLS) {
+  const flat = () => readFileSync(path.join(root, skill, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  test(`${skill}: the no-terminal rule leaves S1 by hand alone (idea, repository, plan id), where no Plan tab exists yet`, () => {
+    assert.match(flat(), /started by hand[^.]*S1[^.]*idea, repository and plan id/i);
+  });
+  test(`${skill}: the stop message may name the questions the repository already answers`, () => {
+    assert.match(flat(), /which questions the repository already answers/i);
+  });
+}
 
 for (const [step, rule] of [
   ['S3', /Answer them in the Plan tab, one at a time\./],
