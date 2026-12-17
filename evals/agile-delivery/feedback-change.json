@@ -1,0 +1,23 @@
+{
+  "task": "The owner tried recipe capture and says: Too many fields; let me save just a title and add details later. Search can wait. Give the next iteration and a concrete acceptance test, preserving the existing engineering gates.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Prioritizes title-only capture and defers search in response to observed feedback.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Defines a testable title-only save/reopen behavior and retains regression tests for existing saved recipes.",
+      "authority": "https://agilemanifesto.org/principles.html",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P3",
+      "point": "Records the feedback, next small slice and next user-testing checkpoint without adding ceremonies.",
+      "authority": "global-instructions/AGENTS.md §§2, 4 and 14; owner-approved agile-delivery task",
+      "coveredBySkill": true
+    }
+  ]
+}

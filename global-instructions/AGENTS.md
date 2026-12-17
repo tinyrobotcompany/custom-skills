@@ -39,6 +39,7 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | When you are… | Load |
 |---|---|
 | About to change any file in a repository | `branch-discipline` (always first) |
+| Scoping or implementing product changes, continuing after user feedback, handing over an increment, or breaking a stalled implementation loop | `agile-delivery` |
 | Implementing a feature, fixing a bug, refactoring | `test-driven-development`, `clean-code` |
 | Shaping modules, layers, ports/adapters, dependency direction | `clean-architecture`, `app-design-principles` |
 | Choosing an architecture style or comparing options | `application-architecture-patterns`, then record it with `architecture-decision-records` |
@@ -332,6 +333,7 @@ Task approval does not override the engineering rules or authorize merges, deplo
 
 ## 14. Definition of done
 
+- For iterative product work, apply `agile-delivery`: state the smallest useful slice and user-testing checkpoint before implementation, provide a concrete testable handoff, and record feedback before expanding to the next slice. Distinguish engineering completion from feedback pending and user acceptance; green automated checks do not establish user acceptance. Preserve existing engineering and release gates.
 - Acceptance criteria are met, and tests were written first and pass locally through the hook, with unit coverage ≥ 80% per tested component.
 - The behaviours and rules were stated, and their tests run red, before the code. The red and green runs are recorded in the PR's Instruction check (§4, §6).
 - The local review ran on the final diff, with every significant finding resolved or recorded in the PR description (§6).
