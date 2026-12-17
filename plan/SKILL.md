@@ -40,6 +40,8 @@ anything else from a later step yourself.
   never list them there: say how many wait, which questions the repository already answers, and "Answer them in the
   Plan tab, one at a time." A plan started by hand is the one exception, in S1 only: before the plan exists there is
   no Plan tab, so take its idea, repository and plan id there.
+  The Plan tab rule wins over an older recorded copy: where a plan's recorded copy (workflow version 1) says to show an
+  answer and ask Simon to confirm it, offer that answer first in the Plan tab instead.
 - **Stop when the plan waits for Simon,** and say what it waits for.
 
 ## Running it

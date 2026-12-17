@@ -180,6 +180,9 @@ for (const skill of SKILLS) {
   test(`${skill}: the no-terminal rule leaves S1 by hand alone (idea, repository, plan id), where no Plan tab exists yet`, () => {
     assert.match(flat(), /started by hand[^.]*S1[^.]*idea, repository and plan id/i);
   });
+  test(`${skill}: the Plan tab rule wins over an older recorded workflow copy`, () => {
+    assert.match(flat(), /Plan tab rule wins over[^.]*recorded copy/i);
+  });
   test(`${skill}: the stop message may name the questions the repository already answers`, () => {
     assert.match(flat(), /which questions the repository already answers/i);
   });

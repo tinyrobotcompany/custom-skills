@@ -39,7 +39,8 @@ steps to this one; this skill can also run on its own.
   run `plan-state replies` first, then read `plan.json` again and continue from there.
 - **Typed in the terminal anyway.** Simon answers in the Plan tab; never ask him to type here. A plan started by hand
   is the one exception, in S1 only: before the plan exists there is no Plan tab, so take its idea, repository and plan id
-  here. If he does, record an answer with `plan-state answer <Q-NN|F-NN> --text "<his words>"`,
+  here. The Plan tab rule wins over an older recorded copy: where a plan's recorded copy (workflow version 1) says to
+  show an answer and ask Simon to confirm it, offer that answer first in the Plan tab instead. If he does, record an answer with `plan-state answer <Q-NN|F-NN> --text "<his words>"`,
   a question left for later with `--status later`, and one that does not apply with
   `--status notApplicable --text "<his reason>"`. When he says the follow-up questions are done, run
   `plan-state followups-done`; when he gives another question instead, run
