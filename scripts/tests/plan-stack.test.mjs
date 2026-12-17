@@ -146,6 +146,26 @@ test('PS2: the review is saved privately, recorded as the S5 output with its nin
   assert.deepEqual(readdirSync(planDir).filter((f) => f.includes('.tmp') || f.startsWith('.')), [], 'no temporary file is left');
 });
 
+test('PS2: a save that fails leaves the review file as it was: none the first time, the last one after', () => {
+  const planDir = inS5();
+  const stateDir = path.dirname(path.dirname(planDir));
+  // Something else changes plan.json just before the save, so the save is refused.
+  const interfere = () => writeFileSync(path.join(planDir, 'plan.json'), planText(planDir).replace('"idea"', '"idea" '));
+  const first = run(['review', '--file', draft(planDir), '--plan', planDir], { now, stateDir, beforeSave: interfere });
+  refused(first, /plan\.json changed since it was read/);
+  assert.ok(!existsSync(path.join(planDir, 'stack-review.json')), 'no review file without its revision');
+  assert.deepEqual(readdirSync(planDir).filter((f) => f.startsWith('.')), [], 'nothing left behind');
+
+  const recordedDir = inS5();
+  ok(sb(recordedDir, 'review', '--file', draft(recordedDir)));
+  const kept = readFileSync(path.join(recordedDir, 'stack-review.json'), 'utf8');
+  const again = run(['review', '--file', draft(recordedDir, (r) => ({ ...r, layers: r.layers.map((l) => ({ ...l, reason: 'Never recorded.' })) }), 'unsaved.json'), '--plan', recordedDir],
+    { now, stateDir: path.dirname(path.dirname(recordedDir)), beforeSave: () => writeFileSync(path.join(recordedDir, 'plan.json'), planText(recordedDir).replace('"idea"', '"idea" ')) });
+  refused(again, /plan\.json changed since it was read/);
+  assert.equal(readFileSync(path.join(recordedDir, 'stack-review.json'), 'utf8'), kept, 'the recorded review is back');
+  assert.deepEqual(readdirSync(recordedDir).filter((f) => f.startsWith('.')), [], 'nothing left behind');
+});
+
 test('PS3: comments alone never let the review change; a request for changes does', () => {
   const planDir = waitingAtA1();
   replyFrom(planDir, { kind: 'comment', target: 'A1', text: 'Why not Cosmos DB?', part: { output: 'stack-review', id: 'data-storage' } });

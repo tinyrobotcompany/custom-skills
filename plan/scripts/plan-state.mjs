@@ -442,13 +442,28 @@ function review(planDir, plan, o) {
   const problems = stackReviewProblems(reviewed, { ...plan, outputs: [...plan.outputs.filter((x) => x.id !== REVIEW.id), output] }, output);
   if (problems.length) refuse(...problems);
   expect(planDir, 'folder');
-  const temporary = path.join(planDir, `.${REVIEW.file}.${randomBytes(6).toString('hex')}.tmp`);
+  // The file first, then the revision that names it (PS2); the plan rules need the file there when the plan is saved.
+  // The last recorded file is kept aside until the save succeeds, and put back if it fails.
+  const final = path.join(planDir, REVIEW.file);
+  const suffix = randomBytes(6).toString('hex');
+  const temporary = path.join(planDir, `.${REVIEW.file}.${suffix}.tmp`);
+  const kept = path.join(planDir, `.${REVIEW.file}.${suffix}.kept`);
+  const hadOne = expect(final, 'file');
   try {
     writePrivate(temporary, `${JSON.stringify(reviewed, null, 2)}\n`, 'wx');
-    renameSync(temporary, path.join(planDir, REVIEW.file)); // The file first, then the revision that names it (PS2).
-  } finally { rmSync(temporary, { force: true }); }
+    if (hadOne) linkSync(final, kept);
+    renameSync(temporary, final);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    if (hadOne && existsSync(kept)) renameSync(kept, final);
+    throw error;
+  }
   plan.outputs = [...plan.outputs.filter((x) => x.id !== REVIEW.id), output];
-  return 'stack review recorded';
+  return {
+    out: 'stack review recorded',
+    undo: () => (hadOne ? renameSync(kept, final) : rmSync(final, { force: true })),
+    keep: () => rmSync(kept, { force: true }),
+  };
 }
 
 /** Whether replies/ holds an answer or "follow-ups done" from the Plan tab, written at this revision,
@@ -571,7 +586,7 @@ function setAside(planDir, names) {
 /** Internals the tests drive directly, to simulate two commands overlapping. */
 export const forTests = { load, save, lock };
 
-export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard') } = {}) {
+export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard'), beforeSave = () => {} } = {}) {
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
@@ -584,14 +599,15 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
     if (!existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} has no plan.json: start the plan first`);
     const release = lock(planDir);
-    try { return change(command, planDir, positional, options, at); } finally { release(); }
+    try { return change(command, planDir, positional, options, at, beforeSave); } finally { release(); }
   } catch (error) {
     if (error instanceof Refusal) return { code: error.code, out: error.message };
     throw error;
   }
 }
 
-function change(command, planDir, positional, options, at) {
+/** beforeSave: a test seam, run just before plan.json is saved. */
+function change(command, planDir, positional, options, at, beforeSave = () => {}) {
   const { plan, workflow, seen } = load(planDir);
   if (command === 'replies') {
     const { report, names, changed } = replies(planDir, plan);
@@ -600,7 +616,17 @@ function change(command, planDir, positional, options, at) {
     return { code: 0, out: report.join('\n') };
   }
   const done = { step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
-  return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at, seen)}` };
+  const { out, undo = () => {}, keep = () => {} } = typeof done === 'string' ? { out: done } : done;
+  let saved;
+  try {
+    beforeSave();
+    saved = save(planDir, plan, workflow, at, seen);
+  } catch (error) {
+    undo(); // A file written for this change never stays without the revision that names it.
+    throw error;
+  }
+  keep();
+  return { code: 0, out: `${out}; ${saved}` };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
