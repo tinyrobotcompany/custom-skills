@@ -13,12 +13,13 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../contracts/json-schema-lite.mjs';
-import { LIMITS, planProblems, replyFileName, replyProblems, workflowFileName } from '../contracts/plan-contracts.mjs';
+import { LIMITS, STACK_LAYERS, planProblems, replyFileName, replyProblems, stackReviewProblems, workflowFileName } from '../contracts/plan-contracts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const planSchema = readJson(path.join(here, '../contracts/plan-state.schema.json'));
 const replySchema = readJson(path.join(here, '../contracts/plan-reply.schema.json'));
+const stackReviewSchema = readJson(path.join(here, '../contracts/stack-review.schema.json'));
 const workflowSchema = readJson(path.join(here, '../workflow.schema.json'));
 
 const USAGE = `usage: plan-state <command> --plan <folder> [options]
@@ -27,10 +28,11 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
         or: start --from <plan>/start.json             (as Switchboard writes it: the same values, from a file)
   step <S#> working|done|notApplicable [--note <text>] [--reason <text> --by simon|planner]
   ask <Q-NN|F-NN> [--text <text>] [--proposed <text>] [--option <text>]... [--not-blocking]
-  wait answers --step S3|S4 | wait followUpsDone
+  wait answers --step S3|S4 | wait followUpsDone | wait approval A1 --step S5   (S5: the Plan tab then offers the review)
   answer <Q-NN|F-NN> [--status answered|later|notApplicable] [--text <text>]   (typed in the terminal)
   followups-done                                                               (typed in the terminal)
   more-follow-ups --text <his question>                                        (typed in the terminal)
+  review --file <path>                     (S5: check the stack review, save it as stack-review.json, record it)
   replies                                                                      (act on the Plan tab's replies)`;
 
 const WORKFLOW_LIMIT = 256 * 1024; // a workflow version file (docs/contracts/plan-state.md in Switchboard)
@@ -38,15 +40,16 @@ const LOCK_LIMIT = 20; // a process number
 const START_LIMIT = 64 * 1024; // a start file: an idea of at most 4,000 characters and a repository
 const START_FIELDS = ['schemaVersion', 'idea', 'repository', 'agent', 'terminal'];
 const START_OPTIONS = ['idea', 'repo-path', 'repo-name', 'new', 'existing', 'agent', 'terminal'];
-const VALUED = new Set(['plan', 'from', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step']);
+const VALUED = new Set(['plan', 'from', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step', 'file']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
-const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps' };
-// Replies on approvals (S5 onwards) are acted on by the approval skills that come with Switchboard PL3.
+const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
+// Approvals are given only in the Plan tab (Simon, 2026-12-17): no command here approves or requests changes (PS7).
 // What a step's exit records in its history note (workflow S1 exit, S2 output).
 const EXIT_NOTE = { S1: 'the idea restated in one paragraph', S2: 'its scan notes' };
 // Every plan has an intake and asks its questions, and S4 ends only when Simon says so.
 const NEVER_SKIPPED = new Set(['S1', 'S3', 'S4']);
-const FOR_APPROVAL_SKILLS = new Set(['approve', 'requestChanges', 'comment']);
+const REVIEW = { id: 'stack-review', file: 'stack-review.json', step: 'S5' }; // docs/rules/PS-plan-stack.md
+const HISTORY_TEXT_LIMIT = 4000;
 
 class Refusal extends Error {
   constructor(problems, code = 1) { super(problems.join('\n')); this.code = code; }
@@ -234,7 +237,7 @@ function endWait(plan) {
 
 /** Applies one of Simon's replies, from the Plan tab or typed in the terminal, the same way. */
 function apply(plan, reply) {
-  plan.history.push({ at: reply.at, kind: HISTORY[reply.kind], target: reply.target, text: reply.text, by: 'simon', source: reply.source });
+  plan.history.push({ at: reply.at, kind: HISTORY[reply.kind], target: reply.target, text: historyText(reply), by: 'simon', source: reply.source });
   const question = plan.questions.find((q) => q.id === reply.target);
   if (question) {
     Object.assign(question, { status: reply.kind === 'answer' ? 'answered' : reply.kind, answer: reply.text ?? '', answeredAt: reply.at, source: reply.source });
@@ -242,7 +245,17 @@ function apply(plan, reply) {
     if (reply.kind === 'later' && question.step === 'S4') question.blocking = false;
     const waiting = plan.waitingFor;
     if (waiting?.kind === 'answers' && !plan.questions.some((q) => q.step === waiting.step && q.status === 'open')) endWait(plan);
-  } else endWait(plan);
+  } else if (reply.kind === 'approve') {
+    plan.steps.find((s) => s.id === plan.waitingFor.step).status = 'done'; // Only Simon's approval finishes its step (PS5, PS7).
+    plan.waitingFor = null;
+  } else if (reply.kind !== 'comment') endWait(plan); // A comment alone never ends the wait (PS3, PS5).
+}
+
+/** What the history records of a reply: a comment on one row names the row, within the history's text limit (PS5). */
+function historyText(reply) {
+  if (reply.kind !== 'comment' || !reply.part) return reply.text;
+  const text = `On ${reply.part.id}: ${reply.text}`;
+  return text.length > HISTORY_TEXT_LIMIT ? `${text.slice(0, HISTORY_TEXT_LIMIT - 1)}…` : text;
 }
 
 /** The start options from the start file Switchboard writes in the plan folder (Switchboard #170): the idea
@@ -322,7 +335,7 @@ function start(planDir, given, now) {
   } finally { release(); }
 }
 
-function step(plan, [id, status], o, now) {
+function step(plan, workflow, [id, status], o, now) {
   if (!id) usage('step needs a step id, S1 to S12');
   if (!['working', 'done', 'notApplicable'].includes(status)) usage('status must be one of working, done, notApplicable');
   const index = plan.steps.findIndex((s) => s.id === id);
@@ -337,6 +350,8 @@ function step(plan, [id, status], o, now) {
   if (id === 'S2' && plan.repository.isNew && status !== 'notApplicable') refuse('S2 is not applicable to a new repository: mark it notApplicable --reason "new repository" --by planner');
   if (id === 'S2' && !plan.repository.isNew && status === 'notApplicable') refuse('S2 scans an existing repository: it is not applicable only to a new one (IDEA-02)');
   if (status === 'done' && s.status !== 'working') refuse(`${id} has not started`);
+  const closing = workflow.steps.find((x) => x.id === id)?.approval;
+  if (status === 'done' && closing) refuse(`${id} is done only once Simon approves ${closing} in the Plan tab`);
   if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   if (id === 'S4' && status === 'done') {
     if (lastRound(plan) !== 'followUpsDone') refuse('S4 is done only after Simon says the follow-up questions are done (followups-done, or in the Plan tab)');
@@ -370,8 +385,9 @@ function ask(plan, workflow, [id], o) {
   return `${id} asked`;
 }
 
-function wait(plan, [kind], o) {
-  if (kind !== 'answers' && kind !== 'followUpsDone') usage('wait answers --step S3|S4, or wait followUpsDone');
+function wait(plan, workflow, [kind, approval], o) {
+  if (kind === 'approval') return waitApproval(plan, workflow, approval, o.step);
+  if (kind !== 'answers' && kind !== 'followUpsDone') usage('wait answers --step S3|S4, wait followUpsDone, or wait approval A1 --step S5');
   const stepId = kind === 'followUpsDone' ? 'S4' : o.step;
   const s = plan.steps.find((x) => x.id === stepId);
   if (!s) usage('wait answers needs --step S3 or S4');
@@ -389,6 +405,51 @@ function wait(plan, [kind], o) {
   return `waiting for ${kind} in ${stepId}`;
 }
 
+/** Makes the plan wait for Simon's approval of the recorded stack review, in the Plan tab (PS4). */
+function waitApproval(plan, workflow, approval, stepId) {
+  if (stepId !== REVIEW.step) usage('wait approval A1 --step S5: only the stack review is approved in the Plan tab yet');
+  const s = plan.steps.find((x) => x.id === stepId);
+  const closing = workflow.steps.find((x) => x.id === stepId)?.approval;
+  if (plan.waitingFor) refuse(stillWaiting(plan));
+  if (s.status !== 'working') refuse(`${stepId} is not under way`);
+  if (approval !== closing) refuse(`${stepId} waits for ${closing}, not ${approval ?? 'nothing'}`);
+  if (!plan.outputs.some((o) => o.id === REVIEW.id)) refuse(`record the stack review first: plan-state review --file <path>`);
+  s.status = 'waitingForSimon';
+  plan.waitingFor = { kind: 'approval', step: stepId, approval, outputs: [REVIEW.id] };
+  return `waiting for ${approval} in ${stepId}`;
+}
+
+/** Checks the planner's stack review, saves it privately as stack-review.json, then records it as the S5 output (PS1 to PS3). */
+function review(planDir, plan, o) {
+  if (!o.file) usage('review needs --file <path>, the stack review drafted outside the plan folder');
+  const s = plan.steps.find((x) => x.id === REVIEW.step);
+  if (plan.waitingFor) refuse(stillWaiting(plan));
+  if (s.status !== 'working') refuse(`the stack review is recorded in ${REVIEW.step}, which is ${s.status === 'done' ? 'done' : 'not working'}`);
+  const file = path.resolve(o.file);
+  const tooLarge = 'the stack review is larger than 1 MiB';
+  let text;
+  try { text = readBounded(file, LIMITS.outputFile, tooLarge); } catch (error) {
+    if (error instanceof Refusal && error.message.endsWith(' is a link')) refuse('the stack review must be a plain file, not a link');
+    if (error instanceof Refusal && error.message.endsWith(tooLarge)) refuse(tooLarge);
+    throw error;
+  }
+  let reviewed;
+  try { reviewed = JSON.parse(text); } catch (error) { refuse(`the stack review could not be read as JSON: ${error.message}`); }
+  const shape = validate(stackReviewSchema, reviewed);
+  if (shape.length) refuse('the stack review does not match its schema:', ...shape);
+  const output = { id: REVIEW.id, step: REVIEW.step, title: 'Stack review', kind: 'stackReview', file: REVIEW.file, pullRequest: null, parts: STACK_LAYERS.map((p) => ({ ...p })) };
+  const problems = stackReviewProblems(reviewed, { ...plan, outputs: [...plan.outputs.filter((x) => x.id !== REVIEW.id), output] }, output);
+  if (problems.length) refuse(...problems);
+  expect(planDir, 'folder');
+  const temporary = path.join(planDir, `.${REVIEW.file}.${randomBytes(6).toString('hex')}.tmp`);
+  try {
+    writePrivate(temporary, `${JSON.stringify(reviewed, null, 2)}\n`, 'wx');
+    renameSync(temporary, path.join(planDir, REVIEW.file)); // The file first, then the revision that names it (PS2).
+  } finally { rmSync(temporary, { force: true }); }
+  plan.outputs = [...plan.outputs.filter((x) => x.id !== REVIEW.id), output];
+  return 'stack review recorded';
+}
+
 /** Whether replies/ holds an answer or "follow-ups done" from the Plan tab, written at this revision,
  * not yet recorded (one written at an earlier revision is refused by replies anyway). */
 function tabRepliesWaiting(planDir, revision) {
@@ -397,7 +458,7 @@ function tabRepliesWaiting(planDir, revision) {
 }
 
 function answer(planDir, plan, [id], o, now) {
-  if (!id) usage('answer needs a question id, Q-NN or F-NN');
+  if (!/^[QF]-[0-9]{2}$/.test(id ?? '')) usage('answer needs a question id, Q-NN or F-NN: approvals are given only in the Plan tab');
   const status = o.status ?? 'answered';
   if (!['answered', 'later', 'notApplicable'].includes(status)) usage('--status must be answered, later or notApplicable');
   const kind = status === 'answered' ? 'answer' : status;
@@ -451,8 +512,7 @@ function replies(planDir, plan) {
   for (const name of names) {
     const reply = readReply(path.join(folder, name));
     if (reply === null) { report.push(`${name}: could not be read`); unreadable.push(name); }
-    else if (FOR_APPROVAL_SKILLS.has(reply.kind)) report.push(`${name}: left for the approval skills (PL3)`);
-    else if (name !== replyFileName(reply)) { report.push(`${name}: not named as Switchboard names a reply, so set aside`); unreadable.push(name); }
+    else if (name !== replyFileName(reply, name.match(/^comment-[0-9]+-([0-9a-f]{8})\.json$/)?.[1] ?? '00000000')) { report.push(`${name}: not named as Switchboard names a reply, so set aside`); unreadable.push(name); }
     else readable.push({ name, reply });
   }
   readable.sort((a, b) => moment(a.reply.at) - moment(b.reply.at) || a.name.localeCompare(b.name));
@@ -485,7 +545,7 @@ function readReply(file) {
 
 /** A history entry made from this reply by an earlier run: acted on, or refused. */
 const alreadyRecorded = (h, reply) => h.by === 'simon' && h.at === reply.at && h.target === reply.target && h.source === reply.source
-  && (h.kind === 'refused' || (h.kind === HISTORY[reply.kind] && h.text === reply.text));
+  && (h.kind === 'refused' || (h.kind === HISTORY[reply.kind] && h.text === historyText(reply)));
 
 /** Moves a file into a folder without ever replacing a file there: a hard link fails if the name is
  * taken, and then the file goes beside it under a unique name. */
@@ -514,7 +574,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -538,7 +598,7 @@ function change(command, planDir, positional, options, at) {
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { step: () => step(plan, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, positional, options), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
+  const done = { step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   return { code: 0, out: `${done}; ${save(planDir, plan, workflow, at, seen)}` };
 }
 

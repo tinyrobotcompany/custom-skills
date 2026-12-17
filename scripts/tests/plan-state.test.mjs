@@ -9,7 +9,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import path from 'node:path';
 import { run, forTests } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
-import { planProblems, replyFileName } from '../../plan/contracts/plan-contracts.mjs';
+import { planProblems, replyFileName, replyProblems } from '../../plan/contracts/plan-contracts.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
@@ -461,16 +461,20 @@ test('a lock that is not a file with a process number is refused with what to do
   ok(sb(planDir, 'ask', 'Q-01'));
 });
 
-test('approval and comment replies are left in place for the approval skills that come with PL3', () => {
+test('an approval reply while the plan waits for answers is refused into the history and set aside (PS6)', () => {
   const planDir = inS3();
   ok(sb(planDir, 'ask', 'Q-01'));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
-  const before = readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+  const seen = plan(planDir);
   const approve = replyFrom(planDir, { kind: 'approve', target: 'A2' });
-  const result = ok(sb(planDir, 'replies'));
-  assert.match(result.out, /A2-r\d+\.json: left for the approval skills \(PL3\)/);
-  assert.equal(readFileSync(path.join(planDir, 'plan.json'), 'utf8'), before, 'nothing was recorded');
-  assert.ok(existsSync(path.join(planDir, 'replies', replyFileName(approve))), 'the reply stays where Switchboard wrote it');
+  const expected = replyProblems(approve, seen)[0];
+  assert.ok(expected);
+  ok(sb(planDir, 'replies'));
+  const p = plan(planDir);
+  assert.deepEqual(p.waitingFor, seen.waitingFor);
+  assert.deepEqual([p.history.at(-1).kind, p.history.at(-1).text], ['refused', expected]);
+  assert.ok(existsSync(path.join(planDir, 'replies', 'done', replyFileName(approve))));
+  assert.deepEqual(sound(planDir), []);
 });
 
 test('steps only move forward: a finished step does not go back, and a step is done only once started', () => {
