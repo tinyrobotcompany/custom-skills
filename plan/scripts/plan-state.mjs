@@ -9,7 +9,7 @@
 // - a reply acts only under the one name Switchboard gives it, so it acts at most once.
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, realpathSync, rmSync, linkSync, unlinkSync, openSync, fstatSync, readSync, closeSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../contracts/json-schema-lite.mjs';
@@ -447,7 +447,7 @@ function waitApproval(plan, workflow, approval, stepId) {
 }
 
 /** Checks the planner's stack review, saves it privately as stack-review.json, then records it as the S5 output (PS1 to PS3). */
-function review(planDir, plan, o) {
+function review(planDir, plan, o, now) {
   if (!o.file) usage('review needs --file <path>, the stack review drafted outside the plan folder');
   const s = plan.steps.find((x) => x.id === REVIEW.step);
   if (plan.waitingFor) refuse(stillWaiting(plan));
@@ -468,6 +468,7 @@ function review(planDir, plan, o) {
   const problems = stackReviewProblems(reviewed, { ...plan, outputs: [...plan.outputs.filter((x) => x.id !== REVIEW.id), output] }, output);
   if (problems.length) refuse(...problems);
   expect(planDir, 'folder');
+  const written = `${JSON.stringify(reviewed, null, 2)}\n`;
   // The file first, then the revision that names it (PS2); the plan rules need the file there when the plan is saved.
   // The last recorded file is kept aside until the save succeeds, and put back if it fails.
   const final = path.join(planDir, REVIEW.file);
@@ -487,7 +488,7 @@ function review(planDir, plan, o) {
     rmSync(pending, { force: true });
   };
   try {
-    writePrivate(temporary, `${JSON.stringify(reviewed, null, 2)}\n`, 'wx');
+    writePrivate(temporary, written, 'wx');
     if (hadOne) linkSync(final, kept);
     renameSync(temporary, final);
   } catch (error) {
@@ -496,6 +497,9 @@ function review(planDir, plan, o) {
     throw error;
   }
   plan.outputs = [...plan.outputs.filter((x) => x.id !== REVIEW.id), output];
+  // What was written, so the plan rules can tell a revised review from a rejected one (PS4, Switchboard RR3).
+  const sha256 = createHash('sha256').update(written).digest('hex');
+  plan.history.push({ at: now.toISOString(), kind: 'outputRecorded', target: REVIEW.step, text: `${REVIEW.id} sha256 ${sha256}`, by: 'planner', source: 'planner' });
   return {
     out: 'stack review recorded',
     undo,
@@ -652,7 +656,7 @@ function change(command, planDir, positional, options, at, beforeSave = () => {}
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
+  const done = { step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   const { out, undo = () => {}, keep = () => {} } = typeof done === 'string' ? { out: done } : done;
   let saved;
   try {

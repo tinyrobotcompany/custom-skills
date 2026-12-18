@@ -258,6 +258,35 @@ test('PS4: the plan waits for A1 only on a recorded review, naming that one outp
   assert.deepEqual(sound(planDir), []);
 });
 
+const recorded = (planDir) => `stack-review sha256 ${createHash('sha256').update(readFileSync(path.join(planDir, 'stack-review.json'))).digest('hex')}`;
+const revised = (planDir, words, name) => draft(planDir, (r) => ({ ...r, layers: r.layers.map((l) => ({ ...l, reason: `${l.reason} ${words}` })) }), name);
+
+test('PS4: each recorded review adds outputRecorded with the sha256 of stack-review.json', () => {
+  const planDir = waitingAtA1();
+  const last = plan(planDir).history.findLast((h) => h.kind === 'outputRecorded');
+  assert.deepEqual(last && { target: last.target, text: last.text, by: last.by, source: last.source }, { target: 'S5', text: recorded(planDir), by: 'planner', source: 'planner' });
+  assert.deepEqual(sound(planDir), []);
+});
+
+test('PS4: after a request for changes, A1 is waited on again only after a review different from every rejected one', () => {
+  const planDir = waitingAtA1(); // v0
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres' });
+  ok(sb(planDir, 'replies'));
+  assert.equal(plan(planDir).waitingFor, null, 'a request for changes ends the wait');
+  refused(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'), /A1 waits again after Simon asked for changes, but no output of S5 was recorded since/);
+  ok(sb(planDir, 'review', '--file', draft(planDir, undefined, 'same.json'))); // v0 again
+  refused(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'), /waits again after Simon asked for changes/);
+  ok(sb(planDir, 'review', '--file', revised(planDir, 'Postgres.', 'v1.json'))); // v1
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Not that either' });
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'review', '--file', draft(planDir, undefined, 'v0-again.json'))); // v0, rejected in the first round
+  refused(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'), /waits again after Simon asked for changes/);
+  ok(sb(planDir, 'review', '--file', revised(planDir, 'SQLite.', 'v2.json'))); // v2
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  assert.deepEqual(sound(planDir), []);
+});
+
 test('PS5: an approval records its note, finishes S5 and ends the wait; its reply moves to done/', () => {
   const planDir = waitingAtA1();
   const reply = replyFrom(planDir, { kind: 'approve', target: 'A1', text: 'Good choice of Postgres' });

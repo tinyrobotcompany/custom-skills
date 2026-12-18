@@ -16,7 +16,9 @@ the terminal. Each rule is named by a test. The stack review file's contract is 
   after a request for changes was acted on. Never while the plan waits for A1, never once S5 is done, and never on
   comments alone (Switchboard APB20, #210).
 - PS4 `plan-state wait approval A1 --step S5` needs a recorded review and makes the plan wait for A1 on that one
-  output, so the Plan tab offers "Review A1".
+  output, so the Plan tab offers "Review A1". A request for changes ends the wait. Each recorded review adds an
+  `outputRecorded` history entry, `stack-review sha256 <sha256 of stack-review.json>`. The plan rules (Switchboard RR3,
+  RR14, RR15, #213) refuse waiting for A1 again until a review different from every rejected one is recorded.
 - PS5 `plan-state replies` acts on A1 replies in the order they were sent: `approve` records the approval (with its
   note), marks S5 done and ends the wait; `requestChanges` records Simon's text, ends the wait and leaves S5 working;
   `comment` records the comment as "On <row id>: <text>" when it names a row (cut to 4,000 characters, ending "…"; the
