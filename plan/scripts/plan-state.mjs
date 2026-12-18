@@ -472,6 +472,7 @@ function review(planDir, plan, o, now) {
   if (problems.length) refuse(...problems);
   expect(planDir, 'folder');
   const written = `${JSON.stringify(reviewed, null, 2)}\n`;
+  if (Buffer.byteLength(written) > LIMITS.outputFile) refuse(tooLarge);
   // The file first, then the revision that names it (PS2); the plan rules need the file there when the plan is saved.
   // The last recorded file is kept aside until the save succeeds, and put back if it fails.
   const final = path.join(planDir, REVIEW.file);

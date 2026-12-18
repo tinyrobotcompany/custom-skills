@@ -9,7 +9,7 @@ the terminal. Each rule is named by a test. The stack review file's contract is 
 - PS1 `plan-state review --file <path>` records the S5 stack review, only while S5 is working and the plan waits for
   nothing. The file is read once, a plain file of at most 1 MiB, never through a link; it is checked with
   `stack-review.schema.json`, then `stackReviewProblems` against the plan. Any problem refuses it whole and names the
-  first one; nothing is written.
+  first one. Both the draft and formatted UTF-8 output must fit 1 MiB before any file changes.
 - PS2 It writes `stack-review.json` (0600) in the plan folder by a temporary file and a rename, then records the S5 output
   (`stack-review`, kind `stackReview`, its `parts` the nine layers in order) and raises the plan's revision.
 - PS3 The review is recorded again only while S5 is working: before the wait, as often as the planner revises it, or

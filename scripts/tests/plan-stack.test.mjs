@@ -128,6 +128,28 @@ test('PS1: a review that fails the schema, the rules, its size or is a link is r
   }
 });
 
+test('PS1: bound the formatted file as well as the compact draft', () => {
+  const d = inS5();
+  for (const n of [880, 890]) {
+    const r = JSON.parse(fixture);
+    const x = '\x01'.repeat(n); // Six bytes per JSON escape.
+    for (const l of r.layers) if (l.alternatives.length) l.alternatives = Array(5).fill({ name: 'a', for: x, against: x });
+    r.facts = Array.from({ length: 100 }, (_, i) => ({ ...example.facts[i % example.facts.length], fact: '\x01'.repeat(1000) }));
+    const file = draft(d, () => r);
+    assert.ok(statSync(file).size < 1048576);
+    const fits = Buffer.byteLength(JSON.stringify(r, null, 2)) + 1 <= 1048576;
+    assert.equal(fits, n === 880);
+    const before = planText(d);
+    const result = sb(d, 'review', '--file', file);
+    if (fits) ok(result);
+    else {
+      refused(result, /larger than 1 MiB/);
+      assert.equal(planText(d), before);
+      assert.equal(plan(d).history.at(-1).text, recorded(d));
+    }
+  }
+});
+
 test('PS2: the review is saved privately, recorded as the S5 output with its nine rows, and raises the revision', () => {
   const planDir = inS5();
   const revision = plan(planDir).revision;
