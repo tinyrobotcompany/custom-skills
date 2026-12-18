@@ -1,4 +1,4 @@
 ---
 "custom-skills": minor
 ---
-Add plan-stack for step S5 of a Switchboard plan: the planner drafts the stack review, records it through plan-state (new `review` and `wait approval A1` commands), and Simon approves it or asks for changes in the Plan tab only. plan-state now acts on approve, request-changes and comment replies, refuses to finish S5 or answer an approval from the terminal, and carries the stack review contract copied from Switchboard. After merge, sync local skills and start a new planner session.
+The new plan-stack skill records the S5 stack review. Only the Plan tab can approve or request changes. Comments keep the same review open and approval records S5 completion. The terminal cannot skip approval steps. Upgrade Switchboard to a build containing tinyrobotcompany/Switchboard#215 before syncing skills and starting a new planner session.

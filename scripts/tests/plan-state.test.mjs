@@ -766,7 +766,7 @@ test('times are compared as moments, so a reply written with a time-zone offset 
   ok(sb(planDir, 'wait', 'followUpsDone'));
 });
 
-test('the planner skips no step but S2 for a new repository; a later step is skipped only by Simon (WF-02, WF-05)', () => {
+test('the planner skips no step but S2 for a new repository; the terminal cannot skip S5 even for Simon (WF-02, WF-05)', () => {
   const planDir = inS3('planner-skips');
   for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
   ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
@@ -777,7 +777,7 @@ test('the planner skips no step but S2 for a new repository; a later step is ski
   ok(sb(planDir, 'followups-done'));
   ok(sb(planDir, 'step', 'S4', 'done'));
   refused(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Simon is in a hurry', '--by', 'planner'), /only Simon decides that S5 is not applicable: --by simon/);
-  ok(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Stack fixed by the customer', '--by', 'simon'));
+  refused(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Stack fixed by the customer', '--by', 'simon'), /Plan tab/);
 });
 
 test('an existing repository is started with its local path, so S2 can scan it', () => {

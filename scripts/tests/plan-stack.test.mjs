@@ -1,5 +1,6 @@
 // Step S5 and approval A1 (docs/rules/PS-plan-stack.md): the writer records the stack review, waits for A1, and
 // acts on Simon's Plan tab replies; the plan-stack skill drives it. Fixture: Switchboard's plant-care-a1 review.
+import example from './fixtures/plan-stack/stack-review.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -13,7 +14,7 @@ const root = path.resolve(import.meta.dirname, '../..');
 const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
 const schema = read('plan/contracts/plan-state.schema.json');
 const workflow = read('plan/workflow.json');
-const fixture = readFileSync(path.join(root, 'scripts/tests/fixtures/plan-stack/stack-review.json'), 'utf8');
+const fixture = JSON.stringify(example);
 const LAYERS = ['language-runtime', 'backend', 'frontend-mobile', 'data-storage', 'hosting-iac', 'ci-cd', 'testing', 'identity-security', 'ai-agents'];
 mkdirSync(path.join(root, '.artifacts'), { recursive: true });
 const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-stack-'));
@@ -253,7 +254,7 @@ test('PS4: the plan waits for A1 only on a recorded review, naming that one outp
   refused(sb(planDir, 'wait', 'approval', 'A2', '--step', 'S5'), /S5 waits for A1, not A2/);
   ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
   const p = plan(planDir);
-  assert.deepEqual(p.waitingFor, { kind: 'approval', step: 'S5', approval: 'A1', outputs: ['stack-review'] });
+  assert.deepEqual(p.waitingFor, { kind: 'approval', step: 'S5', approval: 'A1', approvalRevision: p.revision, outputs: ['stack-review'] });
   assert.equal(p.steps.find((s) => s.id === 'S5').status, 'waitingForSimon');
   assert.deepEqual(sound(planDir), []);
 });
@@ -292,6 +293,8 @@ test('PS5: an approval records its note, finishes S5 and ends the wait; its repl
   const reply = replyFrom(planDir, { kind: 'approve', target: 'A1', text: 'Good choice of Postgres' });
   const out = ok(sb(planDir, 'replies')).out;
   assert.match(out, /A1: approved/);
+  assert.deepEqual(plan(planDir).history.filter(h => h.kind === 'stepDone' && h.target === 'S5'),
+    [{ kind: 'stepDone', target: 'S5', at: reply.at, by: 'simon', source: 'tab', text: null }]);
   const p = plan(planDir);
   assert.equal(p.waitingFor, null);
   assert.equal(p.steps.find((s) => s.id === 'S5').status, 'done');
@@ -375,6 +378,28 @@ test('PS5: a row comment is measured and cut in characters, never inside one', (
   assert.deepEqual(sound(planDir), []);
 });
 
+for (const kind of ['approve', 'requestChanges']) test('PS6: comments before ' + kind, () => {
+  const d = waitingAtA1();
+  const revision = plan(d).revision;
+  replyFrom(d, { kind: 'comment', target: 'A1', text: 'Why?' });
+  ok(sb(d, 'replies'));
+  assert.equal(plan(d).revision, revision + 1);
+  replyFrom(d, { kind, target: 'A1', revision, text: 'Decision' });
+  replyFrom(d, { kind: 'approve', target: 'A1', text: 'Second tab' });
+  ok(sb(d, 'replies'));
+  const p = plan(d);
+  assert.deepEqual(p.history.filter(h => h.target === 'A1').map(h => h.kind),
+    ['commented', kind === 'approve' ? 'approved' : 'changesRequested', 'refused']);
+  assert.equal(p.waitingFor, null);
+  if (kind === 'approve') return;
+  ok(sb(d, 'review', '--file', revised(d, 'Updated.', 'next.json')));
+  ok(sb(d, 'wait', 'approval', 'A1', '--step', 'S5'));
+  replyFrom(d, { kind: 'approve', target: 'A1', revision });
+  ok(sb(d, 'replies'));
+  assert.equal(plan(d).history.at(-1).kind, 'refused');
+  assert.equal(plan(d).waitingFor.approval, 'A1');
+});
+
 test('PS6: a reply for another approval, an old revision, or a plan not waiting is refused with the Plan tab sentence', () => {
   const cases = [
     ['an old revision', () => waitingAtA1(), (p) => ({ kind: 'approve', target: 'A1', revision: p.revision - 1 })],
@@ -411,15 +436,30 @@ test('PS7: no terminal command approves or requests changes; only the Plan tab d
   assert.equal(plan(planDir).waitingFor?.approval, 'A1');
   assert.doesNotMatch(run([]).out, /approve|request-changes/);
 
-  // Nor does finishing S5 by hand: not before the wait, not after a request for changes, not skipping it as the planner.
-  const unwaited = inS5();
-  ok(sb(unwaited, 'review', '--file', draft(unwaited)));
-  refused(sb(unwaited, 'step', 'S5', 'done'), /S5 is done only once Simon approves A1 in the Plan tab/);
   replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres' });
   ok(sb(planDir, 'replies'));
-  refused(sb(planDir, 'step', 'S5', 'done'), /S5 is done only once Simon approves A1 in the Plan tab/);
-  refused(sb(planDir, 'step', 'S5', 'notApplicable', '--reason', 'Skip it', '--by', 'planner'), /only Simon decides that S5 is not applicable/);
-  assert.equal(plan(planDir).steps.find((s) => s.id === 'S5').status, 'working');
+  for (const d of [inS5(), planDir]) {
+    const before = planText(d);
+    for (const by of ['planner', 'simon']) {
+      assert.notEqual(sb(d, 'step', 'S5', 'notApplicable', '--reason', 'Skip', '--by', by).code, 0);
+    }
+    refused(sb(d, 'step', 'S5', 'done'), /Plan tab/);
+    assert.equal(planText(d), before);
+  }
+});
+
+for (const { id, approval } of workflow.steps.filter(s => s.approval)) test('PS7: terminal cannot close ' + approval, () => {
+  const d = inS5();
+  const p = plan(d);
+  for (const step of p.steps) {
+    if (step.id === id) { step.status = 'working'; break; }
+    if (step.status !== 'notApplicable') step.status = 'done';
+  }
+  writeFileSync(path.join(d, 'plan.json'), JSON.stringify(p));
+  assert.deepEqual(sound(d), []);
+  refused(sb(d, 'step', id, 'done'), /Plan tab/);
+  refused(sb(d, 'step', id, 'notApplicable', '--reason', 'Skip', '--by', 'simon'), /Plan tab/);
+  assert.deepEqual(plan(d), p);
 });
 
 const skill = () => readFileSync(path.join(root, 'plan-stack/SKILL.md'), 'utf8');

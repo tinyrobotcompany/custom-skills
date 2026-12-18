@@ -20,14 +20,15 @@ the terminal. Each rule is named by a test. The stack review file's contract is 
   `outputRecorded` history entry, `stack-review sha256 <sha256 of stack-review.json>`. The plan rules (Switchboard RR3,
   RR14, RR15, #213) refuse waiting for A1 again until a review different from every rejected one is recorded.
 - PS5 `plan-state replies` acts on A1 replies in the order they were sent: `approve` records the approval (with its
-  note), marks S5 done and ends the wait; `requestChanges` records Simon's text, ends the wait and leaves S5 working;
+  note), adds one stepDone for S5 at the same time (simon, tab), marks S5 done and ends the wait; `requestChanges` records Simon's text, ends the wait and leaves S5 working;
   `comment` records the comment as "On <row id>: <text>" when it names a row (cut to 4,000 characters, ending "…"; the
   whole reply stays in `replies/done/`) and does not end the wait. Each reply moves to `done/` only after `plan.json`
   is written, and a reply already recorded is never recorded twice, as today.
-- PS6 A reply for another approval or revision, or for a plan not waiting for it, is refused into the history with the
-  same sentences as the Plan tab (`replyProblems`), as for answers today.
-- PS7 There is no terminal command to approve or request changes, and `step S5 done` is refused until Simon has
-  approved A1 on the review last recorded: approvals come only from the Plan tab (Simon, 2026-12-17).
+- PS6 Each approval wait records its opening revision. Comments advance the plan revision without invalidating
+  replies to that review. A new wait rejects previous revisions. Only one decision acts even in a batch.
+  Refusals use the Plan tab's replyProblems.
+- PS7 No terminal command approves, requests changes, completes or skips a step closed by approval, even with
+  --by simon. Only the Plan tab decides. Skipping remains unavailable until the tab supports it.
 
 ## The skill (`plan-stack`)
 

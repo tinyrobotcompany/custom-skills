@@ -23,7 +23,7 @@ Step S5 of the standard planning workflow (Switchboard Plan PRD TCH-01 to TCH-07
 - **The workflow comes from the plan.** Read the steps from the plan's recorded copy,
   `<state>/plans/_workflows/<name>-<version>.json`, never from memory.
 - **Only Simon approves, and only in the Plan tab** (Simon, 2026-12-17). Never ask him to approve in the terminal, and
-  never mark S5 done yourself: his approval in the Plan tab does that.
+  never mark S5 done or skip it yourself: his approval in the Plan tab does that.
 
 ## S5: the stack review
 

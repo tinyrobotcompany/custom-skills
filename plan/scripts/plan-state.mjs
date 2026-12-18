@@ -272,7 +272,9 @@ function apply(plan, reply) {
     const waiting = plan.waitingFor;
     if (waiting?.kind === 'answers' && !plan.questions.some((q) => q.step === waiting.step && q.status === 'open')) endWait(plan);
   } else if (reply.kind === 'approve') {
-    plan.steps.find((s) => s.id === plan.waitingFor.step).status = 'done'; // Only Simon's approval finishes its step (PS5, PS7).
+    const step = plan.steps.find((s) => s.id === plan.waitingFor.step);
+    step.status = 'done';
+    plan.history.push({ at: reply.at, kind: 'stepDone', target: step.id, text: null, by: 'simon', source: 'tab' });
     plan.waitingFor = null;
   } else if (reply.kind !== 'comment') endWait(plan); // A comment alone never ends the wait (PS3, PS5).
 }
@@ -380,6 +382,7 @@ function step(plan, workflow, [id, status], o, now) {
   const closing = workflow.steps.find((x) => x.id === id)?.approval;
   if (status === 'done' && closing) refuse(`${id} is done only once Simon approves ${closing} in the Plan tab`);
   if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
+  if (closing && status === 'notApplicable') refuse(`${id} cannot be skipped: only the Plan tab decides ${closing}`);
   if (id === 'S4' && status === 'done') {
     if (lastRound(plan) !== 'followUpsDone') refuse('S4 is done only after Simon says the follow-up questions are done (followups-done, or in the Plan tab)');
     followUpsSettled(plan, 'ask it before S4 is done');
@@ -442,7 +445,7 @@ function waitApproval(plan, workflow, approval, stepId) {
   if (approval !== closing) refuse(`${stepId} waits for ${closing}, not ${approval ?? 'nothing'}`);
   if (!plan.outputs.some((o) => o.id === REVIEW.id)) refuse(`record the stack review first: plan-state review --file <path>`);
   s.status = 'waitingForSimon';
-  plan.waitingFor = { kind: 'approval', step: stepId, approval, outputs: [REVIEW.id] };
+  plan.waitingFor = { kind: 'approval', step: stepId, approval, approvalRevision: plan.revision + 1, outputs: [REVIEW.id] };
   return `waiting for ${approval} in ${stepId}`;
 }
 
@@ -577,7 +580,8 @@ function replies(planDir, plan) {
   for (const { reply } of readable) {
     if (plan.history.some((h) => alreadyRecorded(h, reply))) { report.push(`${reply.target}: already recorded`); continue; }
     changed = true;
-    const problems = replyProblems(reply, asSeen);
+    // A prior decision in this batch may already have closed the approval wait.
+    const problems = replyProblems(reply, asSeen.waitingFor?.kind === 'approval' ? plan : asSeen);
     if (problems.length) {
       plan.history.push({ at: reply.at, kind: 'refused', target: reply.target, text: problems[0], by: 'simon', source: reply.source });
       report.push(`${reply.target}: refused, ${problems[0]}`);
