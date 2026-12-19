@@ -560,6 +560,10 @@ function fromTerminal(planDir, plan, { kind, target, text }, now) {
  * replies/done/. Replies written while Simon saw the same revision are all checked against it; each
  * acts only under its contract name (<target>-r<revision>.json), so a question gets one reply per revision. */
 function replies(planDir, plan) {
+  const wait = plan.waitingFor;
+  if (wait?.kind === 'approval' && (wait.step !== REVIEW.step || wait.approval !== 'A1')) {
+    refuse('only S5/A1 is supported: leaving replies for the later approval skill');
+  }
   const folder = path.join(planDir, 'replies');
   expect(folder, 'folder');
   expect(path.join(folder, 'done'), 'folder');
@@ -598,6 +602,7 @@ function replies(planDir, plan) {
 function readReply(file) {
   try {
     const reply = JSON.parse(readBounded(file, LIMITS.replyFile));
+    // The reply schema requires source "tab" for every file, including approval decisions.
     return validate(replySchema, reply).length ? null : reply;
   } catch (error) {
     if (error instanceof Refusal || error instanceof SyntaxError) return null;

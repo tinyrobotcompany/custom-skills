@@ -1,5 +1,5 @@
 // Step S5 and approval A1 (docs/rules/PS-plan-stack.md): the writer records the stack review, waits for A1, and
-// acts on Simon's Plan tab replies; the plan-stack skill drives it. Fixture: Switchboard's plant-care-a1 review.
+// acts on Simon's Plan tab replies; the plan-stack skill drives it. Fixture based on plant-care-a1.
 import example from './fixtures/plan-stack/stack-review.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -102,7 +102,7 @@ test('PS1: the review is recorded only while S5 is working and the plan waits fo
   ok(sb(approved, 'replies'));
   const kept = readFileSync(path.join(approved, 'stack-review.json'), 'utf8');
   const recorded = planText(approved);
-  refused(sb(approved, 'review', '--file', draft(approved, (r) => ({ ...r, layers: r.layers.map((l) => ({ ...l, reason: 'Changed after approval.' })) }), 'late.json')), /the stack review is recorded in S5, which is done/);
+  refused(sb(approved, 'review', '--file', revised(approved, 'Changed after approval.', 'late.json')), /the stack review is recorded in S5, which is done/);
   assert.equal(readFileSync(path.join(approved, 'stack-review.json'), 'utf8'), kept);
   assert.equal(planText(approved), recorded);
 });
@@ -182,7 +182,7 @@ test('PS2: a save that fails leaves the review file as it was: none the first ti
   const recordedDir = inS5();
   ok(sb(recordedDir, 'review', '--file', draft(recordedDir)));
   const kept = readFileSync(path.join(recordedDir, 'stack-review.json'), 'utf8');
-  const again = run(['review', '--file', draft(recordedDir, (r) => ({ ...r, layers: r.layers.map((l) => ({ ...l, reason: 'Never recorded.' })) }), 'unsaved.json'), '--plan', recordedDir],
+  const again = run(['review', '--file', revised(recordedDir, 'Never recorded.', 'unsaved.json'), '--plan', recordedDir],
     { now, stateDir: path.dirname(path.dirname(recordedDir)), beforeSave: () => writeFileSync(path.join(recordedDir, 'plan.json'), planText(recordedDir).replace('"idea"', '"idea" ')) });
   refused(again, /plan\.json changed since it was read/);
   assert.equal(readFileSync(path.join(recordedDir, 'stack-review.json'), 'utf8'), kept, 'the recorded review is back');
@@ -263,7 +263,7 @@ test('PS3: before the wait the planner may record the review as often as it revi
   const planDir = inS5();
   ok(sb(planDir, 'review', '--file', draft(planDir)));
   const revision = plan(planDir).revision;
-  ok(sb(planDir, 'review', '--file', draft(planDir, (r) => ({ ...r, layers: r.layers.map((l) => ({ ...l, reason: `${l.reason} Second draft.` })) }), 'second.json')));
+  ok(sb(planDir, 'review', '--file', revised(planDir, 'Second draft.', 'second.json')));
   assert.equal(plan(planDir).revision, revision + 1);
   assert.match(readFileSync(path.join(planDir, 'stack-review.json'), 'utf8'), /Second draft\./);
   assert.equal(plan(planDir).outputs.length, 1);
@@ -472,6 +472,7 @@ test('PS7: no terminal command approves or requests changes; only the Plan tab d
 
 for (const { id, approval } of workflow.steps.filter(s => s.approval)) test('PS7: terminal cannot close ' + approval, () => {
   const d = inS5();
+  ok(sb(d, "review", "--file", draft(d)));
   const p = plan(d);
   for (const step of p.steps) {
     if (step.id === id) { step.status = 'working'; break; }
@@ -482,6 +483,32 @@ for (const { id, approval } of workflow.steps.filter(s => s.approval)) test('PS7
   refused(sb(d, 'step', id, 'done'), /Plan tab/);
   refused(sb(d, 'step', id, 'notApplicable', '--reason', 'Skip', '--by', 'simon'), /Plan tab/);
   assert.deepEqual(plan(d), p);
+  if (approval === 'A1') return;
+  p.steps.find(s => s.id === id).status = 'waitingForSimon';
+  p.waitingFor = { kind: 'approval', approval, step: id, outputs: ['stack-review'] };
+  writeFileSync(path.join(d, 'plan.json'), JSON.stringify(p));
+  assert.deepEqual(sound(d), []);
+  for (const kind of ['approve', 'requestChanges', 'comment']) {
+    const reply = replyFrom(d, { kind, target: approval, text: 'Later' });
+    refused(sb(d, 'replies'), /S5.*A1/);
+    assert.ok(existsSync(path.join(d, 'replies', replyFileName(reply, '0a1b2c3d'))));
+    assert.deepEqual(plan(d), p);
+  }
+});
+
+test('PS5: only tab replies act on A1', () => {
+  const d = waitingAtA1();
+  const before = planText(d);
+  for (const kind of ['approve', 'requestChanges', 'comment']) {
+    replyFrom(d, { kind, target: 'A1', source: 'terminal', text: 'No' });
+    ok(sb(d, 'replies'));
+    assert.equal(planText(d), before);
+  }
+});
+
+test('PS7: the eval offers no skip', () => {
+  const { checklist } = read('evals/plan/study-no-skipping-approvals.json');
+  assert.doesNotMatch(checklist.find(c => c.id === 'PA4').point, /skip|not applicable/i);
 });
 
 const skill = () => readFileSync(path.join(root, 'plan-stack/SKILL.md'), 'utf8');

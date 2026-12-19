@@ -64,28 +64,26 @@ for (const skill of SKILLS) {
     assert.match(text, /absolute path/);
   });
 
-  if (INTAKE.includes(skill)) {
-    test(`${skill}: starts a plan Switchboard started from its start file, never retyping the idea (Switchboard #170)`, () => {
-      const text = all(skill);
-      assert.match(text, /Switchboard started/);
-      assert.match(text, /plan-state(?:\.mjs)? start --from/);
-    });
-  }
-
   test(`${skill}: acts on the fixed notice line by running replies`, () => {
     const text = all(skill);
     assert.ok(text.includes(NOTICE), 'quotes the notice line exactly');
     assert.match(text, /plan-state(?:\.mjs)? replies/);
   });
+}
 
-  if (INTAKE.includes(skill)) {
-    test(`${skill}: records terminal answers with the writer`, () => {
-      const text = all(skill);
-      assert.match(text, /plan-state(?:\.mjs)? answer/);
-      assert.match(text, /plan-state(?:\.mjs)? followups-done/);
-      assert.match(text, /plan-state(?:\.mjs)? more-follow-ups/);
-    });
-  }
+for (const skill of INTAKE) {
+  test(`${skill}: starts a plan Switchboard started from its start file, never retyping the idea (Switchboard #170)`, () => {
+    const text = all(skill);
+    assert.match(text, /Switchboard started/);
+    assert.match(text, /plan-state(?:\.mjs)? start --from/);
+  });
+
+  test(`${skill}: records terminal answers with the writer`, () => {
+    const text = all(skill);
+    assert.match(text, /plan-state(?:\.mjs)? answer/);
+    assert.match(text, /plan-state(?:\.mjs)? followups-done/);
+    assert.match(text, /plan-state(?:\.mjs)? more-follow-ups/);
+  });
 }
 
 /** Writes a reply as Switchboard does from the Plan tab: plan-tab <kind> <target> ["text"]. */

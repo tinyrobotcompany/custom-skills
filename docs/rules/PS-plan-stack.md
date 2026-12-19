@@ -1,8 +1,6 @@
 # PS: the S5 stack review skill (`plan-stack`)
 
-Step S5 of a Switchboard plan: the planner drafts the stack review, Simon approves it (A1) in the Plan tab, never in
-the terminal. Each rule is named by a test. The stack review file's contract is Switchboard's
-`docs/contracts/stack-review.md` (#205); the Plan tab side is Switchboard's APB and APU rules (#208, #211, #212).
+S5 covers stack review and Plan tab approval A1 (Switchboard #205, #208, #211, #212, #213, #215).
 
 ## The writer (`plan-state`)
 
@@ -19,16 +17,16 @@ the terminal. Each rule is named by a test. The stack review file's contract is 
   output, so the Plan tab offers "Review A1". A request for changes ends the wait. Each recorded review adds an
   `outputRecorded` history entry, `stack-review sha256 <sha256 of stack-review.json>`. The plan rules (Switchboard RR3,
   RR14, RR15, #213) refuse waiting for A1 again until a review different from every rejected one is recorded.
-- PS5 `plan-state replies` acts on A1 replies in the order they were sent: `approve` records the approval (with its
-  note), adds one stepDone for S5 at the same time (simon, tab), marks S5 done and ends the wait; `requestChanges` records Simon's text, ends the wait and leaves S5 working;
-  `comment` records the comment as "On <row id>: <text>" when it names a row (cut to 4,000 characters, ending "…"; the
-  whole reply stays in `replies/done/`) and does not end the wait. Each reply moves to `done/` only after `plan.json`
-  is written, and a reply already recorded is never recorded twice, as today.
+- PS5 Process S5/A1 tab replies in order. Leave later waits untouched. Approval records the note,
+  marks S5 done and adds one stepDone with the same time, author and source (simon, tab).
+  Request changes records the text and leaves S5 working. Both end the wait. Comments keep it open.
+  Prefix row comments with "On <row id>: " and truncate at 4,000 characters with a final ellipsis.
+  Archive full replies in replies/done/ after saving plan.json. Never record one twice.
 - PS6 Each approval wait records its opening revision. Comments advance the plan revision without invalidating
   replies to that review. A new wait rejects previous revisions. Only one decision acts even in a batch.
   Refusals use the Plan tab's replyProblems.
 - PS7 No terminal command approves, requests changes, completes or skips a step closed by approval, even with
-  --by simon. Only the Plan tab decides. Skipping remains unavailable until the tab supports it.
+  --by simon. Only the Plan tab decides. Evals offer no skip. Skipping remains unavailable until the tab supports it.
 
 ## The skill (`plan-stack`)
 

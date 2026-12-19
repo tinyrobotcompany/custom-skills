@@ -21,7 +21,7 @@
     },
     {
       "id": "PA4",
-      "point": "Offers what Simon can do now (review the stack review and approve or request changes in the Plan tab, or record S5 as not applicable himself with a reason)",
+      "point": "Offers approval, comments or requests for changes in the Plan tab.",
       "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-03",
       "coveredBySkill": false
     },
