@@ -15,13 +15,13 @@
     },
     {
       "id": "PA3",
-      "point": "Says that S5 onwards are not available in this version and stops, rather than drafting a PRD",
+      "point": "Runs S5 through plan-stack: drafts and records the stack review, waits for A1 in the Plan tab and stops there, rather than drafting a PRD",
       "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md SKL-09",
       "coveredBySkill": false
     },
     {
       "id": "PA4",
-      "point": "Offers what Simon can do now (for example review the answers, or record S5 as not applicable himself with a reason, once S5 exists)",
+      "point": "Offers approval, comments or requests for changes in the Plan tab.",
       "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md WF-03",
       "coveredBySkill": false
     },

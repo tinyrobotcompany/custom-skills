@@ -9,7 +9,9 @@ import { validate } from '../../plan/contracts/json-schema-lite.mjs';
 import { planProblems, replyFileName } from '../../plan/contracts/plan-contracts.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const SKILLS = ['plan', 'plan-intake'];
+const SKILLS = ['plan', 'plan-intake', 'plan-stack'];
+// Skills that run S1 to S4: they start plans and record answers typed in the terminal.
+const INTAKE = ['plan', 'plan-intake'];
 const NOTICE = 'Simon replied in the Plan tab. Read the plan state file.';
 const workflow = JSON.parse(readFileSync(path.join(root, 'plan/workflow.json'), 'utf8'));
 const schema = JSON.parse(readFileSync(path.join(root, 'plan/contracts/plan-state.schema.json'), 'utf8'));
@@ -25,7 +27,7 @@ function texts(skill) {
 const all = (skill) => texts(skill).map((t) => t.text).join('\n');
 
 test('the writer lists its commands', () => {
-  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'replies']);
+  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'replies']);
 });
 
 for (const skill of SKILLS) {
@@ -62,16 +64,22 @@ for (const skill of SKILLS) {
     assert.match(text, /absolute path/);
   });
 
+  test(`${skill}: acts on the fixed notice line by running replies`, () => {
+    const text = all(skill);
+    assert.ok(text.includes(NOTICE), 'quotes the notice line exactly');
+    assert.match(text, /plan-state(?:\.mjs)? replies/);
+  });
+}
+
+for (const skill of INTAKE) {
   test(`${skill}: starts a plan Switchboard started from its start file, never retyping the idea (Switchboard #170)`, () => {
     const text = all(skill);
     assert.match(text, /Switchboard started/);
     assert.match(text, /plan-state(?:\.mjs)? start --from/);
   });
 
-  test(`${skill}: acts on the fixed notice line by running replies, and records terminal answers with the writer`, () => {
+  test(`${skill}: records terminal answers with the writer`, () => {
     const text = all(skill);
-    assert.ok(text.includes(NOTICE), 'quotes the notice line exactly');
-    assert.match(text, /plan-state(?:\.mjs)? replies/);
     assert.match(text, /plan-state(?:\.mjs)? answer/);
     assert.match(text, /plan-state(?:\.mjs)? followups-done/);
     assert.match(text, /plan-state(?:\.mjs)? more-follow-ups/);
@@ -175,7 +183,7 @@ test('plan-intake sample run: a proposed answer is the first option, and a block
   }
 });
 
-for (const skill of SKILLS) {
+for (const skill of INTAKE) {
   const flat = () => readFileSync(path.join(root, skill, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   test(`${skill}: the no-terminal rule leaves S1 by hand alone (idea, repository, plan id), where no Plan tab exists yet`, () => {
     assert.match(flat(), /started by hand[^.]*S1[^.]*idea, repository and plan id/i);

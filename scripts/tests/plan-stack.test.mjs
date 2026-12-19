@@ -1,0 +1,547 @@
+// Step S5 and approval A1 (docs/rules/PS-plan-stack.md): the writer records the stack review, waits for A1, and
+// acts on Simon's Plan tab replies; the plan-stack skill drives it. Fixture based on plant-care-a1.
+import example from './fixtures/plan-stack/stack-review.mjs';
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { run } from '../../plan/scripts/plan-state.mjs';
+import { validate } from '../../plan/contracts/json-schema-lite.mjs';
+import { planProblems, replyFileName, replyProblems } from '../../plan/contracts/plan-contracts.mjs';
+
+const root = path.resolve(import.meta.dirname, '../..');
+const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+const schema = read('plan/contracts/plan-state.schema.json');
+const workflow = read('plan/workflow.json');
+const fixture = JSON.stringify(example);
+const LAYERS = ['language-runtime', 'backend', 'frontend-mobile', 'data-storage', 'hosting-iac', 'ci-cd', 'testing', 'identity-security', 'ai-agents'];
+mkdirSync(path.join(root, '.artifacts'), { recursive: true });
+const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-stack-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+let clock = Date.parse('2026-12-17T10:00:00Z');
+const now = () => new Date((clock += 60_000));
+let count = 0;
+const sb = (planDir, ...args) => run([...args, '--plan', planDir], { now, stateDir: path.dirname(path.dirname(planDir)) });
+const plan = (planDir) => JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
+const planText = (planDir) => readFileSync(path.join(planDir, 'plan.json'), 'utf8');
+const sound = (planDir) => [...validate(schema, plan(planDir)), ...planProblems(plan(planDir), workflow, readdirSync(planDir))];
+const ok = (result) => { assert.equal(result.code, 0, result.out); return result; };
+const refused = (result, text) => { assert.notEqual(result.code, 0, result.out); assert.match(result.out, text); };
+
+/** A plan through S4, with every base question answered, and S5 working. */
+function inS5() {
+  const planDir = path.join(scratch, `state-${++count}`, 'plans', 'plant-care');
+  ok(sb(planDir, 'start', '--idea', 'Remind me to water my plants', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', 'sb-plan-1'));
+  ok(sb(planDir, 'step', 'S1', 'done', '--note', 'Understood.'));
+  ok(sb(planDir, 'step', 'S2', 'notApplicable', '--reason', 'new repository', '--by', 'planner'));
+  ok(sb(planDir, 'step', 'S3', 'working'));
+  for (const q of workflow.questions) ok(sb(planDir, 'ask', q.id));
+  ok(sb(planDir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) ok(sb(planDir, 'answer', q.id, '--text', 'Yes'));
+  ok(sb(planDir, 'step', 'S3', 'done'));
+  ok(sb(planDir, 'step', 'S4', 'working'));
+  ok(sb(planDir, 'wait', 'followUpsDone'));
+  ok(sb(planDir, 'followups-done'));
+  ok(sb(planDir, 'step', 'S4', 'done'));
+  ok(sb(planDir, 'step', 'S5', 'working'));
+  return planDir;
+}
+
+/** A review file outside the plan folder, as the skill drafts it; `change` edits the fixture first. */
+function draft(planDir, change = (review) => review, name = 'draft.json') {
+  const file = path.join(path.dirname(path.dirname(planDir)), name);
+  writeFileSync(file, JSON.stringify(change(JSON.parse(fixture))));
+  return file;
+}
+
+const replyFrom = (planDir, fields) => {
+  const p = plan(planDir);
+  const reply = { schemaVersion: 1, planId: p.id, revision: p.revision, at: now().toISOString(), source: 'tab', text: null, part: null, ...fields };
+  mkdirSync(path.join(planDir, 'replies'), { recursive: true });
+  writeFileSync(path.join(planDir, 'replies', replyFileName(reply, '0a1b2c3d')), JSON.stringify(reply));
+  return reply;
+};
+
+/** A plan waiting for A1 on a recorded review. */
+function waitingAtA1() {
+  const planDir = inS5();
+  ok(sb(planDir, 'review', '--file', draft(planDir)));
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  return planDir;
+}
+
+test('PS13: the contracts include the stack review schema and rules, copied from Switchboard', () => {
+  const source = read('plan/contracts/SOURCE.json');
+  assert.ok(source.files['stack-review.schema.json'], 'stack-review.schema.json is copied');
+  assert.equal(source.files['stack-review.schema.json'].from, 'docs/contracts/stack-review.schema.json');
+  for (const [file, { sha256 }] of Object.entries(source.files)) {
+    assert.equal(createHash('sha256').update(readFileSync(path.join(root, 'plan/contracts', file))).digest('hex'), sha256, file);
+  }
+  assert.match(readFileSync(path.join(root, 'plan/contracts/plan-contracts.mjs'), 'utf8'), /export function stackReviewProblems\(/);
+});
+
+test('PS1: the review is recorded only while S5 is working and the plan waits for nothing', () => {
+  const planDir = inS5();
+  const file = draft(planDir);
+  ok(sb(planDir, 'review', '--file', file));
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  const before = planText(planDir);
+  refused(sb(planDir, 'review', '--file', file), /S5 waits for Simon's approval: nothing in it changes until his reply/);
+  assert.equal(planText(planDir), before);
+
+  const early = path.join(scratch, `state-${++count}`, 'plans', 'plant-care');
+  ok(sb(early, 'start', '--idea', 'Remind me', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'));
+  refused(sb(early, 'review', '--file', file), /the stack review is recorded in S5, which is not working/);
+  assert.ok(!existsSync(path.join(early, 'stack-review.json')));
+
+  // Once approved, the review is never replaced (PS3).
+  const approved = waitingAtA1();
+  replyFrom(approved, { kind: 'approve', target: 'A1' });
+  ok(sb(approved, 'replies'));
+  const kept = readFileSync(path.join(approved, 'stack-review.json'), 'utf8');
+  const recorded = planText(approved);
+  refused(sb(approved, 'review', '--file', revised(approved, 'Changed after approval.', 'late.json')), /the stack review is recorded in S5, which is done/);
+  assert.equal(readFileSync(path.join(approved, 'stack-review.json'), 'utf8'), kept);
+  assert.equal(planText(approved), recorded);
+});
+
+test('PS1: a review that fails the schema, the rules, its size or is a link is refused whole, naming the problem', () => {
+  const planDir = inS5();
+  const before = planText(planDir);
+  const cases = [
+    [draft(planDir, (r) => ({ ...r, layers: r.layers.slice(1) }), 'schema.json'), /the stack review does not match its schema/],
+    [draft(planDir, (r) => ({ ...r, planId: 'another-plan' }), 'rules.json'), /another-plan/],
+    [draft(planDir, (r) => ({ ...r, layers: r.layers.map((l, i) => (i === 0 ? { ...l, basedOn: ['Q-99'] } : l)) }), 'question.json'), /Q-99/],
+  ];
+  const big = path.join(path.dirname(path.dirname(planDir)), 'big.json');
+  writeFileSync(big, ' '.repeat(1024 * 1024 + 1));
+  cases.push([big, /the stack review is larger than 1 MiB/]);
+  const link = path.join(path.dirname(path.dirname(planDir)), 'link.json');
+  symlinkSync(draft(planDir, undefined, 'target.json'), link);
+  cases.push([link, /the stack review must be a plain file, not a link/]);
+  for (const [file, problem] of cases) {
+    refused(sb(planDir, 'review', '--file', file), problem);
+    assert.equal(planText(planDir), before, `${path.basename(file)} changed plan.json`);
+    assert.ok(!existsSync(path.join(planDir, 'stack-review.json')), `${path.basename(file)} wrote the review`);
+  }
+});
+
+test('PS1: bound the formatted file as well as the compact draft', () => {
+  const d = inS5();
+  for (const n of [880, 890]) {
+    const r = JSON.parse(fixture);
+    const x = '\x01'.repeat(n); // Six bytes per JSON escape.
+    for (const l of r.layers) if (l.alternatives.length) l.alternatives = Array(5).fill({ name: 'a', for: x, against: x });
+    r.facts = Array.from({ length: 100 }, (_, i) => ({ ...example.facts[i % example.facts.length], fact: '\x01'.repeat(1000) }));
+    const file = draft(d, () => r);
+    assert.ok(statSync(file).size < 1048576);
+    const fits = Buffer.byteLength(JSON.stringify(r, null, 2)) + 1 <= 1048576;
+    assert.equal(fits, n === 880);
+    const before = planText(d);
+    const result = sb(d, 'review', '--file', file);
+    if (fits) ok(result);
+    else {
+      refused(result, /larger than 1 MiB/);
+      assert.equal(planText(d), before);
+      assert.equal(plan(d).history.at(-1).text, recorded(d));
+    }
+  }
+});
+
+test('PS2: the review is saved privately, recorded as the S5 output with its nine rows, and raises the revision', () => {
+  const planDir = inS5();
+  const revision = plan(planDir).revision;
+  ok(sb(planDir, 'review', '--file', draft(planDir)));
+  const saved = path.join(planDir, 'stack-review.json');
+  assert.equal(statSync(saved).mode & 0o777, 0o600);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')), JSON.parse(fixture));
+  const p = plan(planDir);
+  assert.equal(p.revision, revision + 1);
+  const output = p.outputs.find((o) => o.id === 'stack-review');
+  assert.equal(output.kind, 'stackReview');
+  assert.equal(output.step, 'S5');
+  assert.equal(output.file, 'stack-review.json');
+  assert.deepEqual(output.parts.map((part) => part.id), LAYERS);
+  assert.equal(p.outputs.length, 1, 'one output, recorded once');
+  assert.deepEqual(sound(planDir), []);
+  assert.deepEqual(readdirSync(planDir).filter((f) => f.includes('.tmp') || f.startsWith('.')), [], 'no temporary file is left');
+});
+
+test('PS2: a save that fails leaves the review file as it was: none the first time, the last one after', () => {
+  const planDir = inS5();
+  const stateDir = path.dirname(path.dirname(planDir));
+  // Something else changes plan.json just before the save, so the save is refused.
+  const interfere = () => writeFileSync(path.join(planDir, 'plan.json'), planText(planDir).replace('"idea"', '"idea" '));
+  const first = run(['review', '--file', draft(planDir), '--plan', planDir], { now, stateDir, beforeSave: interfere });
+  refused(first, /plan\.json changed since it was read/);
+  assert.ok(!existsSync(path.join(planDir, 'stack-review.json')), 'no review file without its revision');
+  assert.deepEqual(readdirSync(planDir).filter((f) => f.startsWith('.')), [], 'nothing left behind');
+
+  const recordedDir = inS5();
+  ok(sb(recordedDir, 'review', '--file', draft(recordedDir)));
+  const kept = readFileSync(path.join(recordedDir, 'stack-review.json'), 'utf8');
+  const again = run(['review', '--file', revised(recordedDir, 'Never recorded.', 'unsaved.json'), '--plan', recordedDir],
+    { now, stateDir: path.dirname(path.dirname(recordedDir)), beforeSave: () => writeFileSync(path.join(recordedDir, 'plan.json'), planText(recordedDir).replace('"idea"', '"idea" ')) });
+  refused(again, /plan\.json changed since it was read/);
+  assert.equal(readFileSync(path.join(recordedDir, 'stack-review.json'), 'utf8'), kept, 'the recorded review is back');
+  assert.deepEqual(readdirSync(recordedDir).filter((f) => f.startsWith('.')), [], 'nothing left behind');
+});
+
+test('PS2: a review left half-recorded by a crash is undone by the next command', () => {
+  const pending = (planDir, fields) => writeFileSync(path.join(planDir, '.stack-review.json.pending'), JSON.stringify(fields), { mode: 0o600 });
+  const leftovers = (planDir) => readdirSync(planDir).filter((f) => f.startsWith('.'));
+
+  // Replaced, then a crash before the save: the recorded review comes back.
+  const replaced = inS5();
+  ok(sb(replaced, 'review', '--file', draft(replaced)));
+  const recorded = readFileSync(path.join(replaced, 'stack-review.json'), 'utf8');
+  const keptName = '.stack-review.json.0a1b2c3d4e5f.kept';
+  copyFileSync(path.join(replaced, 'stack-review.json'), path.join(replaced, keptName));
+  writeFileSync(path.join(replaced, 'stack-review.json'), '{"never":"recorded"}');
+  pending(replaced, { revision: plan(replaced).revision, kept: keptName });
+  ok(sb(replaced, 'replies'));
+  assert.equal(readFileSync(path.join(replaced, 'stack-review.json'), 'utf8'), recorded);
+  assert.deepEqual(leftovers(replaced), []);
+
+  // The first one, then a crash before the save: no review file is left.
+  const first = inS5();
+  writeFileSync(path.join(first, 'stack-review.json'), '{"never":"recorded"}');
+  pending(first, { revision: plan(first).revision, kept: null });
+  ok(sb(first, 'replies'));
+  assert.ok(!existsSync(path.join(first, 'stack-review.json')));
+  assert.deepEqual(leftovers(first), []);
+
+  // Saved, then a crash before the tidy-up: the new review stays, the rest is tidied.
+  const saved = inS5();
+  ok(sb(saved, 'review', '--file', draft(saved)));
+  const current = readFileSync(path.join(saved, 'stack-review.json'), 'utf8');
+  copyFileSync(path.join(saved, 'stack-review.json'), path.join(saved, keptName));
+  pending(saved, { revision: plan(saved).revision - 1, kept: keptName });
+  ok(sb(saved, 'replies'));
+  assert.equal(readFileSync(path.join(saved, 'stack-review.json'), 'utf8'), current);
+  assert.deepEqual(leftovers(saved), []);
+  assert.deepEqual(sound(saved), []);
+
+  // A marker cut short by a crash is from before any review file changed: removed, and the command goes on.
+  const cut = inS5();
+  writeFileSync(path.join(cut, '.stack-review.json.pending'), '{"revis');
+  ok(sb(cut, 'replies'));
+  assert.deepEqual(leftovers(cut), []);
+
+  // A marker naming a file that is not a kept review is refused, never dropped: someone must look.
+  const odd = inS5();
+  ok(sb(odd, 'review', '--file', draft(odd)));
+  pending(odd, { revision: plan(odd).revision, kept: '../plan.json' });
+  refused(sb(odd, 'replies'), /could not be read: compare stack-review\.json with plan\.json/);
+  assert.ok(existsSync(path.join(odd, '.stack-review.json.pending')));
+});
+
+test('PS3: comments alone never let the review change; a request for changes does', () => {
+  const planDir = waitingAtA1();
+  replyFrom(planDir, { kind: 'comment', target: 'A1', text: 'Why not Cosmos DB?', part: { output: 'stack-review', id: 'data-storage' } });
+  ok(sb(planDir, 'replies'));
+  refused(sb(planDir, 'review', '--file', draft(planDir)), /S5 waits for Simon's approval/);
+
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres' });
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'review', '--file', draft(planDir, (r) => ({ ...r, layers: r.layers.map((l) => ({ ...l, reason: `${l.reason} Revised.` })) }))));
+  assert.match(readFileSync(path.join(planDir, 'stack-review.json'), 'utf8'), /Revised\./);
+  assert.equal(plan(planDir).outputs.length, 1, 'recorded again, never twice');
+  assert.deepEqual(sound(planDir), []);
+
+  // The loop goes on: it waits again, and an approval then finishes S5 (PS11).
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  replyFrom(planDir, { kind: 'approve', target: 'A1' });
+  ok(sb(planDir, 'replies'));
+  assert.equal(plan(planDir).steps.find((s) => s.id === 'S5').status, 'done');
+  assert.deepEqual(sound(planDir), []);
+});
+
+test('PS3: before the wait the planner may record the review as often as it revises it', () => {
+  const planDir = inS5();
+  ok(sb(planDir, 'review', '--file', draft(planDir)));
+  const revision = plan(planDir).revision;
+  ok(sb(planDir, 'review', '--file', revised(planDir, 'Second draft.', 'second.json')));
+  assert.equal(plan(planDir).revision, revision + 1);
+  assert.match(readFileSync(path.join(planDir, 'stack-review.json'), 'utf8'), /Second draft\./);
+  assert.equal(plan(planDir).outputs.length, 1);
+});
+
+test('PS4: the plan waits for A1 only on a recorded review, naming that one output', () => {
+  const planDir = inS5();
+  refused(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'), /record the stack review first/);
+  ok(sb(planDir, 'review', '--file', draft(planDir)));
+  refused(sb(planDir, 'wait', 'approval', 'A2', '--step', 'S5'), /S5 waits for A1, not A2/);
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  const p = plan(planDir);
+  assert.deepEqual(p.waitingFor, { kind: 'approval', step: 'S5', approval: 'A1', approvalRevision: p.revision, outputs: ['stack-review'] });
+  assert.equal(p.steps.find((s) => s.id === 'S5').status, 'waitingForSimon');
+  assert.deepEqual(sound(planDir), []);
+});
+
+const recorded = (planDir) => `stack-review sha256 ${createHash('sha256').update(readFileSync(path.join(planDir, 'stack-review.json'))).digest('hex')}`;
+const revised = (planDir, words, name) => draft(planDir, (r) => ({ ...r, layers: r.layers.map((l) => ({ ...l, reason: `${l.reason} ${words}` })) }), name);
+
+test('PS4: each recorded review adds outputRecorded with the sha256 of stack-review.json', () => {
+  const planDir = waitingAtA1();
+  const last = plan(planDir).history.findLast((h) => h.kind === 'outputRecorded');
+  assert.deepEqual(last && { target: last.target, text: last.text, by: last.by, source: last.source }, { target: 'S5', text: recorded(planDir), by: 'planner', source: 'planner' });
+  assert.deepEqual(sound(planDir), []);
+});
+
+test('PS4: after a request for changes, A1 is waited on again only after a review different from every rejected one', () => {
+  const planDir = waitingAtA1(); // v0
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres' });
+  ok(sb(planDir, 'replies'));
+  assert.equal(plan(planDir).waitingFor, null, 'a request for changes ends the wait');
+  refused(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'), /A1 waits again after Simon asked for changes, but no output of S5 was recorded since/);
+  ok(sb(planDir, 'review', '--file', draft(planDir, undefined, 'same.json'))); // v0 again
+  refused(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'), /waits again after Simon asked for changes/);
+  ok(sb(planDir, 'review', '--file', revised(planDir, 'Postgres.', 'v1.json'))); // v1
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Not that either' });
+  ok(sb(planDir, 'replies'));
+  ok(sb(planDir, 'review', '--file', draft(planDir, undefined, 'v0-again.json'))); // v0, rejected in the first round
+  refused(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'), /waits again after Simon asked for changes/);
+  ok(sb(planDir, 'review', '--file', revised(planDir, 'SQLite.', 'v2.json'))); // v2
+  ok(sb(planDir, 'wait', 'approval', 'A1', '--step', 'S5'));
+  assert.deepEqual(sound(planDir), []);
+});
+
+test('PS5: an approval records its note, finishes S5 and ends the wait; its reply moves to done/', () => {
+  const planDir = waitingAtA1();
+  const reply = replyFrom(planDir, { kind: 'approve', target: 'A1', text: 'Good choice of Postgres' });
+  const out = ok(sb(planDir, 'replies')).out;
+  assert.match(out, /A1: approved/);
+  assert.deepEqual(plan(planDir).history.filter(h => h.kind === 'stepDone' && h.target === 'S5'),
+    [{ kind: 'stepDone', target: 'S5', at: reply.at, by: 'simon', source: 'tab', text: null }]);
+  const p = plan(planDir);
+  assert.equal(p.waitingFor, null);
+  assert.equal(p.steps.find((s) => s.id === 'S5').status, 'done');
+  assert.deepEqual(p.history.filter((h) => h.target === 'A1').map((h) => [h.kind, h.text, h.by, h.source]), [['approved', 'Good choice of Postgres', 'simon', 'tab']]);
+  assert.ok(existsSync(path.join(planDir, 'replies', 'done', replyFileName(reply))));
+  assert.deepEqual(sound(planDir), []);
+});
+
+test('PS5: a reply moves to done/ only after plan.json is written: a failed write leaves it where it was', () => {
+  const planDir = waitingAtA1();
+  const reply = replyFrom(planDir, { kind: 'approve', target: 'A1' });
+  const before = planText(planDir);
+  // The plan can no longer be saved: the review it names is gone, so the plan rules refuse it. replies/ is untouched.
+  rmSync(path.join(planDir, 'stack-review.json'));
+  assert.notEqual(sb(planDir, 'replies').code, 0);
+  assert.equal(planText(planDir), before);
+  assert.ok(existsSync(path.join(planDir, 'replies', replyFileName(reply))), 'the approval is still waiting to be read');
+  assert.ok(!existsSync(path.join(planDir, 'replies', 'done', replyFileName(reply))));
+});
+
+test('PS5: a request for changes records the text, ends the wait and leaves S5 working', () => {
+  const planDir = waitingAtA1();
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres, not Cosmos DB' });
+  assert.match(ok(sb(planDir, 'replies')).out, /A1: changesRequested/);
+  const p = plan(planDir);
+  assert.equal(p.waitingFor, null);
+  assert.equal(p.steps.find((s) => s.id === 'S5').status, 'working');
+  assert.deepEqual(p.history.filter((h) => h.target === 'A1').map((h) => [h.kind, h.text]), [['changesRequested', 'Use Postgres, not Cosmos DB']]);
+  assert.deepEqual(sound(planDir), []);
+});
+
+test('PS5: comments are recorded with the row they name, in the order sent, and the wait goes on', () => {
+  const planDir = waitingAtA1();
+  replyFrom(planDir, { kind: 'comment', target: 'A1', text: 'Why not Cosmos DB?', part: { output: 'stack-review', id: 'data-storage' } });
+  replyFrom(planDir, { kind: 'comment', target: 'A1', text: 'Looks fine overall' });
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'See my comments' });
+  ok(sb(planDir, 'replies'));
+  const p = plan(planDir);
+  assert.deepEqual(p.history.filter((h) => h.target === 'A1').map((h) => [h.kind, h.text]), [
+    ['commented', 'On data-storage: Why not Cosmos DB?'],
+    ['commented', 'Looks fine overall'],
+    ['changesRequested', 'See my comments'],
+  ]);
+
+  const done = readdirSync(path.join(planDir, 'replies', 'done'));
+  assert.equal(done.filter((name) => name.startsWith('comment-')).length, 2, 'comments move to done/ too');
+  assert.deepEqual(readdirSync(path.join(planDir, 'replies')).filter((name) => name !== 'done'), []);
+
+  const waiting = waitingAtA1();
+  const long = replyFrom(waiting, { kind: 'comment', target: 'A1', text: 'x'.repeat(4000), part: { output: 'stack-review', id: 'data-storage' } });
+  replyFrom(waiting, { kind: 'comment', target: 'A1', text: 'Just a thought' });
+  ok(sb(waiting, 'replies'));
+  const comments = () => plan(waiting).history.filter((h) => h.kind === 'commented');
+  assert.equal(comments().length, 2);
+  assert.equal(comments()[0].text.length, 4000);
+  assert.ok(comments()[0].text.startsWith('On data-storage: x') && comments()[0].text.endsWith('…'));
+  assert.ok(existsSync(path.join(waiting, 'replies', 'done', replyFileName(long, '0a1b2c3d'))), 'the whole comment is kept');
+  // Read again (a move that failed last time): recorded once only, and nothing else is added for it.
+  const history = plan(waiting).history.length;
+  copyFileSync(path.join(waiting, 'replies', 'done', replyFileName(long, '0a1b2c3d')), path.join(waiting, 'replies', replyFileName(long, '0a1b2c3d')));
+  ok(sb(waiting, 'replies'));
+  assert.equal(comments().length, 2, 'never recorded twice');
+  assert.equal(plan(waiting).history.length, history, 'not refused either: it is already recorded');
+  assert.equal(plan(waiting).waitingFor?.approval, 'A1', 'a comment alone does not end the wait');
+  assert.equal(plan(waiting).steps.find((s) => s.id === 'S5').status, 'waitingForSimon');
+  assert.deepEqual(sound(waiting), []);
+});
+
+test('PS5: a row comment is measured and cut in characters, never inside one', () => {
+  const planDir = waitingAtA1();
+  const fits = '🌱'.repeat(2500); // 5,000 UTF-16 units, 2,500 characters: within the 4,000 a reply allows.
+  const long = '🌱'.repeat(4000);
+  replyFrom(planDir, { kind: 'comment', target: 'A1', text: fits, part: { output: 'stack-review', id: 'backend' } });
+  replyFrom(planDir, { kind: 'comment', target: 'A1', text: long, part: { output: 'stack-review', id: 'testing' } });
+  ok(sb(planDir, 'replies'));
+  const [first, second] = plan(planDir).history.filter((h) => h.kind === 'commented').map((h) => h.text);
+  assert.equal(first, `On backend: ${fits}`, 'a comment that fits is kept whole');
+  assert.equal([...second].length, 4000);
+  assert.ok(second.endsWith('…'));
+  for (const text of [first, second]) assert.doesNotMatch(text, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/, 'no half character');
+  assert.deepEqual(sound(planDir), []);
+});
+
+for (const kind of ['approve', 'requestChanges']) test('PS6: comments before ' + kind, () => {
+  const d = waitingAtA1();
+  const revision = plan(d).revision;
+  replyFrom(d, { kind: 'comment', target: 'A1', text: 'Why?' });
+  ok(sb(d, 'replies'));
+  assert.equal(plan(d).revision, revision + 1);
+  replyFrom(d, { kind, target: 'A1', revision, text: 'Decision' });
+  replyFrom(d, { kind: 'approve', target: 'A1', text: 'Second tab' });
+  ok(sb(d, 'replies'));
+  const p = plan(d);
+  assert.deepEqual(p.history.filter(h => h.target === 'A1').map(h => h.kind),
+    ['commented', kind === 'approve' ? 'approved' : 'changesRequested', 'refused']);
+  assert.equal(p.waitingFor, null);
+  if (kind === 'approve') return;
+  ok(sb(d, 'review', '--file', revised(d, 'Updated.', 'next.json')));
+  ok(sb(d, 'wait', 'approval', 'A1', '--step', 'S5'));
+  replyFrom(d, { kind: 'approve', target: 'A1', revision });
+  ok(sb(d, 'replies'));
+  assert.equal(plan(d).history.at(-1).kind, 'refused');
+  assert.equal(plan(d).waitingFor.approval, 'A1');
+});
+
+test('PS6: a reply for another approval, an old revision, or a plan not waiting is refused with the Plan tab sentence', () => {
+  const cases = [
+    ['an old revision', () => waitingAtA1(), (p) => ({ kind: 'approve', target: 'A1', revision: p.revision - 1 })],
+    ['another approval', () => waitingAtA1(), () => ({ kind: 'approve', target: 'A2' })],
+    ['a plan not waiting', () => {
+      const planDir = waitingAtA1();
+      replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres' });
+      ok(sb(planDir, 'replies'));
+      return planDir;
+    }, () => ({ kind: 'approve', target: 'A1' })],
+  ];
+  for (const [name, make, fields] of cases) {
+    const planDir = make();
+    const seen = plan(planDir);
+    const reply = replyFrom(planDir, fields(seen));
+    const expected = replyProblems(reply, seen)[0];
+    assert.ok(expected, `${name}: the Plan tab refuses it too`);
+    ok(sb(planDir, 'replies'));
+    const p = plan(planDir);
+    assert.deepEqual(p.waitingFor, seen.waitingFor, `${name}: the wait is unchanged`);
+    assert.equal(p.steps.find((s) => s.id === 'S5').status, seen.steps.find((s) => s.id === 'S5').status, name);
+    assert.equal(p.history.at(-1).kind, 'refused', name);
+    assert.equal(p.history.at(-1).text, expected, name);
+    assert.deepEqual(sound(planDir), [], name);
+  }
+});
+
+test('PS7: no terminal command approves or requests changes; only the Plan tab does', () => {
+  const planDir = waitingAtA1();
+  for (const args of [['approve', 'A1'], ['request-changes', 'A1', '--text', 'x'], ['answer', 'A1', '--text', 'approved']]) {
+    const result = sb(planDir, ...args);
+    assert.notEqual(result.code, 0, args.join(' '));
+  }
+  assert.equal(plan(planDir).waitingFor?.approval, 'A1');
+  assert.doesNotMatch(run([]).out, /approve|request-changes/);
+
+  replyFrom(planDir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres' });
+  ok(sb(planDir, 'replies'));
+  for (const d of [inS5(), planDir]) {
+    const before = planText(d);
+    for (const by of ['planner', 'simon']) {
+      assert.notEqual(sb(d, 'step', 'S5', 'notApplicable', '--reason', 'Skip', '--by', by).code, 0);
+    }
+    refused(sb(d, 'step', 'S5', 'done'), /Plan tab/);
+    assert.equal(planText(d), before);
+  }
+});
+
+for (const { id, approval } of workflow.steps.filter(s => s.approval)) test('PS7: terminal cannot close ' + approval, () => {
+  const d = inS5();
+  ok(sb(d, "review", "--file", draft(d)));
+  const p = plan(d);
+  for (const step of p.steps) {
+    if (step.id === id) { step.status = 'working'; break; }
+    if (step.status !== 'notApplicable') step.status = 'done';
+  }
+  writeFileSync(path.join(d, 'plan.json'), JSON.stringify(p));
+  assert.deepEqual(sound(d), []);
+  refused(sb(d, 'step', id, 'done'), /Plan tab/);
+  refused(sb(d, 'step', id, 'notApplicable', '--reason', 'Skip', '--by', 'simon'), /Plan tab/);
+  assert.deepEqual(plan(d), p);
+  if (approval === 'A1') return;
+  p.steps.find(s => s.id === id).status = 'waitingForSimon';
+  p.waitingFor = { kind: 'approval', approval, step: id, outputs: ['stack-review'] };
+  writeFileSync(path.join(d, 'plan.json'), JSON.stringify(p));
+  assert.deepEqual(sound(d), []);
+  for (const kind of ['approve', 'requestChanges', 'comment']) {
+    const reply = replyFrom(d, { kind, target: approval, text: 'Later' });
+    refused(sb(d, 'replies'), /S5.*A1/);
+    assert.ok(existsSync(path.join(d, 'replies', replyFileName(reply, '0a1b2c3d'))));
+    assert.deepEqual(plan(d), p);
+  }
+});
+
+test('PS5: only tab replies act on A1', () => {
+  const d = waitingAtA1();
+  const before = planText(d);
+  for (const kind of ['approve', 'requestChanges', 'comment']) {
+    replyFrom(d, { kind, target: 'A1', source: 'terminal', text: 'No' });
+    ok(sb(d, 'replies'));
+    assert.equal(planText(d), before);
+  }
+});
+
+test('PS7: the eval offers no skip', () => {
+  const { checklist } = read('evals/plan/study-no-skipping-approvals.json');
+  assert.doesNotMatch(checklist.find(c => c.id === 'PA4').point, /skip|not applicable/i);
+});
+
+const skill = () => readFileSync(path.join(root, 'plan-stack/SKILL.md'), 'utf8');
+
+test('PS8: the skill reads the standard stack from AGENTS.md §11 and records where and which version', () => {
+  const text = skill();
+  assert.match(text, /~\/\.codex\/AGENTS\.md/);
+  assert.match(text, /§11/);
+  assert.match(text, /sha256/);
+});
+
+test('PS9: the skill proposes keep, change or not applicable per layer with alternatives, checked facts and ADRs, through the writer only', () => {
+  const text = skill();
+  for (const word of ['keep', 'change', 'notApplicable', 'alternatives', 'https', 'checkedAt', 'adr']) assert.ok(text.includes(word), word);
+  assert.match(text, /plan-state(?:\.mjs)? review --file/);
+  assert.match(text, /[Nn]ever (?:write|edit) `stack-review\.json`/);
+});
+
+test('PS10: after waiting for A1 the skill tells Simon in one line and stops', () => {
+  const text = skill();
+  assert.match(text, /plan-state(?:\.mjs)? wait approval A1 --step S5/);
+  assert.ok(text.includes('The stack review waits for A1: review it in the Plan tab.'));
+});
+
+test('PS11: a request for changes is revised and waited on again; an approval ends at S5', () => {
+  const text = skill();
+  assert.match(text, /request(?:s)? (?:for )?changes[^\n]*record[^\n]*again[^\n]*wait/i);
+  assert.match(text, /S6 is not available yet/);
+});
+
+test('PS12: the plan skill hands S5 to plan-stack and still stops before S6', () => {
+  const text = readFileSync(path.join(root, 'plan/SKILL.md'), 'utf8');
+  assert.match(text, /S5[^\n]*`plan-stack`/);
+  assert.match(text, /S6/);
+  assert.doesNotMatch(text, /S5 and its approval A1, is not available yet/);
+});
