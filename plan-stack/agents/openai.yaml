@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Stack"
+  short_description: "Run S5 of a Switchboard plan: the stack review and Simon's approval A1 in the Plan tab."
+  default_prompt: "Use this skill to draft a plan's stack review, record it and wait for Simon's approval A1 in the Plan tab."
