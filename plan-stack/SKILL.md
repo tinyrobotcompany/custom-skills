@@ -1,6 +1,6 @@
 ---
 name: plan-stack
-description: "Run step S5 of a Switchboard plan: draft the stack review (each of the nine layers kept, changed or not applicable, with alternatives, facts checked to be current and the ADR a change needs), record it through the plan writer, plan-state.mjs, wait for Simon's approval A1 in the Plan tab, and revise it when he asks for changes. Use when the plan skill reaches S5, or when the message is \"Simon replied in the Plan tab. Read the plan state file.\" while the plan is in S5."
+description: "Record the nine-layer Switchboard stack review through plan-state.mjs, wait for A1 in the Plan tab and revise on request. Use when the plan skill reaches S5, or when the message is \"Simon replied in the Plan tab. Read the plan state file.\" while the plan is in S5."
 metadata:
   category: engineering-practice
   subdomain: planning
@@ -8,8 +8,7 @@ metadata:
 
 # Plan Stack
 
-Step S5 of the standard planning workflow (Switchboard Plan PRD TCH-01 to TCH-07, rules PS1 to PS13 in
-`docs/rules/PS-plan-stack.md`): the stack review and its approval, A1. The `plan` skill hands S5 to this one.
+S5 stack review and A1 approval (TCH-01 to TCH-07, `docs/rules/PS-plan-stack.md`).
 
 ## Ground rules
 
@@ -42,7 +41,7 @@ Step S5 of the standard planning workflow (Switchboard Plan PRD TCH-01 to TCH-07
    - Its `reason`, and for `keep` or `change` at least one of its `alternatives`, each with `for` and `against`.
 4. **Facts checked to be current (TCH-04).** For every `keep` or `change` layer, check at least one fact that decides
    it (a version, a price, a support date, a deprecation) on the web today, and record it in `facts` with its `layer`,
-   the `fact`, its `source` (an `https` URL whose shown host is the host it opens) and `checkedAt` (today,
+   the `fact`, its `source` (an `https` URL whose shown host is the host it opens) and `checkedAt` (today in UTC,
    `YYYY-MM-DD`). Never a fact from memory.
 5. **Changes to the standard (TCH-06).** If a layer shows the standard itself should change for every project, add it
    to `standardChanges` with its `layer` and the `proposal`.

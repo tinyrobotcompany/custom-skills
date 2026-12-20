@@ -471,6 +471,8 @@ function review(planDir, plan, o, now) {
   const problems = stackReviewProblems(reviewed, { ...plan, outputs: [...plan.outputs.filter((x) => x.id !== REVIEW.id), output] }, output);
   if (problems.length) refuse(...problems);
   expect(planDir, 'folder');
+  const today = now.toISOString().slice(0, 10);
+  if (reviewed.facts.some(f => f.checkedAt !== today)) refuse(`checkedAt must be ${today} (UTC). Recheck the facts.`);
   const written = `${JSON.stringify(reviewed, null, 2)}\n`;
   if (Buffer.byteLength(written) > LIMITS.outputFile) refuse(tooLarge);
   // The file first, then the revision that names it (PS2); the plan rules need the file there when the plan is saved.

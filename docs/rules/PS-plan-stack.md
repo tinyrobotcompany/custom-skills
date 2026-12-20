@@ -32,7 +32,7 @@ S5 covers stack review and Plan tab approval A1 (Switchboard #205, #208, #211, #
 
 - PS8 It reads the standard stack from `~/.codex/AGENTS.md` §11 and records the file, section, date and `sha256` it read.
 - PS9 For each of the nine layers it proposes `keep`, `change` or `notApplicable` from the S3 and S4 answers, with at
-  least one alternative (for and against), the facts it checked to be current (an `https` source and the date), and the
+  least one alternative (for and against), facts checked today (UTC, enforced on recording) with an `https` source, and the
   ADR to write in S7 for a change. It never writes `plan.json` or `stack-review.json` itself, only through `plan-state`.
 - PS10 After `wait approval A1` it says in one line "The stack review waits for A1: review it in the Plan tab." and stops.
 - PS11 On a request for changes it reads Simon's text and comments, revises the review, records it again and waits again.

@@ -20,8 +20,8 @@ mkdirSync(path.join(root, '.artifacts'), { recursive: true });
 const scratch = mkdtempSync(path.join(root, '.artifacts', 'plan-stack-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-let clock = Date.parse('2026-12-17T10:00:00Z');
-const now = () => new Date((clock += 60_000));
+let clock = Date.parse('2026-12-14T11:00:00Z');
+const now = () => new Date((clock += 1000));
 let count = 0;
 const sb = (planDir, ...args) => run([...args, '--plan', planDir], { now, stateDir: path.dirname(path.dirname(planDir)) });
 const plan = (planDir) => JSON.parse(readFileSync(path.join(planDir, 'plan.json'), 'utf8'));
@@ -115,6 +115,12 @@ test('PS1: a review that fails the schema, the rules, its size or is a link is r
     [draft(planDir, (r) => ({ ...r, planId: 'another-plan' }), 'rules.json'), /another-plan/],
     [draft(planDir, (r) => ({ ...r, layers: r.layers.map((l, i) => (i === 0 ? { ...l, basedOn: ['Q-99'] } : l)) }), 'question.json'), /Q-99/],
   ];
+  for (const date of ['2026-12-13', '2026-12-15']) {
+    cases.push([draft(planDir, r => {
+      r.facts.at(-1).checkedAt = date;
+      return r;
+    }, date + '.json'), /checkedAt.*2026-12-14/]); // PS9
+  }
   const big = path.join(path.dirname(path.dirname(planDir)), 'big.json');
   writeFileSync(big, ' '.repeat(1024 * 1024 + 1));
   cases.push([big, /the stack review is larger than 1 MiB/]);
