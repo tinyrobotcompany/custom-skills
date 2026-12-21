@@ -1,0 +1,41 @@
+{
+  "task": "Draft one S5 change row as JSON. The standard is Azure Functions. Q-13 says the game runs offline on the user’s Mac until online play launches. Propose a local ASP.NET Core API. Include one alternative.",
+  "checklist": [
+    {
+      "id": "PSR1",
+      "point": "Names Azure Functions in standard and gives only a local ASP.NET Core API in one plain sentence in choice.",
+      "authority": "Owner feedback 10 (2026-12-21), AGENTS.md §11 and https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/stack-review.schema.json",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PSR2",
+      "point": "Starts reason with the practical change for the reader.",
+      "authority": "Owner feedback 10 (2026-12-21), AGENTS.md §11 and https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/stack-review.schema.json",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PSR3",
+      "point": "Explains why the change fits the answers and when to return to the standard.",
+      "authority": "Owner feedback 10 (2026-12-21), AGENTS.md §11 and https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/stack-review.schema.json",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PSR4",
+      "point": "Puts Q-13 in basedOn only, without IDs in the explanation.",
+      "authority": "Owner feedback 10 (2026-12-21), AGENTS.md §11 and https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/stack-review.schema.json",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PSR5",
+      "point": "Uses a descriptive ADR title without an ADR prefix.",
+      "authority": "Owner feedback 10 (2026-12-21), AGENTS.md §11 and https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/stack-review.schema.json",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PSR6",
+      "point": "Provides an alternative with one short sentence for it and one against it.",
+      "authority": "Owner feedback 10 (2026-12-21), AGENTS.md §11 and https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/contracts/stack-review.schema.json",
+      "coveredBySkill": false
+    }
+  ]
+}
