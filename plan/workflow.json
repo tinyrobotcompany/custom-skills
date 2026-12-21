@@ -1,7 +1,7 @@
 {
   "$schema": "./workflow.schema.json",
   "name": "standard",
-  "version": 2,
+  "version": 3,
   "steps": [
     {
       "id": "S1",
@@ -116,37 +116,37 @@
     {
       "id": "A1",
       "step": "S5",
-      "what": "Simon approves the stack"
+      "what": "Review the tech stack in the Plan tab and approve it or ask for changes"
     },
     {
       "id": "A2",
       "step": "S6",
-      "what": "Simon approves the PRD"
+      "what": "Review the PRD in the Plan tab and approve it or ask for changes"
     },
     {
       "id": "A3",
       "step": "S7",
-      "what": "Simon merges the PR"
+      "what": "Merge the PR on GitHub"
     },
     {
       "id": "A4",
       "step": "S8",
-      "what": "Simon merges the PR"
+      "what": "Merge the PR on GitHub"
     },
     {
       "id": "A5",
       "step": "S9",
-      "what": "Simon approves the backlog"
+      "what": "Review the backlog in the Plan tab and approve it or ask for changes"
     },
     {
       "id": "A6",
       "step": "S11",
-      "what": "Simon starts each agent and merges each PR"
+      "what": "Start each agent in Switchboard and merge each PR on GitHub"
     },
     {
       "id": "A7",
       "step": "S12",
-      "what": "Simon approves each change"
+      "what": "Review each change in the Plan tab and approve it or ask for changes"
     }
   ],
   "questions": [

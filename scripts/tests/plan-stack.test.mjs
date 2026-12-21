@@ -551,3 +551,26 @@ test('PS12: the plan skill hands S5 to plan-stack and still stops before S6', ()
   assert.match(text, /S6/);
   assert.doesNotMatch(text, /S5 and its approval A1, is not available yet/);
 });
+
+test('PTC13 requesting changes publishes S5 working and announces revision before doing it', () => {
+  const dir = waitingAtA1();
+  replyFrom(dir, { kind: 'requestChanges', target: 'A1', text: 'Use Postgres' });
+  const result = ok(sb(dir, 'replies'));
+  assert.equal(plan(dir).steps.find(s => s.id === 'S5').status, 'working');
+  assert.equal(plan(dir).waitingFor, null);
+  assert.match(result.out, /Next: .*revis.*stack review.*A1/i);
+  assert.doesNotMatch(ok(sb(dir, 'replies')).out, /Next:/);
+});
+
+test('PTC13 A1 announces the PRD milestone once, with S5 completed in the same write', () => {
+  const dir = waitingAtA1();
+  const before = plan(dir).revision;
+  replyFrom(dir, {kind:'approve', target:'A1'});
+  const output = ok(sb(dir, 'replies')).out;
+  assert.equal(plan(dir).revision, before + 1);
+  assert.equal(plan(dir).steps.find(s => s.id === 'S5').status, 'done');
+  assert.equal(plan(dir).history.filter(h => h.kind === 'stepDone' && h.target === 'S5').length, 1);
+  assert.equal(plan(dir).waitingFor, null);
+  assert.match(output, /Next: .*S6/);
+  assert.doesNotMatch(ok(sb(dir, 'replies')).out, /Next:/);
+});

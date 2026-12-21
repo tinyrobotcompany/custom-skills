@@ -583,6 +583,7 @@ function replies(planDir, plan) {
     else readable.push({ name, reply });
   }
   readable.sort((a, b) => moment(a.reply.at) - moment(b.reply.at) || a.name.localeCompare(b.name));
+  const accepted = [];
   let changed = false;
   for (const { reply } of readable) {
     if (plan.history.some((h) => alreadyRecorded(h, reply))) { report.push(`${reply.target}: already recorded`); continue; }
@@ -594,10 +595,28 @@ function replies(planDir, plan) {
       report.push(`${reply.target}: refused, ${problems[0]}`);
     } else {
       apply(plan, reply);
+      accepted.push(reply);
       report.push(`${reply.target}: ${HISTORY[reply.kind]}`);
     }
   }
+  const next = nextAction(plan, accepted, asSeen.waitingFor);
+  if (next) report.push(next);
   return { report, names: [...unreadable, ...readable.map((r) => r.name)], changed };
+}
+
+/** Summarise accepted replies only. A successful save precedes printing this line. */
+function nextAction(plan, accepted, wait) {
+  const has = kind => accepted.some(reply => reply.kind === kind);
+  if (has('approve')) return 'You approved the tech stack. Next: writing the PRD (S6) is not available yet.';
+  if (has('requestChanges')) return 'You asked for changes. Next: revising the stack review for A1.';
+  if (has('followUpsDone')) return 'No more questions. Next: writing the stack review.';
+  if (has('moreFollowUps')) return 'Next: preparing another follow-up question for the Plan tab.';
+  if (!accepted.length || wait?.kind !== 'answers') return null;
+  const count = accepted.length;
+  const left = plan.questions.filter(q => q.step === wait.step && (q.status === 'open' || (wait.step === 'S3' && q.status === 'later'))).length;
+  const next = left ? left + ' ' + (left === 1 ? 'question remains' : 'questions remain') + ' in the Plan tab'
+    : wait.step === 'S3' ? 'checking which follow-up questions are needed' : 'checking whether the follow-up questions are complete';
+  return 'Read ' + count + (count === 1 ? ' answer' : ' answers') + '. Next: ' + next + '.';
 }
 
 /** A reply in replies/, or null if it is too large, not JSON or not a reply. */

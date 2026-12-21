@@ -207,3 +207,7 @@ for (const [step, rule] of [
 ]) {
   test(`plan-intake ${step}: ${rule.source}`, () => assert.match(section(step), rule));
 }
+
+test('PTC12 intake relays the accepted count and next action once', () => {
+  assert.match(readFileSync('plan-intake/SKILL.md', 'utf8'), /one-line summary.*accepted.*next action/i);
+});

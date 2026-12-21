@@ -353,7 +353,7 @@ test('later commands refuse a workflow copy, or its folder, that is a link or to
   copyFileSync(copy, elsewhere);
   rmSync(copy);
   symlinkSync(elsewhere, copy);
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json is a link/);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-3.json is a link/);
   rmSync(copy);
   writeFileSync(copy, readFileSync(elsewhere, 'utf8') + ' '.repeat(256 * 1024));
   refused(sb(planDir, 'ask', 'Q-01'), /is over 262144 bytes/);
@@ -370,7 +370,7 @@ test('later commands refuse a workflow copy edited out of shape', () => {
   const planDir = inS3();
   const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
   writeFileSync(copy, JSON.stringify({ ...workflow, steps: 'none' }));
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json does not match the workflow schema.*\/steps: must be array/s);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-3.json does not match the workflow schema.*\/steps: must be array/s);
 });
 
 test('text that is not JSON in plan.json or the workflow copy is refused, not a crash', () => {
@@ -381,7 +381,7 @@ test('text that is not JSON in plan.json or the workflow copy is refused, not a 
   refused(sb(planDir, 'ask', 'Q-01'), /plan.json could not be read as JSON/);
   writeFileSync(file, good);
   writeFileSync(path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`), '{ half');
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json could not be read as JSON/);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-3.json could not be read as JSON/);
 });
 
 test('start refuses a workflow copy that is a link, even to the same content, and writes no plan', () => {
@@ -390,7 +390,7 @@ test('start refuses a workflow copy that is a link, even to the same content, an
   const elsewhere = path.join(scratch, `same-${count}.json`);
   copyFileSync(path.join(root, 'plan/workflow.json'), elsewhere);
   symlinkSync(elsewhere, path.join(plans, '_workflows', `${workflow.name}-${workflow.version}.json`));
-  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /standard-2.json is a link/);
+  refused(sb(path.join(plans, 'p'), 'start', '--idea', 'x', '--repo-path', '-', '--repo-name', '-', '--new', '--agent', 'claudeCode', '--terminal', '-'), /standard-3.json is a link/);
   assert.equal(existsSync(path.join(plans, 'p')), false);
 });
 
@@ -421,7 +421,7 @@ test('a file where a folder belongs, or a folder where a file belongs, is refuse
   const copy = path.join(path.dirname(planDir), '_workflows', `${workflow.name}-${workflow.version}.json`);
   rmSync(copy);
   mkdirSync(copy);
-  refused(sb(planDir, 'ask', 'Q-01'), /standard-2.json is not a file/);
+  refused(sb(planDir, 'ask', 'Q-01'), /standard-3.json is not a file/);
 });
 
 test('the plan folder must be in the plans folder of Switchboard\'s own state folder, by real path', () => {
@@ -803,5 +803,41 @@ test('each step records what its exit needs: S1 the idea restated, S2 the scan n
   for (const [args, reason] of cases) {
     if (reason) refused(sb(planDir, ...args), reason);
     else ok(sb(planDir, ...args));
+  }
+});
+
+test('PTC12 one count and next action for a batch, excluding refused replies and repeat reads', () => {
+  const dir = inS3('clarity');
+  for (const id of ['Q-01', 'Q-02', 'Q-03']) ok(sb(dir, 'ask', id));
+  ok(sb(dir, 'wait', 'answers', '--step', 'S3'));
+  for (const target of ['Q-01','Q-02']) replyFrom(dir, { kind: 'answer', target, text: 'Web' });
+  replyFrom(dir, {kind: 'answer', target: 'Q-03', text: 'old', revision: plan(dir).revision - 1});
+  const lines = ok(sb(dir, 'replies')).out.split('\n').filter(line => /Next:/i.test(line));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /Read 2 answers\. Next: .*1 .*question.*Plan tab/i);
+  assert.doesNotMatch(ok(sb(dir, 'replies')).out, /Read .*answer/);
+});
+
+test('PTC12 complete base round, one follow-up and confirmation each name their actual next action', () => {
+  const dir = inS3('next-action');
+  for (const q of workflow.questions) ok(sb(dir, 'ask', q.id));
+  ok(sb(dir, 'wait', 'answers', '--step', 'S3'));
+  for (const q of workflow.questions) replyFrom(dir, {kind: 'answer', target: q.id, text: 'Web'});
+  const base = ok(sb(dir, 'replies')).out;
+  ok(sb(dir, 'step', 'S3', 'done'));
+  ok(sb(dir, 'step', 'S4', 'working'));
+  ok(sb(dir, 'ask', 'F-01', '--text', 'Which plants?'));
+  ok(sb(dir, 'wait', 'answers', '--step', 'S4'));
+  replyFrom(dir, {kind: 'answer', target: 'F-01', text: 'All'});
+  const follow = ok(sb(dir, 'replies')).out;
+  ok(sb(dir, 'wait', 'followUpsDone'));
+  replyFrom(dir, {kind: 'followUpsDone', target: 'S4'});
+  const done = ok(sb(dir, 'replies')).out;
+  assert.match(base, new RegExp('Read ' + workflow.questions.length + ' answers[.] Next: .*follow-up', 'i'));
+  assert.match(follow, /Read 1 answer\. Next: .*follow-up/i);
+  assert.match(done, /Next: .*stack review/i);
+  for (const output of [base,follow,done]) {
+    assert.equal(output.split('\n').filter(line => /Next:/.test(line)).length, 1);
+    assert.doesNotMatch(output, /(?:answer|approve|reply|type).*?(?:terminal|here)/i);
   }
 });
