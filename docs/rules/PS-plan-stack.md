@@ -43,3 +43,9 @@ S5 covers stack review and Plan tab approval A1 (Switchboard #205, #208, #211, #
 
 - PS13 `plan/contracts` gets `stack-review.schema.json` and the current `plan-contracts.mjs` and `json-schema-lite.mjs`,
   copied from Switchboard `main` and recorded in `SOURCE.json` with their `sha256`; a test fails when a copy differs.
+
+## Change wording (feedback 10)
+
+- PSR4 Each change names only the proposal in choice. Start the reason with what changes for the
+  reader, then explain why and when to switch back. Put question IDs only in basedOn. Use a title
+  without an ADR prefix and one short sentence each for and against every alternative.

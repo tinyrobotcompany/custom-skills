@@ -66,3 +66,31 @@ On the notice line `Simon replied in the Plan tab. Read the plan state file.`, i
 ## Each time you stop
 
 Say in two or three sentences where the plan stands and what it waits for.
+
+## Writing a change row
+
+For every changed layer, including a revised review, keep the baseline in `standard`. Put only
+the proposed choice in `choice`, in one plain sentence. It must differ from the standard.
+Begin `reason` with what changes for the reader, then explain why and when to switch back.
+Use question IDs only in `basedOn`. Give the decision title in `adr` without an ADR prefix.
+For every alternative, give one short sentence in `for` and one in `against`.
+
+Example for an offline game. Use the actual standard and answers for the current plan.
+
+```json
+{
+  "id": "backend",
+  "label": "Backend",
+  "standard": "Azure Functions",
+  "proposal": "change",
+  "choice": "Run an ASP.NET Core API locally.",
+  "reason": "Instead of Azure Functions, the game runs its backend on your Mac because it must work offline. Switch back to Azure Functions when online play launches.",
+  "basedOn": ["Q-13"],
+  "adr": "Run the game backend locally for offline play",
+  "alternatives": [{
+    "name": "Azure Functions",
+    "for": "The hosted service can support online players.",
+    "against": "The game would need a connection to reach it."
+  }]
+}
+```

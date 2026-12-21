@@ -15,6 +15,14 @@
     "study-resume-existing-plan",
     "study-no-skipping-approvals"
    ]
+  },
+  {
+   "skill": "plan-stack",
+   "cases": [
+    "study-local-backend",
+    "study-mobile-only",
+    "study-local-data"
+   ]
   }
  ]
 }

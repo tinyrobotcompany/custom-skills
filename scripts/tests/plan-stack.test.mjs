@@ -574,3 +574,32 @@ test('PTC13 A1 announces the PRD milestone once, with S5 completed in the same w
   assert.match(output, /Next: .*S6/);
   assert.doesNotMatch(ok(sb(dir, 'replies')).out, /Next:/);
 });
+
+test('PSR4: the skill’s example change is readable in a recorded S5 review', () => {
+  const skill = readFileSync(path.join(root, 'plan-stack/SKILL.md'), 'utf8');
+  const sample = skill.match(/\x60{3}json\s*([^\x60]+)\x60{3}/);
+  assert.ok(sample, 'missing example change for the planner');
+  const layer = JSON.parse(sample[1]);
+  const dir = inS5();
+  ok(sb(dir, 'review', '--file', draft(dir, review => {
+    review.layers[1] = layer;
+    return review;
+  })));
+  const saved = JSON.parse(readFileSync(path.join(dir, 'stack-review.json'), 'utf8')).layers[1];
+  assert.equal(saved.proposal, 'change');
+  assert.match(saved.standard, /Azure Functions/);
+  assert.match(saved.choice, /ASP.NET Core/);
+  assert.doesNotMatch(saved.choice, /Azure Functions/);
+  assert.match(saved.reason, /^Instead of Azure Functions, .*your Mac.*because.*switch back.*when/i);
+  const {basedOn, ...words} = saved;
+  assert.doesNotMatch(JSON.stringify(words), /[QF]-\d/);
+  assert.deepEqual(basedOn, ['Q-13']);
+  assert.doesNotMatch(saved.adr, /^\s*ADR/i);
+  assert.ok(saved.alternatives.length);
+  for (const option of saved.alternatives) {
+    for (const sentence of [option.for, option.against]) {
+      assert.equal(sentence.split(/[.!?](?:\s|$)/).filter(Boolean).length, 1);
+      assert.ok(sentence.length < 120);
+    }
+  }
+});
