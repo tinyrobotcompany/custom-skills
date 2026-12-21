@@ -37,6 +37,8 @@ steps to this one; this skill can also run on its own.
 
 - **The notice line.** When the message is exactly `Simon replied in the Plan tab. Read the plan state file.`,
   run `plan-state replies` first, then read `plan.json` again and continue from there.
+  Relay the writer’s one-line summary once, with the accepted count and next action. Give the actual number
+  if you have already chosen the follow-ups. Never ask for replies in the terminal.
 - **Typed in the terminal anyway.** Simon answers in the Plan tab; never ask him to type here. A plan started by hand
   is the one exception, in S1 only: before the plan exists there is no Plan tab, so take its idea, repository and plan id
   here. The Plan tab rule wins over an older recorded copy: where a plan's recorded copy (workflow version 1) says to

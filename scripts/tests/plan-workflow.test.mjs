@@ -6,9 +6,9 @@ const workflow = JSON.parse(readFileSync('plan/workflow.json', 'utf8'));
 const schema = JSON.parse(readFileSync('plan/workflow.schema.json', 'utf8'));
 const groups = schema.properties.questions.items.properties.group.enum;
 
-test('the workflow is version 2 of the standard workflow', () => {
+test('PTC11 the workflow is version 3 of the standard workflow', () => {
   assert.equal(workflow.name, 'standard');
-  assert.equal(workflow.version, 2); // 2: S3 answers in the Plan tab (Simon, 2026-12-16); a changed text needs a new version.
+  assert.equal(workflow.version, 3);
 });
 
 test('it has exactly the top-level fields its schema allows', () => {
@@ -66,4 +66,14 @@ test('no workflow step asks Simon to confirm an answer outside the Plan tab', ()
   const s3 = workflow.steps.find((step) => step.id === 'S3');
   assert.doesNotMatch(s3.does, /asks Simon to confirm/);
   assert.match(s3.does, /Plan tab/);
+});
+
+test('PTC11 each instruction names the action and where, directly to the reader', () => {
+  const actions = [/^review.*tech stack.*approve.*changes/i, /^review.*PRD.*approve.*changes/i,
+    /^merge/i, /^merge/i, /^review.*backlog/i, /start.*agent.*merge/i, /^review.*change/i];
+  for (const [i, {what}] of workflow.approvals.entries()) {
+    assert.doesNotMatch(what, /Simon|the owner|the user/i);
+    assert.match(what, actions[i]);
+    assert.match(what, [2,3,5].includes(i) ? /GitHub/ : /Plan tab/);
+  }
 });
