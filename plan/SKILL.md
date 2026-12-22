@@ -1,6 +1,6 @@
 ---
 name: plan
-description: "Run Switchboard's planning workflow for an idea, in order, from the plan's recorded workflow copy: hand each step to the skill for it, keep the plan state current through its writer script, plan-state.mjs,, and stop whenever the plan waits for Simon or reaches an approval point. This version covers S1 to S4 through plan-intake and S5 through plan-stack. Use when Simon asks to plan a project, to continue a plan, or when the message is \"Simon replied in the Plan tab. Read the plan state file.\""
+description: "Run Switchboard's planning workflow for an idea, in order, from the plan's recorded workflow copy: hand each step to the skill for it, keep the plan state current through its writer script, plan-state.mjs,, and stop whenever the plan waits for Simon or reaches an approval point. This version covers S1 to S4 through plan-intake and S5 through plan-stack and S6 through plan-prd. Use when Simon asks to plan a project, to continue a plan, or when the message is \"Simon replied in the Plan tab. Read the plan state file.\""
 metadata:
   category: engineering-practice
   subdomain: planning
@@ -13,8 +13,7 @@ Runs the standard planning workflow (Switchboard Plan PRD, SKL-09) in order and 
 point. The workflow, its steps, approval points and base questions are defined once in this folder's
 `workflow.json`; see [README.md](README.md).
 
-**This version covers S1 to S5.** The skills for S6 onwards come later. Once Simon approves A1, stop and
-say that the next step, S6, is not available yet. Never draft a PRD or anything else from a later step yourself.
+**This version covers S1 to S6.** On A2 approval stop. Never start S7.
 
 ## Rules
 
@@ -54,4 +53,4 @@ say that the next step, S6, is not available yet. Never draft a PRD or anything 
    `plan-state followups-done` or `plan-state more-follow-ups` as `plan-intake` describes, but never ask for one there.
 3. **S1 to S4:** load and follow the `plan-intake` skill.
 4. **S5 and its approval A1:** load and follow the `plan-stack` skill.
-5. **S6 onwards:** stop, as above.
+5. **S6 and its approval A2:** after A1, load and follow `plan-prd`. Stop after A2.

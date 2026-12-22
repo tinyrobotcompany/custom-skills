@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan PRD"
+  short_description: "Draft and revise the product requirements document for Switchboard approval A2."
+  default_prompt: "Continue the approved plan through S6, present the PRD in the Plan tab and stop after approval."

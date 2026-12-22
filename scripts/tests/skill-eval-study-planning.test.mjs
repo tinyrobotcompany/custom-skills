@@ -8,6 +8,7 @@ test('planning enrolment retains its complete intended skill set',()=>{
  assert.deepEqual(manifest.entries.map(entry=>entry.skill).sort(),[
   "plan",
   "plan-intake",
+  "plan-prd",
   "plan-stack"
 ]);
 });

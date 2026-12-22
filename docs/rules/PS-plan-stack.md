@@ -36,8 +36,8 @@ S5 covers stack review and Plan tab approval A1 (Switchboard #205, #208, #211, #
   ADR to write in S7 for a change. It never writes `plan.json` or `stack-review.json` itself, only through `plan-state`.
 - PS10 After `wait approval A1` it says in one line "The stack review waits for A1: review it in the Plan tab." and stops.
 - PS11 On a request for changes it reads Simon's text and comments, revises the review, records it again and waits again.
-  On an approval it says S5 is done and stops: S6 is not available yet.
-- PS12 The `plan` skill hands S5 to `plan-stack`; it still stops before S6.
+  On an approval it says S5 is done and hands S6 to `plan-prd`.
+- PS12 The `plan` skill hands S5 to `plan-stack`; it hands S6 to `plan-prd` after A1.
 
 ## Contracts
 

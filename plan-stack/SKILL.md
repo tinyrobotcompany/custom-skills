@@ -56,7 +56,7 @@ S5 stack review and A1 approval (TCH-01 to TCH-07, `docs/rules/PS-plan-stack.md`
 On the notice line `Simon replied in the Plan tab. Read the plan state file.`, immediately run `plan-state replies` before drafting or revising anything, then read
 `plan.json` again:
 
-- **Approved** (S5 is done): report the writer’s one-line summary once and stop. S6 is not available yet.
+- **Approved** (S5 is done): report the writer’s one-line summary once and continue with `plan-prd` for S6.
 - **A request for changes** (the wait has ended, S5 is working): give the writer’s one-line update before revising. Then read his text and every comment since the review
   was recorded (a row's comment starts "On <row id>:"; the whole comment is in `replies/done/`). Then:
   on a request for changes, revise the draft, record it again with `plan-state review --file` and wait for A1 again; stop.

@@ -496,7 +496,7 @@ for (const { id, approval } of workflow.steps.filter(s => s.approval)) test('PS7
   assert.deepEqual(sound(d), []);
   for (const kind of ['approve', 'requestChanges', 'comment']) {
     const reply = replyFrom(d, { kind, target: approval, text: 'Later' });
-    refused(sb(d, 'replies'), /S5.*A1/);
+    refused(sb(d, 'replies'), approval === 'A2' ? /PRD/ : /S5.*A1/);
     assert.ok(existsSync(path.join(d, 'replies', replyFileName(reply, '0a1b2c3d'))));
     assert.deepEqual(plan(d), p);
   }
@@ -542,13 +542,13 @@ test('PS10: after waiting for A1 the skill tells Simon in one line and stops', (
 test('PS11: a request for changes is revised and waited on again; an approval ends at S5', () => {
   const text = skill();
   assert.match(text, /request(?:s)? (?:for )?changes[^\n]*record[^\n]*again[^\n]*wait/i);
-  assert.match(text, /S6 is not available yet/);
+  assert.match(text, /plan-prd/);
 });
 
-test('PS12: the plan skill hands S5 to plan-stack and still stops before S6', () => {
+test('PS12: the plan skill hands S5 to plan-stack and hands S6 to plan-prd', () => {
   const text = readFileSync(path.join(root, 'plan/SKILL.md'), 'utf8');
   assert.match(text, /S5[^\n]*`plan-stack`/);
-  assert.match(text, /S6/);
+  assert.match(text, /S6.*plan-prd/);
   assert.doesNotMatch(text, /S5 and its approval A1, is not available yet/);
 });
 
@@ -602,4 +602,92 @@ test('PSR4: the skill’s example change is readable in a recorded S5 review', (
       assert.ok(sentence.length < 120);
     }
   }
+});
+
+// S6 publishes a new immutable review snapshot only after A1. Only a tab decision completes S6.
+const document = `# Plant care
+| Owner | Status | Backlog | Decisions |
+| --- | --- | --- | --- |
+| Simon | Draft | Pending | Pending |
+## Problem
+Plants dry out.
+## Users and working model
+A gardener uses a phone.
+## Goals
+Water on time.
+## Non-goals
+No social feed.
+## Functional requirements
+### PLT-01 Add a plant
+Save a plant and its watering date locally.
+## Non-functional requirements
+### NFR-01 Offline
+Adding a plant works offline.
+## Gates
+### phase:g1
+Exit when a plant survives an offline restart.
+## Open decisions
+None.
+## Verified facts
+.NET support checked 2026-12-14 at https://dotnet.microsoft.com
+## Not yet verified
+How many plants a gardener has.
+`;
+function inS6() {
+  const d = waitingAtA1();
+  refused(sb(d, 'step', 'S6', 'working'), /S5/);
+  replyFrom(d, { kind: 'approve', target: 'A1' });
+  ok(sb(d, 'replies'));
+  ok(sb(d, 'step', 'S6', 'working'));
+  return d;
+}
+function publish(d, text = document) {
+  const file = path.join(path.dirname(d), 'draft.md');
+  writeFileSync(file, text);
+  return sb(d, 'prd', '--file', file);
+}
+test('S6: A2 comments, revision, stale decision and explicit approval stop before S7', () => {
+  const d = inS6();
+  refused(sb(d, 'step', 'S6', 'done'), /A2/);
+  refused(sb(d, 'step', 'S6', 'notApplicable', '--by', 'simon', '--reason', 'skip'), /A2/);
+  ok(publish(d));
+  const {revision, waitingFor, outputs} = plan(d);
+  assert.deepEqual(waitingFor, {kind:'approval', step:'S6', approval:'A2', approvalRevision:revision, outputs:['prd']});
+  const prd = outputs.find(x => x.id === 'prd');
+  assert.equal(prd.kind, 'document');
+  assert.deepEqual(prd.parts.map(x => x.id), ['PLT-01','NFR-01']);
+  assert.equal(readFileSync(path.join(d, prd.file),'utf8'), document);
+  refused(publish(d), /wait/);
+  const target = 'A2';
+  replyFrom(d, {kind:'comment', target, part:{output:'prd',id:'PLT-01'}, text:'Add reminders'});
+  ok(sb(d, 'replies'));
+  assert.match(plan(d).history.at(-1).text, /PLT-01.*Add reminders/);
+  replyFrom(d, {kind:'requestChanges', target, revision, text:'Revise the goal'});
+  assert.match(ok(sb(d, 'replies')).out, /revis.*PRD/i);
+  refused(publish(d), /recorded|revis/i);
+  ok(publish(d, document.replace('Water on time.', 'Get reminders.')));
+  replyFrom(d, {kind:'approve', target, revision});
+  ok(sb(d, 'replies'));
+  assert.equal(plan(d).waitingFor.approval,'A2');
+  replyFrom(d, {kind:'approve',target});
+  assert.match(ok(sb(d, 'replies')).out,/approved the PRD/);
+  assert.deepEqual(plan(d).steps.slice(5,7).map(x=>x.status),['done','notStarted']);
+  assert.deepEqual(plan(d).history.slice(-2).map(h=>h.target),['A2','S6']);
+  assert.deepEqual(sound(d),[]);
+});
+test('S6: incomplete, duplicate, oversized and altered documents cannot be approved', () => {
+  const d = inS6();
+  for (const text of ['',document.replace('## Gates','## Other'), document.replace('NFR-01','PLT-01'), 'x'.repeat(1048577)]) {
+    refused(publish(d,text), /PRD|MiB/);
+    assert.equal(plan(d).waitingFor,null);
+  }
+  ok(publish(d));
+  writeFileSync(path.join(d,plan(d).outputs.at(-1).file),document+'edit');
+  replyFrom(d,{kind:'approve',target:'A2'});
+  refused(sb(d,'replies'),/PRD/);
+  assert.equal(plan(d).steps[5].status,'waitingForSimon');
+});
+test('S6: skill covers both storage choices and stops at A2', () => {
+  const skill = readFileSync('plan-prd/SKILL.md','utf8');
+  for (const rule of [/docs\/PRD.md/,/docs\//,/new repository/i,/plan-state prd/,/stop.*S7/i,/approved stack/i,/request changes/i]) assert.match(skill,rule);
 });

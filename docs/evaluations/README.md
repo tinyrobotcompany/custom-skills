@@ -8,6 +8,6 @@ Tests validate shape, limits, exact enrolment and manifest/file consistency. The
 
 The same frozen cases are used for Codex and Claude. Required implementation skills were read while building the harness, so case authoring is not fully blinded. Live measurements remain outside hooks and CI.
 
-For the three `plan-stack` study cases, `coveredBySkill: false` means unassessed, including
+For the `plan-prd` and `plan-stack` study cases, `coveredBySkill: false` means unassessed, including
 points explicitly taught in the stack review guidance. Each judge receives all six points
 without this flag. The planning enrolment test checks the case names and the actual judge prompt.
