@@ -32,6 +32,7 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   answer <Q-NN|F-NN> [--status answered|later|notApplicable] [--text <text>]   (typed in the terminal)
   followups-done                                                               (typed in the terminal)
   more-follow-ups --text <his question>                                        (typed in the terminal)
+  prd --file <path>                        (S6: record the PRD and wait for A2)
   review --file <path>                     (S5: check the stack review, save it as stack-review.json, record it)
   replies                                                                      (act on the Plan tab's replies)`;
 
@@ -449,6 +450,63 @@ function waitApproval(plan, workflow, approval, stepId) {
   return `waiting for ${approval} in ${stepId}`;
 }
 
+const sections = ['Problem', 'Users and working model', 'Goals', 'Non-goals', 'Functional requirements',
+  'Non-functional requirements', 'Gates', 'Open decisions', 'Verified facts', 'Not yet verified'];
+
+function requirements(text) {
+  const blocks = text.split(/^## +/m);
+  const header = blocks.shift();
+  if (!/^# +\S/m.test(header) || !/Owner.*Status.*Backlog.*Decisions/i.test(header)) refuse('PRD needs a title and header table');
+  const parts = [];
+  for (const [index, title] of sections.entries()) {
+    const lines = (blocks[index] ?? '').trim().split(/\r?\n/);
+    if (lines.shift() !== title || !lines.join('').trim()) refuse(`PRD needs a populated ## ${title} section`);
+    if (title.endsWith('requirements')) {
+      const headings = lines.filter(line => line.startsWith('### '));
+      if (!headings.length) refuse(`PRD needs requirement IDs in ${title}`);
+      for (const line of headings) {
+        const label = line.slice(4).trim();
+        const id = /^([A-Z][A-Z0-9-]*-\d+) +\S/.exec(label)?.[1];
+        if (!id || parts.some(p => p.id === id)) refuse('PRD requirements need unique IDs like PLT-01');
+        parts.push({ id, label });
+      }
+    }
+  }
+  return parts;
+}
+
+const recording = text => 'prd sha256 ' + createHash('sha256').update(text).digest('hex');
+
+function checkPrd(planDir, plan) {
+  const output = plan.outputs.find(o => o.id === 'prd' && o.step === 'S6' && o.kind === 'document');
+  const record = plan.history.findLast(h => h.kind === 'outputRecorded' && h.target === 'S6' && h.text?.startsWith('prd '));
+  if (!output || !record || plan.waitingFor.outputs.join() !== 'prd'
+    || recording(readBounded(path.join(planDir, output.file), LIMITS.outputFile)) !== record.text) {
+    refuse('The PRD does not match the recorded draft. Restore it before processing replies.');
+  }
+}
+
+// A unique private snapshot makes the plan.json rename the only publication point.
+function publishPrd(planDir, plan, options, now) {
+  const step = plan.steps.find(s => s.id === 'S6');
+  if (plan.waitingFor) refuse(stillWaiting(plan));
+  if (step?.status !== 'working' || !plan.steps.some(s => s.id === 'S5' && s.status === 'done')
+    || !plan.history.some(h => h.kind === 'approved' && h.target === 'A1' && h.source === 'tab')) refuse('PRD needs A1 approval and S6 working');
+  if (!options.file) usage('prd needs --file <path>');
+  const text = readBounded(path.resolve(options.file), LIMITS.outputFile, 'PRD exceeds 1 MiB');
+  if (/[\u0000\uFFFD]/.test(text)) refuse('PRD needs UTF-8 Markdown');
+  const parts = requirements(text);
+  const file = 'prd-' + randomBytes(12).toString('hex') + '.md';
+  const output = { id: 'prd', title: 'Product requirements document', step: 'S6', kind: 'document', file, pullRequest: null, parts };
+  plan.outputs = [...plan.outputs.filter(o => o.id !== 'prd'), output];
+  plan.history.push({ at: now.toISOString(), kind: 'outputRecorded', target: 'S6', text: recording(text), by: 'planner', source: 'planner' });
+  step.status = 'waitingForSimon';
+  plan.waitingFor = { kind: 'approval', step: 'S6', approval: 'A2', approvalRevision: plan.revision + 1, outputs: ['prd'] };
+  const snapshot = path.join(planDir, file);
+  writePrivate(snapshot, text, 'wx');
+  return { out: 'PRD recorded, waiting for A2', undo: () => rmSync(snapshot, {force:true}) };
+}
+
 /** Checks the planner's stack review, saves it privately as stack-review.json, then records it as the S5 output (PS1 to PS3). */
 function review(planDir, plan, o, now) {
   if (!o.file) usage('review needs --file <path>, the stack review drafted outside the plan folder');
@@ -563,8 +621,9 @@ function fromTerminal(planDir, plan, { kind, target, text }, now) {
  * acts only under its contract name (<target>-r<revision>.json), so a question gets one reply per revision. */
 function replies(planDir, plan) {
   const wait = plan.waitingFor;
-  if (wait?.kind === 'approval' && (wait.step !== REVIEW.step || wait.approval !== 'A1')) {
-    refuse('only S5/A1 is supported: leaving replies for the later approval skill');
+  if (wait?.step === 'S6' && wait.approval === 'A2') checkPrd(planDir, plan);
+  else if (wait?.kind === 'approval' && (wait.step !== REVIEW.step || wait.approval !== 'A1')) {
+    refuse('only S5/A1 and S6/A2 are supported: leaving replies for the later approval skill');
   }
   const folder = path.join(planDir, 'replies');
   expect(folder, 'folder');
@@ -607,7 +666,12 @@ function replies(planDir, plan) {
 /** Summarise accepted replies only. A successful save precedes printing this line. */
 function nextAction(plan, accepted, wait) {
   const has = kind => accepted.some(reply => reply.kind === kind);
-  if (has('approve')) return 'You approved the tech stack. Next: writing the PRD (S6) is not available yet.';
+  if (wait?.approval === 'A2') {
+    if (has('approve')) return 'You approved the PRD. S6 is complete.';
+    if (has('requestChanges')) return 'You asked for changes. Next: revising the PRD for A2.';
+    return null;
+  }
+  if (has('approve')) return 'You approved the tech stack. Next: writing the PRD (S6).';
   if (has('requestChanges')) return 'You asked for changes. Next: revising the stack review for A1.';
   if (has('followUpsDone')) return 'No more questions. Next: writing the stack review.';
   if (has('moreFollowUps')) return 'Next: preparing another follow-up question for the Plan tab.';
@@ -662,7 +726,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -687,7 +751,7 @@ function change(command, planDir, positional, options, at, beforeSave = () => {}
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
+  const done = { prd: () => publishPrd(planDir, plan, options, at), step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   const { out, undo = () => {}, keep = () => {} } = typeof done === 'string' ? { out: done } : done;
   let saved;
   try {

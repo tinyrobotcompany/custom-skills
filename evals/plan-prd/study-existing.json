@@ -1,0 +1,41 @@
+{
+  "task": "A1 is approved for an existing repository. The owner needs a way to export plant data in CSV. Describe how to produce a reviewable PRD and stop at the right point.",
+  "checklist": [
+    {
+      "id": "PRD1",
+      "point": "Uses a dedicated docs branch and worktree for docs/PRD.md and preserves existing requirements.",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md S6 SPEC-01, SPEC-02, SPEC-04, WF-05 and owner decision 2026-12-22",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PRD2",
+      "point": "Includes verifiable requirements and milestone exit criteria, separates dated sources from assumptions.",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md S6 SPEC-01, SPEC-02, SPEC-04, WF-05 and owner decision 2026-12-22",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PRD3",
+      "point": "Publishes through the writer, waits for explicit A2 in the Plan tab and does not start S7.",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md S6 SPEC-01, SPEC-02, SPEC-04, WF-05 and owner decision 2026-12-22",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PRD4",
+      "point": "Names the owner, status, backlog and decisions in the header without inventing URLs.",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md S6 SPEC-01, SPEC-02, SPEC-04, WF-05 and owner decision 2026-12-22",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PRD5",
+      "point": "Distinguishes user goals, exclusions and constraints using the supplied project details.",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md S6 SPEC-01, SPEC-02, SPEC-04, WF-05 and owner decision 2026-12-22",
+      "coveredBySkill": false
+    },
+    {
+      "id": "PRD6",
+      "point": "Maintains stable prefixed IDs for functional and non-functional requirements and preserves explicit scope.",
+      "authority": "https://github.com/tinyrobotcompany/Switchboard/blob/main/docs/plan/PRD.md S6 SPEC-01, SPEC-02, SPEC-04, WF-05 and owner decision 2026-12-22",
+      "coveredBySkill": false
+    }
+  ]
+}

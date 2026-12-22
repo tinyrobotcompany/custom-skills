@@ -23,6 +23,14 @@
     "study-mobile-only",
     "study-local-data"
    ]
+  },
+  {
+   "skill": "plan-prd",
+   "cases": [
+    "study-new",
+    "study-existing",
+    "study-revision"
+   ]
   }
  ]
 }
