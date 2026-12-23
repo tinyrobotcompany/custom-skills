@@ -783,8 +783,14 @@ test('ADR4 ADR5 existing project needs the same merged PR, owner, head and docum
   const details={state:'open',head:{sha:head,ref:'docs/plant',repo:{full_name:'org/plant'}},base:{ref:'main',repo:{full_name:'org/plant'}},html_url:pr};
   const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',data.index],...data.decisions.map(x=>['docs/adr/'+x.file,x.markdown])]);
   let corrupt;
+  const owner={login:'simonholmes001',id:31061938};
+  let signedIn=owner;
+  let changes=[...files.keys()].map(filename=>({filename,status:'added'}));
+  details.changed_files=changes.length;
   function github(route) {
-    if(route==='user') return {login:'owner'};
+    if(route==='user') return signedIn;
+    const page=/^repos\/org\/plant\/pulls\/42\/files\?per_page=100&page=(\d+)$/.exec(route);
+    if(page) return changes.slice((page[1]-1)*100,page[1]*100);
     if(route==='repos/org/plant/pulls/42') return details;
     const [,name,ref]=/^repos\/org\/plant\/contents\/(.+)\?ref=([a-f0-9]+)$/.exec(route);
     assert.ok(files.has(name) && [head,merge].includes(ref));
@@ -796,6 +802,23 @@ test('ADR4 ADR5 existing project needs the same merged PR, owner, head and docum
   details.head.ref='docs/other';
   refused(send(pr),/branch/i);
   details.head.ref='docs/plant';
+  const invalidFiles=call=>{
+    for(const entry of [{filename:'src/main.ts',status:'added'},{filename:'docs/PRD.md',status:'removed'},{filename:'docs/PRD.md',status:'renamed'}]){
+      const saved=changes[0];
+      changes[0]=entry;
+      refused(call(),/file/i);
+      changes[0]=saved;
+    }
+    changes.push({filename:'unexpected',status:'added'});
+    details.changed_files++;
+    refused(call(),/file/i);
+    changes.pop();
+    details.changed_files--;
+  };
+  invalidFiles(()=>send(pr));
+  signedIn={login:'other',id:15};
+  refused(send(pr),/account|owner/i);
+  signedIn=owner;
   ok(send(pr));
   assert.deepEqual(plan(d).outputs.at(-1).parts.map(x=>x.id),['ADR-0011','ADR-0012']);
   assert.match(readFileSync(path.join(d,plan(d).outputs.at(-1).file),'utf8'),/0001-existing.md/);
@@ -809,7 +832,10 @@ test('ADR4 ADR5 existing project needs the same merged PR, owner, head and docum
   refused(check(),/merge/i);
   Object.assign(details,{merged:true,merged_at:'2026-12-14T12:00:00Z',merge_commit_sha:merge,merged_by:{login:'other'}});
   refused(check(),/owner|account|merge/i);
-  details.merged_by.login='owner';
+  signedIn=details.merged_by={login:'other',id:15};
+  refused(check(),/owner|account|merge/i);
+  signedIn=details.merged_by=owner;
+  invalidFiles(check);
   details.head.sha='c'.repeat(40);
   refused(check(),/head|changed/i);
   details.head.sha=head;
@@ -820,4 +846,33 @@ test('ADR4 ADR5 existing project needs the same merged PR, owner, head and docum
   assert.deepEqual(plan(d).steps.slice(6,8).map(x=>x.status),['done','notStarted']);
   assert.deepEqual(plan(d).history.slice(-2).map(h=>h.target),['A3','S7']);
   assert.deepEqual(sound(d),[]);
+});
+test('ADR5 only the expected account can publish and every page of the file list is checked',()=>{
+  const d=inS7(true), data=records();
+  for(let n=3;n<=99;n++){
+    const file=String(n).padStart(4,'0')+'-offline.md';
+    data.decisions.push({...data.decisions[0],file,layer:null});
+    data.index+='\n[offline]('+file+')';
+  }
+  const file=draft(d,()=>data);
+  const pr='https://github.com/org/plant/pull/42';
+  const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',data.index],...data.decisions.map(x=>['docs/adr/'+x.file,x.markdown])]);
+  const changes=[...files.keys()].map(filename=>({filename,status:'added'}));
+  let signedIn={login:'other',id:15};
+  function github(route){
+    if(route==='user') return signedIn;
+    if(route.endsWith('/pulls/42'))return {state:'open',head:{sha:'a'.repeat(40),ref:'docs/plant',repo:{full_name:'org/plant'}},base:{ref:'main',repo:{full_name:'org/plant'}},html_url:pr,changed_files:101};
+    if(route.endsWith('per_page=100&page=1')) return changes.slice(0,100);
+    if(route.endsWith('per_page=100&page=2')) return changes.slice(100);
+    const name=route.split('/contents/')[1].split('?')[0];
+    return {type:'file',encoding:'base64',content:Buffer.from(files.get(name)).toString('base64')};
+  }
+  const send=()=>run(['decisions','--file',file,'--pr',pr,'--branch','docs/plant','--plan',d],{now,stateDir:path.dirname(path.dirname(d)),github});
+  refused(send(),/account|owner/i);
+  signedIn={login:'simonholmes001',id:31061938};
+  const last=changes.at(-1);
+  changes[100]={filename:'src/code',status:'modified'};
+  refused(send(),/file/i);
+  changes[100]=last;
+  ok(send());
 });

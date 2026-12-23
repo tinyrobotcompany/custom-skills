@@ -42,6 +42,24 @@ function project(repository, refuse) {
   return name.replace(/\.git$/, '');
 }
 
+// Simon's GitHub account is the approval authority, independent of the current gh session.
+const isSimon = user => user?.id === 31061938 && user.login?.toLowerCase() === 'simonholmes001';
+
+function verifyFiles(get, route, count, draft, refuse) {
+  const remaining = new Set(['docs/PRD.md','docs/adr/README.md',...draft.decisions.map(record=>'docs/adr/'+record.file)]);
+  if (count !== remaining.size) refuse('The PR file count does not match the reviewed documents');
+  for (let page = 1; page <= Math.ceil(count / 100); page++) {
+    const files = get(route+'/files?per_page=100&page='+page);
+    if (!Array.isArray(files)) refuse('Cannot read the PR file list');
+    for (const file of files) {
+      if (!remaining.delete(file?.filename) || !['added','modified'].includes(file.status) || file.previous_filename) {
+        refuse('Unexpected PR file, deletion or rename');
+      }
+    }
+  }
+  if (remaining.size) refuse('Incomplete PR file list');
+}
+
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 export function verifyPr({repository, url, branch, expectedHead, snapshot, prd, github, refuse}) {
   const match = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/.exec(url);
@@ -51,15 +69,16 @@ export function verifyPr({repository, url, branch, expectedHead, snapshot, prd, 
     try { return github(route) ?? {}; } catch { refuse('Cannot verify GitHub PR. Check gh access and retry.'); }
   };
   const root = 'repos/'+match[1];
-  const pr = get(root+'/pulls/'+match[2]);
+  const route = root+'/pulls/'+match[2];
+  const pr = get(route);
+  if (!isSimon(get('user'))) refuse('Sign in with Simon’s GitHub account');
   const {head, base} = pr;
   if (pr.html_url !== url || base?.repo?.full_name !== match[1] || base.ref !== 'main'
     || head?.repo?.full_name !== match[1] || !sha(head.sha) || !head.ref?.startsWith('docs/')
     || (!expectedHead && head.ref !== branch)) refuse('Use the S6 docs branch in this repository targeting main');
   if (expectedHead) {
     if (head.sha !== expectedHead) refuse('The reviewed PR head changed');
-    if (!pr.merged || !pr.merged_at || !sha(pr.merge_commit_sha) || !pr.merged_by?.login
-      || pr.merged_by.login !== get('user').login) refuse('The signed-in owner must merge the reviewed PR');
+    if (!pr.merged || !pr.merged_at || !sha(pr.merge_commit_sha) || !isSimon(pr.merged_by)) refuse('The signed-in owner must merge the reviewed PR');
   } else if (pr.state !== 'open' || pr.merged) refuse('Review an open PR before merge');
   const ref = expectedHead ? pr.merge_commit_sha : head.sha;
   function verify(file, wanted) {
@@ -67,8 +86,9 @@ export function verifyPr({repository, url, branch, expectedHead, snapshot, prd, 
     if (blob.type !== 'file' || blob.encoding !== 'base64' || typeof blob.content !== 'string'
       || !Buffer.from(blob.content,'base64').equals(Buffer.from(wanted))) refuse(file+' does not match the reviewed document');
   }
-  verify('docs/PRD.md',prd);
   const draft = JSON.parse(snapshot);
+  verifyFiles(get, route, pr.changed_files, draft, refuse);
+  verify('docs/PRD.md',prd);
   verify('docs/adr/README.md',draft.index);
   for (const record of draft.decisions) verify('docs/adr/'+record.file,record.markdown);
   return head.sha;
