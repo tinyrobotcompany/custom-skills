@@ -687,7 +687,137 @@ test('S6: incomplete, duplicate, oversized and altered documents cannot be appro
   refused(sb(d,'replies'),/PRD/);
   assert.equal(plan(d).steps[5].status,'waitingForSimon');
 });
-test('S6: skill covers both storage choices and stops at A2', () => {
+test('S6: skill covers both storage choices and hands off after A2', () => {
   const skill = readFileSync('plan-prd/SKILL.md','utf8');
-  for (const rule of [/docs\/PRD.md/,/docs\//,/new repository/i,/plan-state prd/,/stop.*S7/i,/approved stack/i,/request changes/i]) assert.match(skill,rule);
+  for (const rule of [/docs\/PRD.md/,/docs\//,/new repository/i,/plan-state prd/,/continue.*S7/i,/approved stack/i,/request changes/i]) assert.match(skill,rule);
+});
+
+function inS7(existing = false, standard = false) {
+  const d = inS5();
+  if (existing) {
+    const p = plan(d);
+    p.repository = {isNew:false,name:'org/plant',path:'/plant'};
+    Object.assign(p.steps[1], {status:'done',notApplicableReason:null,decidedBy:null});
+    writeFileSync(path.join(d,'plan.json'), JSON.stringify(p));
+  }
+  ok(sb(d,'review','--file',draft(d, review=>{
+    if (standard) for (const layer of review.layers.filter(l=>l.proposal==='change')) Object.assign(layer,{proposal:'keep',choice:null,adr:null});
+    return review;
+  })));
+  ok(sb(d,'wait','approval','A1','--step','S5'));
+  for (const target of ['A1','A2']) {
+    replyFrom(d,{kind:'approve',target});
+    ok(sb(d,'replies'));
+    if (target === 'A1') {
+      ok(sb(d,'step','S6','working'));
+      ok(publish(d));
+    }
+  }
+  ok(sb(d,'step','S7','working'));
+  return d;
+}
+function records() {
+  const decisions = ['frontend-mobile','data-storage'].map((layer,i)=>({
+    layer, title:layer, file:'000'+(i+1)+'-'+layer+'.md',
+    markdown:'# '+layer+'\n## Context\nOffline\n## Decision\nLocal\n## Alternatives Considered\nServer\n## Consequences\nNeeds backup\n## Validation\nTest offline\n',
+  }));
+  return {index:decisions.map(x=>'['+x.title+']('+x.file+')').join('\n'),decisions};
+}
+const submit = (d,data=records())=>sb(d,'decisions','--file',draft(d,()=>data));
+test('ADR1 ADR2 approved inputs, complete decisions, safe files and no duplicate numbers',()=>{
+  const d = inS7();
+  for (const mutate of [x=>x.decisions.pop(),x=>x.decisions[0].file='../escape.md',x=>x.decisions[0].markdown=' ',x=>x.index='',x=>x.decisions[1].file='0001-plant.md',x=>x.index='x'.repeat(1048577)]) {
+    const data=records();
+    mutate(data);
+    refused(submit(d,data),/decision|ADR|MiB/i);
+    assert.equal(plan(d).waitingFor,null);
+  }
+  for(const name of ['stack-review.json',plan(d).outputs.at(-1).file]) {
+    const file=path.join(d,name);
+    const saved=readFileSync(file);
+    writeFileSync(file,readFileSync(file,'utf8')+' ');
+    refused(submit(d),/recorded|approved/i);
+    writeFileSync(file,saved);
+  }
+  ok(submit(inS7(false,true),{index:'No decisions needed. All layers follow the standard.',decisions:[]}));
+  ok(submit(d));
+  const file=path.join(d,plan(d).outputs.at(-1).file);
+  assert.equal(statSync(file).mode & 0o077,0);
+  writeFileSync(file,readFileSync(file,'utf8')+' ');
+  replyFrom(d,{kind:'approve',target:'A3'});
+  refused(sb(d,'replies'),/decision|ADR/i);
+  assert.equal(plan(d).waitingFor.approval,'A3');
+});
+test('ADR3 ADR4 ADR5 new project comments and revision require a fresh A3, then stop',()=>{
+  const d=inS7();
+  refused(sb(d,'step','S7','done'),/A3/);
+  ok(submit(d));
+  const target='A3', revision=plan(d).revision;
+  replyFrom(d,{kind:'comment',target,part:{output:'adrs',id:'ADR-0001'},text:'Why?'});
+  ok(sb(d,'replies'));
+  assert.match(plan(d).history.at(-1).text,/ADR-0001.*Why/);
+  replyFrom(d,{kind:'requestChanges',target,revision,text:'Explain backup'});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).steps[6].status,'working');
+  assert.equal(plan(d).history.at(-1).text,'Explain backup');
+  refused(submit(d),/recorded|revis/i);
+  const updated=records();
+  updated.decisions[0].markdown+='Export backup';
+  ok(submit(d,updated));
+  replyFrom(d,{kind:'approve',target,revision});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).waitingFor.approval,target);
+  replyFrom(d,{kind:'approve',target});
+  ok(sb(d,'replies'));
+  assert.deepEqual(plan(d).steps.slice(6,8).map(x=>x.status),['done','notStarted']);
+  assert.deepEqual(plan(d).history.slice(-2).map(h=>h.target),['A3','S7']);
+  assert.deepEqual(sound(d),[]);
+});
+test('ADR4 ADR5 existing project needs the same merged PR, owner, head and documents',()=>{
+  const d=inS7(true), data=records(), file=draft(d,()=>data);
+  data.index='[Existing](0001-existing.md)\n'+data.index.replaceAll('0001','0011').replaceAll('0002','0012');
+  data.decisions.forEach((x,i)=>x.file=x.file.replace(/^..../,'001'+(i+1)));
+  writeFileSync(file,JSON.stringify(data));
+  const pr='https://github.com/org/plant/pull/42';
+  const head='a'.repeat(40), merge='b'.repeat(40);
+  const details={state:'open',head:{sha:head,ref:'docs/plant',repo:{full_name:'org/plant'}},base:{ref:'main',repo:{full_name:'org/plant'}},html_url:pr};
+  const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',data.index],...data.decisions.map(x=>['docs/adr/'+x.file,x.markdown])]);
+  let corrupt;
+  function github(route) {
+    if(route==='user') return {login:'owner'};
+    if(route==='repos/org/plant/pulls/42') return details;
+    const [,name,ref]=/^repos\/org\/plant\/contents\/(.+)\?ref=([a-f0-9]+)$/.exec(route);
+    assert.ok(files.has(name) && [head,merge].includes(ref));
+    return {type:'file',encoding:'base64',content:Buffer.from(corrupt===name?'changed':files.get(name)).toString('base64')};
+  }
+  const call=(...args)=>run([...args,'--plan',d],{now,stateDir:path.dirname(path.dirname(d)),github});
+  const send=url=>call('decisions','--file',file,'--pr',url,'--branch','docs/plant');
+  refused(send(pr.replace('org','other')),/repository|project/i);
+  details.head.ref='docs/other';
+  refused(send(pr),/branch/i);
+  details.head.ref='docs/plant';
+  ok(send(pr));
+  assert.deepEqual(plan(d).outputs.at(-1).parts.map(x=>x.id),['ADR-0011','ADR-0012']);
+  assert.match(readFileSync(path.join(d,plan(d).outputs.at(-1).file),'utf8'),/0001-existing.md/);
+  assert.equal(plan(d).outputs.at(-1).pullRequest,pr);
+  replyFrom(d,{kind:'approve',target:'A3'});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).waitingFor.approval,'A3');
+  const check=()=>call('check-merge');
+  refused(check(),/merge/i);
+  details.state='closed';
+  refused(check(),/merge/i);
+  Object.assign(details,{merged:true,merged_at:'2026-12-14T12:00:00Z',merge_commit_sha:merge,merged_by:{login:'other'}});
+  refused(check(),/owner|account|merge/i);
+  details.merged_by.login='owner';
+  details.head.sha='c'.repeat(40);
+  refused(check(),/head|changed/i);
+  details.head.sha=head;
+  for (corrupt of files.keys()) refused(check(),/changed|match/i);
+  corrupt=null;
+  ok(check());
+  refused(check(),/A3/);
+  assert.deepEqual(plan(d).steps.slice(6,8).map(x=>x.status),['done','notStarted']);
+  assert.deepEqual(plan(d).history.slice(-2).map(h=>h.target),['A3','S7']);
+  assert.deepEqual(sound(d),[]);
 });
