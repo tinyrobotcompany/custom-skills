@@ -4,7 +4,7 @@ import example from './fixtures/plan-stack/stack-review.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, linkSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { run } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
@@ -687,7 +687,217 @@ test('S6: incomplete, duplicate, oversized and altered documents cannot be appro
   refused(sb(d,'replies'),/PRD/);
   assert.equal(plan(d).steps[5].status,'waitingForSimon');
 });
-test('S6: skill covers both storage choices and stops at A2', () => {
+test('S6: skill covers both storage choices and hands off after A2', () => {
   const skill = readFileSync('plan-prd/SKILL.md','utf8');
-  for (const rule of [/docs\/PRD.md/,/docs\//,/new repository/i,/plan-state prd/,/stop.*S7/i,/approved stack/i,/request changes/i]) assert.match(skill,rule);
+  for (const rule of [/docs\/PRD.md/,/docs\//,/new repository/i,/plan-state prd/,/continue.*S7/i,/approved stack/i,/request changes/i]) assert.match(skill,rule);
+});
+
+function inS7(existing = false, standard = false) {
+  const d = inS5();
+  if (existing) {
+    const p = plan(d);
+    p.repository = {isNew:false,name:'org/plant',path:'/plant'};
+    Object.assign(p.steps[1], {status:'done',notApplicableReason:null,decidedBy:null});
+    writeFileSync(path.join(d,'plan.json'), JSON.stringify(p));
+  }
+  ok(sb(d,'review','--file',draft(d, review=>{
+    if (standard) for (const layer of review.layers.filter(l=>l.proposal==='change')) Object.assign(layer,{proposal:'keep',choice:null,adr:null});
+    return review;
+  })));
+  ok(sb(d,'wait','approval','A1','--step','S5'));
+  for (const target of ['A1','A2']) {
+    replyFrom(d,{kind:'approve',target});
+    ok(sb(d,'replies'));
+    if (target === 'A1') {
+      ok(sb(d,'step','S6','working'));
+      ok(publish(d));
+    }
+  }
+  ok(sb(d,'step','S7','working'));
+  return d;
+}
+function records() {
+  const decisions = ['frontend-mobile','data-storage'].map((layer,i)=>({
+    layer, title:layer, file:'000'+(i+1)+'-'+layer+'.md',
+    markdown:'# '+layer+'\n## Context\nOffline\n## Decision\nLocal\n## Alternatives Considered\nServer\n## Consequences\nNeeds backup\n## Validation\nTest offline\n',
+  }));
+  return {index:decisions.map(x=>'['+x.title+']('+x.file+')').join('\n'),decisions};
+}
+function privateDraft(d,data) {
+  const folder=path.join(path.dirname(path.dirname(d)),'.artifacts');
+  mkdirSync(folder,{recursive:true});
+  const file=path.join(folder,'decisions-'+(++count)+'.json');
+  writeFileSync(file,JSON.stringify(data),{mode:0o600,flag:'wx'});
+  return file;
+}
+test('ADR2 private draft must be a single owner-only file under state .artifacts',()=>{
+  const d=inS7();
+  const file=privateDraft(d,records());
+  const invoke=f=>sb(d,'decisions','--file',f);
+  for(const dir of [d,path.dirname(d)]) {
+    const outside=path.join(dir,'outside.json');
+    writeFileSync(outside,JSON.stringify(records()),{mode:0o600});
+    refused(invoke(outside),/artifacts/);
+  }
+  chmodSync(file,0o644);
+  refused(invoke(file),/private/);
+  chmodSync(file,0o600);
+  symlinkSync(file,file+'.sym');
+  refused(invoke(file+'.sym'),/link|plain/);
+  linkSync(file,file+'.hard');
+  refused(invoke(file),/private|link/);
+  assert.equal(plan(d).waitingFor,null);
+});
+const submit = (d,data=records())=>sb(d,'decisions','--file',privateDraft(d,data));
+test('ADR1 ADR2 approved inputs, complete decisions, safe files and no duplicate numbers',()=>{
+  const d = inS7();
+  for (const mutate of [x=>x.decisions.pop(),x=>x.decisions[0].file='../escape.md',x=>x.decisions[0].markdown=' ',x=>x.index='',x=>x.decisions[1].file='0001-plant.md',x=>x.index='x'.repeat(1048577)]) {
+    const data=records();
+    mutate(data);
+    refused(submit(d,data),/decision|ADR|MiB/i);
+    assert.equal(plan(d).waitingFor,null);
+  }
+  for(const name of ['stack-review.json',plan(d).outputs.at(-1).file]) {
+    const file=path.join(d,name);
+    const saved=readFileSync(file);
+    writeFileSync(file,readFileSync(file,'utf8')+' ');
+    refused(submit(d),/recorded|approved/i);
+    writeFileSync(file,saved);
+  }
+  ok(submit(inS7(false,true),{index:'No decisions needed. All layers follow the standard.',decisions:[]}));
+  ok(submit(d));
+  const file=path.join(d,plan(d).outputs.at(-1).file);
+  assert.equal(statSync(file).mode & 0o077,0);
+  writeFileSync(file,readFileSync(file,'utf8')+' ');
+  replyFrom(d,{kind:'approve',target:'A3'});
+  refused(sb(d,'replies'),/decision|ADR/i);
+  assert.equal(plan(d).waitingFor.approval,'A3');
+});
+test('ADR3 ADR4 ADR5 new project comments and revision require a fresh A3, then stop',()=>{
+  const d=inS7();
+  refused(sb(d,'step','S7','done'),/A3/);
+  ok(submit(d));
+  const target='A3', revision=plan(d).revision;
+  replyFrom(d,{kind:'comment',target,part:{output:'adrs',id:'ADR-0001'},text:'Why?'});
+  ok(sb(d,'replies'));
+  assert.match(plan(d).history.at(-1).text,/ADR-0001.*Why/);
+  replyFrom(d,{kind:'requestChanges',target,revision,text:'Explain backup'});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).steps[6].status,'working');
+  assert.equal(plan(d).history.at(-1).text,'Explain backup');
+  refused(submit(d),/revise.*rejected/i);
+  const updated=records();
+  updated.decisions[0].markdown+='Export backup';
+  ok(submit(d,updated));
+  replyFrom(d,{kind:'approve',target,revision});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).waitingFor.approval,target);
+  replyFrom(d,{kind:'approve',target});
+  ok(sb(d,'replies'));
+  assert.deepEqual(plan(d).steps.slice(6,8).map(x=>x.status),['done','notStarted']);
+  assert.deepEqual(plan(d).history.slice(-2).map(h=>h.target),['A3','S7']);
+  assert.deepEqual(sound(d),[]);
+});
+test('ADR4 ADR5 existing project needs the same merged PR, owner, head and documents',()=>{
+  const d=inS7(true), data=records(), file=privateDraft(d,data);
+  data.index='[Existing](0001-existing.md)\n'+data.index.replaceAll('0001','0011').replaceAll('0002','0012');
+  data.decisions.forEach((x,i)=>x.file=x.file.replace(/^..../,'001'+(i+1)));
+  writeFileSync(file,JSON.stringify(data));
+  const pr='https://github.com/org/plant/pull/42';
+  const head='a'.repeat(40), merge='b'.repeat(40);
+  const details={state:'open',head:{sha:head,ref:'docs/plant',repo:{full_name:'org/plant'}},base:{ref:'main',repo:{full_name:'org/plant'}},html_url:pr};
+  const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',data.index],...data.decisions.map(x=>['docs/adr/'+x.file,x.markdown])]);
+  let corrupt;
+  const owner={login:'simonholmes001',id:31061938};
+  let signedIn=owner;
+  let changes=[...files.keys()].map(filename=>({filename,status:'added'}));
+  details.changed_files=changes.length;
+  function github(route) {
+    if(route==='user') return signedIn;
+    const page=/^repos\/org\/plant\/pulls\/42\/files\?per_page=100&page=(\d+)$/.exec(route);
+    if(page) return changes.slice((page[1]-1)*100,page[1]*100);
+    if(route==='repos/org/plant/pulls/42') return details;
+    const [,name,ref]=/^repos\/org\/plant\/contents\/(.+)\?ref=([a-f0-9]+)$/.exec(route);
+    assert.ok(files.has(name) && [head,merge].includes(ref));
+    return {type:'file',encoding:'base64',content:Buffer.from(corrupt===name?'changed':files.get(name)).toString('base64')};
+  }
+  const call=(...args)=>run([...args,'--plan',d],{now,stateDir:path.dirname(path.dirname(d)),github});
+  const send=url=>call('decisions','--file',file,'--pr',url,'--branch','docs/plant');
+  refused(send(pr.replace('org','other')),/repository|project/i);
+  details.head.ref='docs/other';
+  refused(send(pr),/branch/i);
+  details.head.ref='docs/plant';
+  const invalidFiles=call=>{
+    for(const entry of [{filename:'src/main.ts',status:'added'},{filename:'docs/PRD.md',status:'removed'},{filename:'docs/PRD.md',status:'renamed'}]){
+      const saved=changes[0];
+      changes[0]=entry;
+      refused(call(),/file/i);
+      changes[0]=saved;
+    }
+    changes.push({filename:'unexpected',status:'added'});
+    details.changed_files++;
+    refused(call(),/file/i);
+    changes.pop();
+    details.changed_files--;
+  };
+  invalidFiles(()=>send(pr));
+  signedIn={login:'other',id:15};
+  refused(send(pr),/account|owner/i);
+  signedIn=owner;
+  ok(send(pr));
+  assert.deepEqual(plan(d).outputs.at(-1).parts.map(x=>x.id),['ADR-0011','ADR-0012']);
+  assert.match(readFileSync(path.join(d,plan(d).outputs.at(-1).file),'utf8'),/0001-existing.md/);
+  assert.equal(plan(d).outputs.at(-1).pullRequest,pr);
+  replyFrom(d,{kind:'approve',target:'A3'});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).waitingFor.approval,'A3');
+  const check=()=>call('check-merge');
+  refused(check(),/merge/i);
+  details.state='closed';
+  refused(check(),/merge/i);
+  Object.assign(details,{merged:true,merged_at:'2026-12-14T12:00:00Z',merge_commit_sha:merge,merged_by:{login:'other'}});
+  refused(check(),/owner|account|merge/i);
+  signedIn=details.merged_by={login:'other',id:15};
+  refused(check(),/owner|account|merge/i);
+  signedIn=details.merged_by=owner;
+  invalidFiles(check);
+  details.head.sha='c'.repeat(40);
+  refused(check(),/head|changed/i);
+  details.head.sha=head;
+  for (corrupt of files.keys()) refused(check(),/changed|match/i);
+  corrupt=null;
+  ok(check());
+  refused(check(),/A3/);
+  assert.deepEqual(plan(d).steps.slice(6,8).map(x=>x.status),['done','notStarted']);
+  assert.deepEqual(plan(d).history.slice(-2).map(h=>h.target),['A3','S7']);
+  assert.deepEqual(sound(d),[]);
+});
+test('ADR5 only the expected account can publish and every page of the file list is checked',()=>{
+  const d=inS7(true), data=records();
+  for(let n=3;n<=99;n++){
+    const file=String(n).padStart(4,'0')+'-offline.md';
+    data.decisions.push({...data.decisions[0],file,layer:null});
+    data.index+='\n[offline]('+file+')';
+  }
+  const file=privateDraft(d,data);
+  const pr='https://github.com/org/plant/pull/42';
+  const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',data.index],...data.decisions.map(x=>['docs/adr/'+x.file,x.markdown])]);
+  const changes=[...files.keys()].map(filename=>({filename,status:'added'}));
+  let signedIn={login:'other',id:15};
+  function github(route){
+    if(route==='user') return signedIn;
+    if(route.endsWith('/pulls/42'))return {state:'open',head:{sha:'a'.repeat(40),ref:'docs/plant',repo:{full_name:'org/plant'}},base:{ref:'main',repo:{full_name:'org/plant'}},html_url:pr,changed_files:101};
+    if(route.endsWith('per_page=100&page=1')) return changes.slice(0,100);
+    if(route.endsWith('per_page=100&page=2')) return changes.slice(100);
+    const name=route.split('/contents/')[1].split('?')[0];
+    return {type:'file',encoding:'base64',content:Buffer.from(files.get(name)).toString('base64')};
+  }
+  const send=()=>run(['decisions','--file',file,'--pr',pr,'--branch','docs/plant','--plan',d],{now,stateDir:path.dirname(path.dirname(d)),github});
+  refused(send(),/account|owner/i);
+  signedIn={login:'simonholmes001',id:31061938};
+  const last=changes.at(-1);
+  changes[100]={filename:'src/code',status:'modified'};
+  refused(send(),/file/i);
+  changes[100]=last;
+  ok(send());
 });

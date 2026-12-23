@@ -8,6 +8,7 @@
 //   never replaces one already there;
 // - a reply acts only under the one name Switchboard gives it, so it acts at most once.
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, realpathSync, rmSync, linkSync, unlinkSync, openSync, fstatSync, readSync, closeSync, constants } from 'node:fs';
+import { decisions, githubRead, verifyPr } from './decisions.mjs';
 import { homedir } from 'node:os';
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
@@ -33,6 +34,8 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   followups-done                                                               (typed in the terminal)
   more-follow-ups --text <his question>                                        (typed in the terminal)
   prd --file <path>                        (S6: record the PRD and wait for A2)
+  decisions --file <path> [--pr <url> --branch <docs/branch>] (S7: wait for A3)
+  check-merge                              (verify the existing project's merge for A3)
   review --file <path>                     (S5: check the stack review, save it as stack-review.json, record it)
   replies                                                                      (act on the Plan tab's replies)`;
 
@@ -41,7 +44,7 @@ const LOCK_LIMIT = 20; // a process number
 const START_LIMIT = 64 * 1024; // a start file: an idea of at most 4,000 characters and a repository
 const START_FIELDS = ['schemaVersion', 'idea', 'repository', 'agent', 'terminal'];
 const START_OPTIONS = ['idea', 'repo-path', 'repo-name', 'new', 'existing', 'agent', 'terminal'];
-const VALUED = new Set(['plan', 'from', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step', 'file']);
+const VALUED = new Set(['plan', 'from', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step', 'file', 'branch', 'pr']);
 const FLAGS = new Set(['new', 'existing', 'not-blocking']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
 // Approvals are given only in the Plan tab (Simon, 2026-12-17): no command here approves or requests changes (PS7).
@@ -477,6 +480,86 @@ function requirements(text) {
 
 const recording = text => 'prd sha256 ' + createHash('sha256').update(text).digest('hex');
 
+function recordedFile(dir, plan, id, step) {
+  const output = plan.outputs.find(o => o.id === id && o.step === step);
+  const record = plan.history.findLast(h => h.kind === 'outputRecorded' && h.target === step && h.text?.startsWith(id+' '));
+  if (!output || !record) refuse('Missing recorded '+id);
+  const raw = readBounded(path.join(dir,output.file), LIMITS.outputFile);
+  if (record.text !== id+' sha256 '+createHash('sha256').update(raw).digest('hex')) refuse('Restore the recorded '+id+' before continuing');
+  return raw;
+}
+
+function approvedInputs(dir, plan) {
+  for (const [step,approval] of [['S5','A1'],['S6','A2']]) {
+    if (!plan.steps.some(s=>s.id===step && s.status==='done')
+      || !plan.history.some(h=>h.kind==='approved' && h.target===approval && h.source==='tab')) refuse('S7 needs '+approval+' approval');
+  }
+  return {prd:recordedFile(dir,plan,'prd','S6'), layers:JSON.parse(recordedFile(dir,plan,'stack-review','S5')).layers};
+}
+
+function publishDecisions(dir, plan, options, now, github) {
+  if (plan.waitingFor) refuse(stillWaiting(plan));
+  const step = plan.steps.find(s=>s.id==='S7');
+  if (step?.status !== 'working' || !options.file) refuse('Decisions need S7 working and --file');
+  const {prd,layers} = approvedInputs(dir,plan);
+  const folder = path.join(path.dirname(path.dirname(dir)), '.artifacts');
+  const draft = path.resolve(options.file);
+  if (path.dirname(draft) !== folder || !expect(folder, 'folder')) refuse('Put the private ADR draft directly under the state .artifacts folder');
+  const raw = readBounded(draft, LIMITS.outputFile, 'ADR file exceeds 1 MiB', opened => {
+    if (opened.nlink !== 1 || opened.uid !== process.getuid() || (opened.mode & 0o7777) !== 0o600) {
+      refuse('Use a private ADR file owned by you with mode 0600 and no other links');
+    }
+  });
+  const {snapshot,parts} = decisions(raw,layers,refuse);
+  const text = 'adrs sha256 '+createHash('sha256').update(snapshot).digest('hex');
+  // With S7 working again, every earlier A3 draft was rejected. Refuse before GitHub or disk writes.
+  // save() also enforces this across all approval rounds through the shared RR14 contract.
+  if (plan.history.some(h => h.kind === 'outputRecorded' && h.target === 'S7' && h.text === text)) {
+    refuse('Revise the rejected architecture decisions before asking for A3 again');
+  }
+  const prior = plan.outputs.find(o=>o.id==='adrs');
+  const pullRequest = options.pr ?? null;
+  if (plan.repository.isNew && pullRequest) refuse('New projects keep decisions private');
+  if (prior && prior.pullRequest !== pullRequest) refuse('Revise the original PR');
+  const head = plan.repository.isNew ? '' : verifyPr({repository:plan.repository,url:pullRequest,branch:options.branch,snapshot,prd,github,refuse});
+  const file = 'adrs-'+head+randomBytes(8).toString('hex')+'.json';
+  const output = {id:'adrs',step:'S7',title:'Architecture decisions',kind:'files',file,pullRequest,parts};
+  plan.outputs = [...plan.outputs.filter(o=>o.id!=='adrs'),output];
+  plan.history.push({at:now.toISOString(),kind:'outputRecorded',target:'S7',text,by:'planner',source:'planner'});
+  plan.waitingFor = {kind:'approval',step:'S7',approval:'A3',approvalRevision:plan.revision+1,outputs:['adrs']};
+  step.status = 'waitingForSimon';
+  const target = path.join(dir,file);
+  writePrivate(target,snapshot,'wx');
+  return {out:'Decisions recorded, waiting for A3',undo:()=>rmSync(target,{force:true})};
+}
+
+function readDecisions(dir, plan) {
+  const wait = plan.waitingFor;
+  if (wait?.step !== 'S7' || wait.approval !== 'A3' || wait.outputs.join() !== 'adrs') refuse('No A3 review pending');
+  const {prd,layers} = approvedInputs(dir,plan);
+  const snapshot = recordedFile(dir,plan,'adrs','S7');
+  const output = plan.outputs.find(o=>o.id==='adrs');
+  const {parts} = decisions(snapshot,layers,refuse);
+  if (output.kind !== 'files' || (output.pullRequest === null) !== plan.repository.isNew
+    || JSON.stringify(parts)!==JSON.stringify(output.parts)) refuse('Restore the recorded ADR review');
+  return {prd,snapshot,output};
+}
+
+function checkMerge(dir, plan, now, github) {
+  const {prd,snapshot,output} = readDecisions(dir,plan);
+  const expectedHead = /^adrs-([a-f0-9]{40})[a-f0-9]{16}\.json$/.exec(output.file)?.[1];
+  if (plan.repository.isNew || !expectedHead) refuse('A3 needs Plan tab approval');
+  verifyPr({repository:plan.repository,url:output.pullRequest,expectedHead,snapshot,prd,github,refuse});
+  const folder = path.join(dir,'replies');
+  if (expect(folder,'folder') && readdirSync(folder).some(name=>name.endsWith('.json'))) refuse('Process pending replies first');
+  plan.steps.find(s=>s.id==='S7').status='done';
+  plan.waitingFor=null;
+  for (const [kind,target] of [['approved','A3'],['stepDone','S7']]) {
+    plan.history.push({at:now.toISOString(),kind,target,text:output.pullRequest,by:'simon',source:'planner'});
+  }
+  return 'Merge verified. S7 is complete.';
+}
+
 function checkPrd(planDir, plan) {
   const output = plan.outputs.find(o => o.id === 'prd' && o.step === 'S6' && o.kind === 'document');
   const record = plan.history.findLast(h => h.kind === 'outputRecorded' && h.target === 'S6' && h.text?.startsWith('prd '));
@@ -621,9 +704,10 @@ function fromTerminal(planDir, plan, { kind, target, text }, now) {
  * acts only under its contract name (<target>-r<revision>.json), so a question gets one reply per revision. */
 function replies(planDir, plan) {
   const wait = plan.waitingFor;
-  if (wait?.step === 'S6' && wait.approval === 'A2') checkPrd(planDir, plan);
+  if (wait?.step === 'S7' && wait.approval === 'A3' && wait.outputs.join() === 'adrs') readDecisions(planDir,plan);
+  else if (wait?.step === 'S6' && wait.approval === 'A2') checkPrd(planDir, plan);
   else if (wait?.kind === 'approval' && (wait.step !== REVIEW.step || wait.approval !== 'A1')) {
-    refuse('only S5/A1 and S6/A2 are supported: leaving replies for the later approval skill');
+    refuse('only S5/A1, S6/A2 and S7/A3 are supported: leaving replies for the later approval skill');
   }
   const folder = path.join(planDir, 'replies');
   expect(folder, 'folder');
@@ -649,6 +733,7 @@ function replies(planDir, plan) {
     changed = true;
     // A prior decision in this batch may already have closed the approval wait.
     const problems = replyProblems(reply, asSeen.waitingFor?.kind === 'approval' ? plan : asSeen);
+    if (reply.kind === 'approve' && reply.target === 'A3' && !plan.repository.isNew) problems.push('Merge the reviewed PR for A3');
     if (problems.length) {
       plan.history.push({ at: reply.at, kind: 'refused', target: reply.target, text: problems[0], by: 'simon', source: reply.source });
       report.push(`${reply.target}: refused, ${problems[0]}`);
@@ -666,6 +751,7 @@ function replies(planDir, plan) {
 /** Summarise accepted replies only. A successful save precedes printing this line. */
 function nextAction(plan, accepted, wait) {
   const has = kind => accepted.some(reply => reply.kind === kind);
+  if (wait?.approval === 'A3') return has('approve') ? 'Architecture decisions approved. S7 is complete.' : has('requestChanges') ? 'Revise the decisions for A3.' : null;
   if (wait?.approval === 'A2') {
     if (has('approve')) return 'You approved the PRD. S6 is complete.';
     if (has('requestChanges')) return 'You asked for changes. Next: revising the PRD for A2.';
@@ -722,11 +808,11 @@ function setAside(planDir, names) {
 /** Internals the tests drive directly, to simulate two commands overlapping. */
 export const forTests = { load, save, lock };
 
-export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard'), beforeSave = () => {} } = {}) {
+export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard'), beforeSave = () => {}, github = githubRead } = {}) {
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'decisions', 'check-merge', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -735,7 +821,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
     if (!existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} has no plan.json: start the plan first`);
     const release = lock(planDir);
-    try { return change(command, planDir, positional, options, at, beforeSave); } finally { release(); }
+    try { return change(command, planDir, positional, options, at, beforeSave, github); } finally { release(); }
   } catch (error) {
     if (error instanceof Refusal) return { code: error.code, out: error.message };
     throw error;
@@ -743,7 +829,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
 }
 
 /** beforeSave: a test seam, run just before plan.json is saved. */
-function change(command, planDir, positional, options, at, beforeSave = () => {}) {
+function change(command, planDir, positional, options, at, beforeSave, github) {
   const { plan, workflow, seen } = load(planDir);
   if (command === 'replies') {
     const { report, names, changed } = replies(planDir, plan);
@@ -751,7 +837,7 @@ function change(command, planDir, positional, options, at, beforeSave = () => {}
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { prd: () => publishPrd(planDir, plan, options, at), step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
+  const done = { decisions: () => publishDecisions(planDir,plan,options,at,github), 'check-merge': () => checkMerge(planDir,plan,at,github), prd: () => publishPrd(planDir, plan, options, at), step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   const { out, undo = () => {}, keep = () => {} } = typeof done === 'string' ? { out: done } : done;
   let saved;
   try {

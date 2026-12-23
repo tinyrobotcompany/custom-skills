@@ -27,7 +27,7 @@ function texts(skill) {
 const all = (skill) => texts(skill).map((t) => t.text).join('\n');
 
 test('the writer lists its commands', () => {
-  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'review', 'replies']);
+  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'decisions', 'check-merge', 'review', 'replies']);
 });
 
 for (const skill of SKILLS) {
@@ -210,4 +210,14 @@ for (const [step, rule] of [
 
 test('PTC12 intake relays the accepted count and next action once', () => {
   assert.match(readFileSync('plan-intake/SKILL.md', 'utf8'), /one-line summary.*accepted.*next action/i);
+});
+
+test('ADR5 separates the five pre-merge checks from Simon’s A3 decision', () => {
+  const procedure = readFileSync(path.join(root, 'plan/references/decisions.md'), 'utf8');
+  for (const check of ['Branch Name','PR Title (Conventional Commits)','CI Required','Security Audit Required','Codex Review']) {
+    assert.ok(procedure.includes(check), 'missing required check '+check);
+  }
+  assert.match(procedure,/Simon’s verified merge is the A3 approval signal/);
+  assert.match(procedure,/Never recommend merging/i);
+  assert.match(procedure,/significant findings/i);
 });
