@@ -502,8 +502,21 @@ function publishDecisions(dir, plan, options, now, github) {
   const step = plan.steps.find(s=>s.id==='S7');
   if (step?.status !== 'working' || !options.file) refuse('Decisions need S7 working and --file');
   const {prd,layers} = approvedInputs(dir,plan);
-  const raw = readBounded(path.resolve(options.file), LIMITS.outputFile, 'ADR file exceeds 1 MiB');
+  const folder = path.join(path.dirname(path.dirname(dir)), '.artifacts');
+  const draft = path.resolve(options.file);
+  if (path.dirname(draft) !== folder || !expect(folder, 'folder')) refuse('Put the private ADR draft directly under the state .artifacts folder');
+  const raw = readBounded(draft, LIMITS.outputFile, 'ADR file exceeds 1 MiB', opened => {
+    if (opened.nlink !== 1 || opened.uid !== process.getuid() || (opened.mode & 0o7777) !== 0o600) {
+      refuse('Use a private ADR file owned by you with mode 0600 and no other links');
+    }
+  });
   const {snapshot,parts} = decisions(raw,layers,refuse);
+  const text = 'adrs sha256 '+createHash('sha256').update(snapshot).digest('hex');
+  // With S7 working again, every earlier A3 draft was rejected. Refuse before GitHub or disk writes.
+  // save() also enforces this across all approval rounds through the shared RR14 contract.
+  if (plan.history.some(h => h.kind === 'outputRecorded' && h.target === 'S7' && h.text === text)) {
+    refuse('Revise the rejected architecture decisions before asking for A3 again');
+  }
   const prior = plan.outputs.find(o=>o.id==='adrs');
   const pullRequest = options.pr ?? null;
   if (plan.repository.isNew && pullRequest) refuse('New projects keep decisions private');
@@ -512,7 +525,6 @@ function publishDecisions(dir, plan, options, now, github) {
   const file = 'adrs-'+head+randomBytes(8).toString('hex')+'.json';
   const output = {id:'adrs',step:'S7',title:'Architecture decisions',kind:'files',file,pullRequest,parts};
   plan.outputs = [...plan.outputs.filter(o=>o.id!=='adrs'),output];
-  const text = 'adrs sha256 '+createHash('sha256').update(snapshot).digest('hex');
   plan.history.push({at:now.toISOString(),kind:'outputRecorded',target:'S7',text,by:'planner',source:'planner'});
   plan.waitingFor = {kind:'approval',step:'S7',approval:'A3',approvalRevision:plan.revision+1,outputs:['adrs']};
   step.status = 'waitingForSimon';

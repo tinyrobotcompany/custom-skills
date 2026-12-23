@@ -4,7 +4,7 @@ import example from './fixtures/plan-stack/stack-review.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, linkSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { run } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
@@ -723,7 +723,32 @@ function records() {
   }));
   return {index:decisions.map(x=>'['+x.title+']('+x.file+')').join('\n'),decisions};
 }
-const submit = (d,data=records())=>sb(d,'decisions','--file',draft(d,()=>data));
+function privateDraft(d,data) {
+  const folder=path.join(path.dirname(path.dirname(d)),'.artifacts');
+  mkdirSync(folder,{recursive:true});
+  const file=path.join(folder,'decisions-'+(++count)+'.json');
+  writeFileSync(file,JSON.stringify(data),{mode:0o600,flag:'wx'});
+  return file;
+}
+test('ADR2 private draft must be a single owner-only file under state .artifacts',()=>{
+  const d=inS7();
+  const file=privateDraft(d,records());
+  const invoke=f=>sb(d,'decisions','--file',f);
+  for(const dir of [d,path.dirname(d)]) {
+    const outside=path.join(dir,'outside.json');
+    writeFileSync(outside,JSON.stringify(records()),{mode:0o600});
+    refused(invoke(outside),/artifacts/);
+  }
+  chmodSync(file,0o644);
+  refused(invoke(file),/private/);
+  chmodSync(file,0o600);
+  symlinkSync(file,file+'.sym');
+  refused(invoke(file+'.sym'),/link|plain/);
+  linkSync(file,file+'.hard');
+  refused(invoke(file),/private|link/);
+  assert.equal(plan(d).waitingFor,null);
+});
+const submit = (d,data=records())=>sb(d,'decisions','--file',privateDraft(d,data));
 test('ADR1 ADR2 approved inputs, complete decisions, safe files and no duplicate numbers',()=>{
   const d = inS7();
   for (const mutate of [x=>x.decisions.pop(),x=>x.decisions[0].file='../escape.md',x=>x.decisions[0].markdown=' ',x=>x.index='',x=>x.decisions[1].file='0001-plant.md',x=>x.index='x'.repeat(1048577)]) {
@@ -760,7 +785,7 @@ test('ADR3 ADR4 ADR5 new project comments and revision require a fresh A3, then 
   ok(sb(d,'replies'));
   assert.equal(plan(d).steps[6].status,'working');
   assert.equal(plan(d).history.at(-1).text,'Explain backup');
-  refused(submit(d),/recorded|revis/i);
+  refused(submit(d),/revise.*rejected/i);
   const updated=records();
   updated.decisions[0].markdown+='Export backup';
   ok(submit(d,updated));
@@ -774,7 +799,7 @@ test('ADR3 ADR4 ADR5 new project comments and revision require a fresh A3, then 
   assert.deepEqual(sound(d),[]);
 });
 test('ADR4 ADR5 existing project needs the same merged PR, owner, head and documents',()=>{
-  const d=inS7(true), data=records(), file=draft(d,()=>data);
+  const d=inS7(true), data=records(), file=privateDraft(d,data);
   data.index='[Existing](0001-existing.md)\n'+data.index.replaceAll('0001','0011').replaceAll('0002','0012');
   data.decisions.forEach((x,i)=>x.file=x.file.replace(/^..../,'001'+(i+1)));
   writeFileSync(file,JSON.stringify(data));
@@ -854,7 +879,7 @@ test('ADR5 only the expected account can publish and every page of the file list
     data.decisions.push({...data.decisions[0],file,layer:null});
     data.index+='\n[offline]('+file+')';
   }
-  const file=draft(d,()=>data);
+  const file=privateDraft(d,data);
   const pr='https://github.com/org/plant/pull/42';
   const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',data.index],...data.decisions.map(x=>['docs/adr/'+x.file,x.markdown])]);
   const changes=[...files.keys()].map(filename=>({filename,status:'added'}));
