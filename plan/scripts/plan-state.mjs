@@ -560,7 +560,22 @@ function setupInputs(dir, plan) {
   return {prd,draft:JSON.parse(decisions(raw,layers,refuse).snapshot)};
 }
 
-function startSetup(dir,plan,options) {
+function verifyDestination(destination, inspectEntry) {
+  if (path.resolve(destination)!==destination) refuse('Use a canonical destination path');
+  const root=path.parse(destination).root;
+  let folder=root;
+  for (const part of ['',...destination.slice(root.length).split(path.sep)]) {
+    folder=path.join(folder,part);
+    const stat=inspectEntry(folder);
+    if (!stat) continue;
+    if (stat.isSymbolicLink()) refuse('Destination includes a link');
+    if (!stat.isDirectory()) refuse('Destination requires a directory');
+    if (inspectEntry(path.join(folder,'.git'))) refuse('Destination inside a Git repository');
+    if (folder===destination && readdirSync(folder).length) refuse('A new project needs an empty destination');
+  }
+}
+
+function startSetup(dir,plan,options,inspectEntry) {
   setupInputs(dir,plan);
   const repository=plan.repository;
   const step=plan.steps.find(s=>s.id==='S8');
@@ -570,7 +585,7 @@ function startSetup(dir,plan,options) {
   repository.path ??= options['repo-path'] ?? null;
   if (!repository.path || !path.isAbsolute(repository.path) || /[\x00-\x1f]/.test(repository.path)
     || (options['repo-path'] && repository.path!==options['repo-path'])) refuse('Confirm the project destination with --repo-path');
-  if (repository.isNew && expect(repository.path,'folder') && readdirSync(repository.path).length) refuse('A new project needs an empty destination');
+  if (repository.isNew) verifyDestination(repository.path,inspectEntry);
   step.status='working';
   return repository.isNew ? 'S8 working. One initial template bootstrap only.' : 'S8 working. Preserve the existing repository.';
 }
@@ -874,7 +889,7 @@ function setAside(planDir, names) {
 /** Internals the tests drive directly, to simulate two commands overlapping. */
 export const forTests = { load, save, lock };
 
-export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard'), beforeSave = () => {}, github = githubRead } = {}) {
+export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard'), beforeSave = () => {}, github = githubRead, inspectEntry = entry=>lstatSync(entry,{throwIfNoEntry:false}) } = {}) {
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
@@ -887,7 +902,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
     if (!existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} has no plan.json: start the plan first`);
     const release = lock(planDir);
-    try { return change(command, planDir, positional, options, at, beforeSave, github); } finally { release(); }
+    try { return change(command, planDir, positional, options, at, beforeSave, github, inspectEntry); } finally { release(); }
   } catch (error) {
     if (error instanceof Refusal) return { code: error.code, out: error.message };
     throw error;
@@ -895,7 +910,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
 }
 
 /** beforeSave: a test seam, run just before plan.json is saved. */
-function change(command, planDir, positional, options, at, beforeSave, github) {
+function change(command, planDir, positional, options, at, beforeSave, github, inspectEntry) {
   const { plan, workflow, seen } = load(planDir);
   if (command === 'replies') {
     const { report, names, changed } = replies(planDir, plan);
@@ -905,7 +920,7 @@ function change(command, planDir, positional, options, at, beforeSave, github) {
   }
   const done = {
     setup: () => setupReview(planDir,plan,options,at,github),
-    decisions: () => publishDecisions(planDir,plan,options,at,github), 'check-merge': () => checkMerge(planDir,plan,at,github), prd: () => publishPrd(planDir, plan, options, at), step: () => positional[0]==='S8' && positional[1]==='working' ? startSetup(planDir,plan,options) : step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
+    decisions: () => publishDecisions(planDir,plan,options,at,github), 'check-merge': () => checkMerge(planDir,plan,at,github), prd: () => publishPrd(planDir, plan, options, at), step: () => positional[0]==='S8' && positional[1]==='working' ? startSetup(planDir,plan,options,inspectEntry) : step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   const { out, undo = () => {}, keep = () => {} } = typeof done === 'string' ? { out: done } : done;
   let saved;
   try {

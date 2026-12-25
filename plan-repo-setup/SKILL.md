@@ -51,6 +51,6 @@ control characters, option-like names and unexpected destinations. Never execute
    instructions and controls. Never push directly to main. Report gaps without changing protections
    or unrelated files. Do not replace project content with the template.
 6. Verify main protection before project work. Inspect the active ruleset, no bypass actors,
-   PR requirement, all five strict GitHub Actions checks, current CI and security results, and
-   the required secret names. If anything is missing or failed, stop and report it. Only then
+   PR requirement, exactly five strict GitHub Actions checks (global AGENTS section 6), current CI and security results, and
+   the required secret names. If extra gates apply, preserve them and ask Simon to resolve the conflict. If anything is missing or failed, stop and report it. Only then
    follow `plan-agent-instructions`. Stop after A4. Never start S9.

@@ -15,6 +15,8 @@ export function setupName(repository, supplied, refuse) {
 function verifyProtection(rules, get, root, refuse) {
   const protection = Array.isArray(rules) && rules.find(r=>r.type==='required_status_checks')?.parameters;
   const checks = protection?.required_status_checks;
+  // Global AGENTS section 6 requires exactly five. Never ask an agent to remove other gates.
+  if (Array.isArray(checks) && checks.length>requiredChecks.length) refuse('Ask Simon about extra required checks and preserve every protection');
   if (!Array.isArray(checks) || !protection.strict_required_status_checks_policy
     || !rules.some(r=>r.type==='pull_request') || checks.length!==requiredChecks.length
     || !requiredChecks.every(name=>checks.some(c=>c.context===name && c.integration_id===15368))) {

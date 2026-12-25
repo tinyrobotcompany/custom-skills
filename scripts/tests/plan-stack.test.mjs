@@ -4,7 +4,7 @@ import example from './fixtures/plan-stack/stack-review.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, linkSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, chmodSync, linkSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { run } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
@@ -903,6 +903,12 @@ test('ADR5 only the expected account can publish and every page of the file list
   ok(send());
 });
 
+// Fixtures live in an ignored folder within this Git checkout. Model the outer
+// filesystem as absent, leaving every entry in the test sandbox real.
+function startFixture(d,...args) {
+  return run(['step','S8','working',...args,'--plan',d],{now,stateDir:path.dirname(path.dirname(d)),
+    inspectEntry:entry=>entry===scratch||entry.startsWith(scratch+path.sep)?lstatSync(entry,{throwIfNoEntry:false}):undefined});
+}
 // S8. Start from the writer's A3-approved documents. Fake only GitHub.
 function setupFixture(existing=false) {
   const d=inS7();
@@ -951,23 +957,23 @@ function setupFixture(existing=false) {
 }
 test('RSU1 S8 verifies A3 and recorded inputs before project work',()=>{
   const d=inS7();
-  refused(sb(d,'step','S8','working'),/S7|A3/);
+  refused(startFixture(d),/S7|A3/);
   const {d:dir}=setupFixture();
   for(const output of plan(dir).outputs){
     const file=path.join(dir,output.file), original=readFileSync(file);
     writeFileSync(file,original+' ');
-    refused(sb(dir,'step','S8','working'),/recorded/);
+    refused(startFixture(dir),/recorded/);
     writeFileSync(file,original);
   }
   const p=plan(dir);
   p.history=p.history.filter(h=>h.target!=='A3');
   writeFileSync(path.join(dir,'plan.json'),JSON.stringify(p));
-  refused(sb(dir,'step','S8','working'),/A3/);
+  refused(startFixture(dir),/A3/);
 });
 for (const existing of [true,false]) test('RSU2 RSU3 RSU4 RSU5 setup and verified A4, existing='+existing,()=>{
   const {d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url}=setupFixture(existing);
   refused(publishSetup(),/S8/);
-  ok(sb(d,'step','S8','working'));
+  ok(startFixture(d));
   refused(sb(d,'step','S8','done'),/A4/);
   refused(sb(d,'step','S8','notApplicable','--reason','skip','--by','simon'),/A4/);
   refused(publishSetup(url.replace('org','other')),/repository/);
@@ -1026,8 +1032,8 @@ test('RSU2 bootstrap only once at an empty destination and never for an existing
   const p=plan(d), destination=p.repository.path;
   p.repository.name=null;
   writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
-  refused(sb(d,'step','S8','working'),/repo-name/);
-  const start=()=>sb(d,'step','S8','working','--repo-name','org/plant');
+  refused(startFixture(d),/repo-name/);
+  const start=()=>startFixture(d,'--repo-name','org/plant');
   mkdirSync(destination);
   const marker=path.join(destination,'keep');
   writeFileSync(marker,'untouched');
@@ -1038,21 +1044,21 @@ test('RSU2 bootstrap only once at an empty destination and never for an existing
   assert.equal(plan(d).repository.name,'org/plant');
   refused(start(),/resume/i);
   const other=setupFixture(true);
-  assert.doesNotMatch(ok(sb(other.d,'step','S8','working')).out,/bootstrap/i);
-  refused(sb(other.d,'step','S8','working'),/resume/i);
+  assert.doesNotMatch(ok(startFixture(other.d)).out,/bootstrap/i);
+  refused(startFixture(other.d),/resume/i);
 });
 
 test('RSU1 require an explicit missing owner/name and match existing A3',()=>{
   const {d}=setupFixture(true), p=plan(d);
   p.repository.name=null;
   writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
-  refused(sb(d,'step','S8','working'),/repo-name/);
-  refused(sb(d,'step','S8','working','--repo-name','wrong/name'),/A3/);
-  ok(sb(d,'step','S8','working','--repo-name','org/plant'));
+  refused(startFixture(d),/repo-name/);
+  refused(startFixture(d,'--repo-name','wrong/name'),/A3/);
+  ok(startFixture(d,'--repo-name','org/plant'));
 });
 for(const merged of [false,true]) test('RSU5 require successful head checks and no bypass, merged='+merged,()=>{
   const {d,policy,runs,publishSetup,check,merge}=setupFixture();
-  ok(sb(d,'step','S8','working'));
+  ok(startFixture(d));
   if(merged){ok(publishSetup());merge();}
   const verify=merged?check:publishSetup;
   for(const bypass of [undefined,[{actor_type:'Team'}]]){
@@ -1075,4 +1081,32 @@ for(const merged of [false,true]) test('RSU5 require successful head checks and 
   refused(verify(),/check/i);
   runs.pop();
   ok(verify());
+});
+
+test('RSU2 reject linked destinations, linked parents and enclosing repositories before bootstrap',()=>{
+  const {d}=setupFixture(), p=plan(d), folder=p.repository.path;
+  mkdirSync(folder);
+  const link=folder+'-link';
+  symlinkSync(folder,link);
+  for(const [destination,pattern] of [[link,/link/],[path.join(link,'child'),/link/],[folder+'/../elsewhere',/canonical/]]){
+    p.repository.path=destination;
+    writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
+    refused(startFixture(d),pattern);
+  }
+  p.repository.path=path.join(folder,'missing','child');
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
+  const git=path.join(folder,'.git');
+  writeFileSync(git,'gitdir: elsewhere');
+  refused(startFixture(d),/repository/);
+  rmSync(git);
+  mkdirSync(git);
+  refused(startFixture(d),/repository/);
+  assert.equal(plan(d).steps[7].status,'notStarted');
+});
+test('RSU2 extra required checks need an owner decision, never remove protections',()=>{
+  const {d,checks,publishSetup}=setupFixture();
+  ok(startFixture(d));
+  checks.push({context:'Extra gate',integration_id:15368});
+  refused(publishSetup(),/Simon.*preserve/i);
+  assert.equal(checks.length,6);
 });
