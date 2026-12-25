@@ -64,7 +64,7 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 | Go-live readiness, control gaps, AI guardrails | `assurance-engineering` |
 | Microsoft Agent Framework agents/workflows | `microsoft-agent-framework` (+ `microsoft-agent-framework-mcp` for MCP tools) |
 | Designing or troubleshooting MCP servers | `mcp-servers` |
-| Planning a project with Switchboard, continuing a plan, or the message "Simon replied in the Plan tab. Read the plan state file." | `plan` (steps S1 to S4 through `plan-intake`, S5 and its approval A1 through `plan-stack`, S6 and its approval A2 through `plan-prd`, S7 and its approval A3 through `architecture-decision-records` and the plan decisions procedure) |
+| Planning a project with Switchboard, continuing a plan, or the message "Simon replied in the Plan tab. Read the plan state file." | `plan` (steps S1 to S4 through `plan-intake`, S5 and its approval A1 through `plan-stack`, S6 and its approval A2 through `plan-prd`, S7 and its approval A3 through `architecture-decision-records` and the plan decisions procedure, S8 and A4 through `plan-repo-setup` and `plan-agent-instructions`) |
 
 If a needed skill is missing from your runtime, say so and continue using the rules below. Do not quietly do without it.
 
@@ -72,7 +72,7 @@ If a needed skill is missing from your runtime, say so and continue using the ru
 
 ## 2. Non-negotiables (stop-the-line rules)
 
-1. **Never commit to `main`.** Pull requests are the only path to `main`.
+1. **Never commit to `main`.** Pull requests are the only path to `main`. Simon’s only S8 exception (2026-12-24) is the initial root commit of a brand-new empty private repository, limited to the standard template and engineering controls. Follow `plan-repo-setup` once. Protect main before project work. All project content, including approved documents and agent instructions, requires a protected PR. Never repeat the exception or apply it to an existing repository.
 2. **Never merge** a PR without Simon's explicit permission for that PR. Prepare it so it can be merged, then stop. Never propose a merge, even as a suggestion, while a required check fails or a significant finding is open. Say what is still open instead.
 3. **Never use `--no-verify`**, never disable or weaken a hook, test, coverage gate, check, ruleset or review to get green.
 4. **Never force-push** unless Simon agreed to it for that branch.

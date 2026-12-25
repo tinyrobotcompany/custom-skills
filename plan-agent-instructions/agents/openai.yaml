@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Agent Instructions"
+  short_description: "Prepare project guidance and verify the setup PR merge."
+  default_prompt: "Prepare the S8 project instructions and stop for Simon’s setup PR review."

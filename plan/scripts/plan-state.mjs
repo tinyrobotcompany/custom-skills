@@ -8,6 +8,7 @@
 //   never replaces one already there;
 // - a reply acts only under the one name Switchboard gives it, so it acts at most once.
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, realpathSync, rmSync, linkSync, unlinkSync, openSync, fstatSync, readSync, closeSync, constants } from 'node:fs';
+import { setupName, verifySetup } from './setup.mjs';
 import { decisions, githubRead, verifyPr } from './decisions.mjs';
 import { homedir } from 'node:os';
 import { createHash, randomBytes } from 'node:crypto';
@@ -35,7 +36,8 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   more-follow-ups --text <his question>                                        (typed in the terminal)
   prd --file <path>                        (S6: record the PRD and wait for A2)
   decisions --file <path> [--pr <url> --branch <docs/branch>] (S7: wait for A3)
-  check-merge                              (verify the existing project's merge for A3)
+  setup --pr <url>                         (S8: record the protected setup PR for A4)
+  check-merge                              (verify Simon's merge for A3 or A4)
   review --file <path>                     (S5: check the stack review, save it as stack-review.json, record it)
   replies                                                                      (act on the Plan tab's replies)`;
 
@@ -384,6 +386,7 @@ function step(plan, workflow, [id, status], o, now) {
   if (id === 'S2' && !plan.repository.isNew && status === 'notApplicable') refuse('S2 scans an existing repository: it is not applicable only to a new one (IDEA-02)');
   if (status === 'done' && s.status !== 'working') refuse(`${id} has not started`);
   const closing = workflow.steps.find((x) => x.id === id)?.approval;
+  if (id==='S8' && status!=='working') refuse('Only Simon’s verified setup PR merge closes A4');
   if (status === 'done' && closing) refuse(`${id} is done only once Simon approves ${closing} in the Plan tab`);
   if (previous && !['done', 'notApplicable'].includes(previous.status)) refuse(`${previous.id} is not finished`);
   if (closing && status === 'notApplicable') refuse(`${id} cannot be skipped: only the Plan tab decides ${closing}`);
@@ -545,7 +548,83 @@ function readDecisions(dir, plan) {
   return {prd,snapshot,output};
 }
 
+function setupInputs(dir, plan) {
+  const {prd,layers}=approvedInputs(dir,plan);
+  const approval=plan.history.findLast(h=>h.kind==='approved' && h.target==='A3');
+  const output=plan.outputs.find(o=>o.id==='adrs');
+  if (!plan.steps.some(s=>s.id==='S7' && s.status==='done') || approval?.by!=='simon'
+    || (plan.repository.isNew ? approval.source!=='tab' : approval.source!=='planner' || !output?.pullRequest || approval.text!==output.pullRequest)) {
+    refuse('S8 needs completed S7 and verified A3 approval');
+  }
+  const raw=recordedFile(dir,plan,'adrs','S7');
+  return {prd,draft:JSON.parse(decisions(raw,layers,refuse).snapshot)};
+}
+
+function verifyDestination(destination, inspectEntry) {
+  if (path.resolve(destination)!==destination) refuse('Use a canonical destination path');
+  const root=path.parse(destination).root;
+  let folder=root;
+  for (const part of ['',...destination.slice(root.length).split(path.sep)]) {
+    folder=path.join(folder,part);
+    const stat=inspectEntry(folder);
+    if (!stat) continue;
+    if (stat.isSymbolicLink()) refuse('Destination includes a link');
+    if (!stat.isDirectory()) refuse('Destination requires a directory');
+    if (inspectEntry(path.join(folder,'.git'))) refuse('Destination inside a Git repository');
+    if (folder===destination && readdirSync(folder).length) refuse('A new project needs an empty destination');
+  }
+}
+
+function startSetup(dir,plan,options,inspectEntry) {
+  setupInputs(dir,plan);
+  const repository=plan.repository;
+  const step=plan.steps.find(s=>s.id==='S8');
+  if (step.status!=='notStarted' || plan.waitingFor) refuse('Resume the existing S8 work. Do not repeat initial setup.');
+  repository.name=setupName(repository,options['repo-name'],refuse);
+  if (!repository.isNew && !plan.outputs.find(o=>o.id==='adrs').pullRequest.startsWith('https://github.com/'+repository.name+'/pull/')) refuse('Repository must match the A3 PR');
+  repository.path ??= options['repo-path'] ?? null;
+  if (!repository.path || !path.isAbsolute(repository.path) || /[\x00-\x1f]/.test(repository.path)
+    || (options['repo-path'] && repository.path!==options['repo-path'])) refuse('Confirm the project destination with --repo-path');
+  if (repository.isNew) verifyDestination(repository.path,inspectEntry);
+  step.status='working';
+  return repository.isNew ? 'S8 working. One initial template bootstrap only.' : 'S8 working. Preserve the existing repository.';
+}
+
+function setupReview(dir,plan,options,now,github,merging=false) {
+  const step=plan.steps.find(s=>s.id==='S8');
+  const wait=plan.waitingFor;
+  const pending=step?.status==='waitingForSimon' && wait?.approval==='A4' && wait.step==='S8' && wait.outputs.join()==='setup';
+  if (!pending && (merging || wait || step?.status!=='working')) refuse('S8 must be working or waiting for A4');
+  const inputs=setupInputs(dir,plan);
+  const previous=plan.outputs.find(o=>o.id==='setup');
+  const recorded=pending ? JSON.parse(recordedFile(dir,plan,'setup','S8')) : null;
+  if (pending && (recorded.url!==previous?.pullRequest || (!merging && options.pr!==recorded.url))) refuse('Use the original setup PR');
+  const url=merging ? recorded.url : options.pr;
+  const receipt=verifySetup({...inputs,repository:plan.repository,url,prior:merging ? recorded : null,github,refuse});
+  if (merging) {
+    step.status='done';
+    plan.waitingFor=null;
+    for(const [kind,target] of [['approved','A4'],['stepDone','S8']]) {
+      plan.history.push({at:now.toISOString(),kind,target,text:url,by:'simon',source:'planner'});
+    }
+    return 'Repository setup complete. S8 is approved. Stop here.';
+  }
+  const snapshot=JSON.stringify(receipt);
+  if (Buffer.byteLength(snapshot)>LIMITS.outputFile) refuse('Setup receipt exceeds 1 MiB');
+  const file='setup-'+randomBytes(12).toString('hex')+'.json';
+  const output={id:'setup',step:'S8',title:'Repository setup',kind:'files',file,pullRequest:url,parts:[]};
+  plan.outputs=[...plan.outputs.filter(o=>o.id!=='setup'),output];
+  const text='setup sha256 '+createHash('sha256').update(snapshot).digest('hex');
+  plan.history.push({at:now.toISOString(),kind:'outputRecorded',target:'S8',text,by:'planner',source:'planner'});
+  plan.waitingFor={kind:'approval',step:'S8',approval:'A4',approvalRevision:plan.revision+1,outputs:['setup']};
+  step.status='waitingForSimon';
+  const target=path.join(dir,file);
+  writePrivate(target,snapshot,'wx');
+  return {out:'Setup PR recorded. Waiting for Simon’s merge for A4.',undo:()=>rmSync(target,{force:true})};
+}
+
 function checkMerge(dir, plan, now, github) {
+  if (plan.waitingFor?.approval==='A4') return setupReview(dir,plan,null,now,github,true);
   const {prd,snapshot,output} = readDecisions(dir,plan);
   const expectedHead = /^adrs-([a-f0-9]{40})[a-f0-9]{16}\.json$/.exec(output.file)?.[1];
   if (plan.repository.isNew || !expectedHead) refuse('A3 needs Plan tab approval');
@@ -704,10 +783,11 @@ function fromTerminal(planDir, plan, { kind, target, text }, now) {
  * acts only under its contract name (<target>-r<revision>.json), so a question gets one reply per revision. */
 function replies(planDir, plan) {
   const wait = plan.waitingFor;
-  if (wait?.step === 'S7' && wait.approval === 'A3' && wait.outputs.join() === 'adrs') readDecisions(planDir,plan);
+  if (wait?.approval === 'A4' && wait.step==='S8' && wait.outputs.join()==='setup') recordedFile(planDir,plan,'setup','S8');
+  else if (wait?.step === 'S7' && wait.approval === 'A3' && wait.outputs.join() === 'adrs') readDecisions(planDir,plan);
   else if (wait?.step === 'S6' && wait.approval === 'A2') checkPrd(planDir, plan);
   else if (wait?.kind === 'approval' && (wait.step !== REVIEW.step || wait.approval !== 'A1')) {
-    refuse('only S5/A1, S6/A2 and S7/A3 are supported: leaving replies for the later approval skill');
+    refuse('only S5/A1, S6/A2, S7/A3 and the S8/A4 setup PR are supported: leaving replies for the later approval skill');
   }
   const folder = path.join(planDir, 'replies');
   expect(folder, 'folder');
@@ -733,6 +813,7 @@ function replies(planDir, plan) {
     changed = true;
     // A prior decision in this batch may already have closed the approval wait.
     const problems = replyProblems(reply, asSeen.waitingFor?.kind === 'approval' ? plan : asSeen);
+    if (reply.target === 'A4') problems.push('Only Simon’s verified merge completes A4');
     if (reply.kind === 'approve' && reply.target === 'A3' && !plan.repository.isNew) problems.push('Merge the reviewed PR for A3');
     if (problems.length) {
       plan.history.push({ at: reply.at, kind: 'refused', target: reply.target, text: problems[0], by: 'simon', source: reply.source });
@@ -808,11 +889,11 @@ function setAside(planDir, names) {
 /** Internals the tests drive directly, to simulate two commands overlapping. */
 export const forTests = { load, save, lock };
 
-export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard'), beforeSave = () => {}, github = githubRead } = {}) {
+export function run(argv, { now = () => new Date(), stateDir = process.env.Switchboard__StateDirectory ?? path.join(homedir(), '.switchboard'), beforeSave = () => {}, github = githubRead, inspectEntry = entry=>lstatSync(entry,{throwIfNoEntry:false}) } = {}) {
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'decisions', 'check-merge', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'decisions', 'setup', 'check-merge', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -821,7 +902,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
     if (command === 'start') return { code: 0, out: start(planDir, options, at) };
     if (!existsSync(path.join(planDir, 'plan.json'))) refuse(`${planDir} has no plan.json: start the plan first`);
     const release = lock(planDir);
-    try { return change(command, planDir, positional, options, at, beforeSave, github); } finally { release(); }
+    try { return change(command, planDir, positional, options, at, beforeSave, github, inspectEntry); } finally { release(); }
   } catch (error) {
     if (error instanceof Refusal) return { code: error.code, out: error.message };
     throw error;
@@ -829,7 +910,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
 }
 
 /** beforeSave: a test seam, run just before plan.json is saved. */
-function change(command, planDir, positional, options, at, beforeSave, github) {
+function change(command, planDir, positional, options, at, beforeSave, github, inspectEntry) {
   const { plan, workflow, seen } = load(planDir);
   if (command === 'replies') {
     const { report, names, changed } = replies(planDir, plan);
@@ -837,7 +918,9 @@ function change(command, planDir, positional, options, at, beforeSave, github) {
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
-  const done = { decisions: () => publishDecisions(planDir,plan,options,at,github), 'check-merge': () => checkMerge(planDir,plan,at,github), prd: () => publishPrd(planDir, plan, options, at), step: () => step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
+  const done = {
+    setup: () => setupReview(planDir,plan,options,at,github),
+    decisions: () => publishDecisions(planDir,plan,options,at,github), 'check-merge': () => checkMerge(planDir,plan,at,github), prd: () => publishPrd(planDir, plan, options, at), step: () => positional[0]==='S8' && positional[1]==='working' ? startSetup(planDir,plan,options,inspectEntry) : step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   const { out, undo = () => {}, keep = () => {} } = typeof done === 'string' ? { out: done } : done;
   let saved;
   try {

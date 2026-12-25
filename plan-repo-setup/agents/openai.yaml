@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Repository Setup"
+  short_description: "Prepare the project repository after architecture approval."
+  default_prompt: "Continue the approved plan through S8 repository setup and stop at A4."
