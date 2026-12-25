@@ -9,7 +9,7 @@ import { validate } from '../../plan/contracts/json-schema-lite.mjs';
 import { planProblems, replyFileName } from '../../plan/contracts/plan-contracts.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const SKILLS = ['plan', 'plan-intake', 'plan-stack', 'plan-prd'];
+const SKILLS = ['plan', 'plan-intake', 'plan-stack', 'plan-prd', 'plan-repo-setup', 'plan-agent-instructions'];
 // Skills that run S1 to S4: they start plans and record answers typed in the terminal.
 const INTAKE = ['plan', 'plan-intake'];
 const NOTICE = 'Simon replied in the Plan tab. Read the plan state file.';
@@ -27,7 +27,7 @@ function texts(skill) {
 const all = (skill) => texts(skill).map((t) => t.text).join('\n');
 
 test('the writer lists its commands', () => {
-  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'decisions', 'check-merge', 'review', 'replies']);
+  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'decisions', 'setup', 'check-merge', 'review', 'replies']);
 });
 
 for (const skill of SKILLS) {
@@ -220,4 +220,11 @@ test('ADR5 separates the five pre-merge checks from Simon’s A3 decision', () =
   assert.match(procedure,/Simon’s verified merge is the A3 approval signal/);
   assert.match(procedure,/Never recommend merging/i);
   assert.match(procedure,/significant findings/i);
+});
+
+test('RSU1 RSU2 RSU3 RSU4 RSU5 one foundation exception and one protected project PR',()=>{
+  const setup=all('plan-repo-setup'), instructions=all('plan-agent-instructions');
+  for(const term of ['plan-repo-setup','plan-agent-instructions','Never start S9']) assert.ok(all('plan').includes(term),term);
+  for(const term of ['repository-bootstrap','simonholmes001/project-template','scripts/new-project.sh','apply-template.sh','--profile repo-only','private','empty','existing repository','initial','main','five','scripts/setup-hooks.sh','scripts/test.sh','A3','plan-state step S8 working','plan-agent-instructions']) assert.ok(setup.includes(term),term);
+  for(const term of ['docs/PRD.md','docs/adr/README.md','AGENTS.md','CLAUDE.md','.claude/skills/','chore/plan-setup','coverage','return','changeset','approval','global','secrets','plan-state setup','plan-state check-merge','Never start S9']) assert.ok(instructions.includes(term),term);
 });

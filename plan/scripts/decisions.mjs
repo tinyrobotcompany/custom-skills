@@ -30,7 +30,7 @@ export function decisions(raw, layers, refuse) {
   return {parts, snapshot:JSON.stringify({index:draft.index, decisions:records})};
 }
 
-function project(repository, refuse) {
+export function project(repository, refuse) {
   if (repository.name) return repository.name;
   let origin;
   try {
@@ -43,7 +43,7 @@ function project(repository, refuse) {
 }
 
 // Simon's GitHub account is the approval authority, independent of the current gh session.
-const isSimon = user => user?.id === 31061938 && user.login?.toLowerCase() === 'simonholmes001';
+export const isSimon = user => user?.id === 31061938 && user.login?.toLowerCase() === 'simonholmes001';
 
 function verifyFiles(get, route, count, draft, refuse) {
   const remaining = new Set(['docs/PRD.md','docs/adr/README.md',...draft.decisions.map(record=>'docs/adr/'+record.file)]);

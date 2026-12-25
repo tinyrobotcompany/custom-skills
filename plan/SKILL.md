@@ -1,6 +1,6 @@
 ---
 name: plan
-description: "Run Switchboard's planning workflow for an idea, in order, from the plan's recorded workflow copy: hand each step to the skill for it, keep the plan state current through its writer script, plan-state.mjs, and stop whenever the plan waits for Simon or reaches an approval point. This version covers S1 to S4 through plan-intake and S5 through plan-stack and S6 through plan-prd and S7 through architecture-decision-records. Use when Simon asks to plan a project, to continue a plan, or when the message is \"Simon replied in the Plan tab. Read the plan state file.\""
+description: "Run Switchboard's planning workflow for an idea, in order, from the plan's recorded workflow copy: hand each step to the skill for it, keep the plan state current through its writer script, plan-state.mjs, and stop whenever the plan waits for Simon or reaches an approval point. This version covers S1 to S4 through plan-intake and S5 through plan-stack and S6 through plan-prd and S7 through architecture-decision-records and S8 through plan-repo-setup and plan-agent-instructions. Use when Simon asks to plan a project, to continue a plan, or when the message is \"Simon replied in the Plan tab. Read the plan state file.\""
 metadata:
   category: engineering-practice
   subdomain: planning
@@ -13,7 +13,7 @@ Runs the standard planning workflow (Switchboard Plan PRD, SKL-09) in order and 
 point. The workflow, its steps, approval points and base questions are defined once in this folder's
 `workflow.json`; see [README.md](README.md).
 
-**This version covers S1 to S7.** On A3 approval stop. Never start S8.
+**This version covers S1 to S8.** On A4 approval stop. Never start S9.
 
 ## Rules
 
@@ -56,4 +56,7 @@ point. The workflow, its steps, approval points and base questions are defined o
 5. **S6 and its approval A2:** after A1, load and follow `plan-prd`. After approval continue to S7.
 6. **S7 and its approval A3:** on A2 approval or resuming an approved PRD, follow
    [the decisions procedure](references/decisions.md) with `architecture-decision-records`.
-   Use the same procedure for pending A3 and revisions. Stop after A3.
+   Use the same procedure for pending A3 and revisions. Stop on A3 approval until Simon asks to continue.
+
+7. **S8 and its approval A4:** on continuing after A3, follow `plan-repo-setup` and
+   `plan-agent-instructions`. Only Simon’s verified GitHub merge closes A4. Stop after S8.

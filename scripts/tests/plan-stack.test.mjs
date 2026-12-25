@@ -486,8 +486,9 @@ for (const { id, approval } of workflow.steps.filter(s => s.approval)) test('PS7
   }
   writeFileSync(path.join(d, 'plan.json'), JSON.stringify(p));
   assert.deepEqual(sound(d), []);
-  refused(sb(d, 'step', id, 'done'), /Plan tab/);
-  refused(sb(d, 'step', id, 'notApplicable', '--reason', 'Skip', '--by', 'simon'), /Plan tab/);
+  const gate = approval === 'A4' ? /verified setup PR merge.*A4/ : /Plan tab/;
+  refused(sb(d, 'step', id, 'done'), gate);
+  refused(sb(d, 'step', id, 'notApplicable', '--reason', 'Skip', '--by', 'simon'), gate);
   assert.deepEqual(plan(d), p);
   if (approval === 'A1') return;
   p.steps.find(s => s.id === id).status = 'waitingForSimon';
@@ -900,4 +901,138 @@ test('ADR5 only the expected account can publish and every page of the file list
   refused(send(),/file/i);
   changes[100]=last;
   ok(send());
+});
+
+// S8. Start from the writer's A3-approved documents. Fake only GitHub.
+function setupFixture(existing=false) {
+  const d=inS7();
+  ok(submit(d));
+  replyFrom(d,{kind:'approve',target:'A3'});
+  ok(sb(d,'replies'));
+  const current=plan(d), name='org/plant';
+  current.repository={name,path:path.join(path.dirname(path.dirname(d)),'plant'),isNew:!existing};
+  if(existing) {
+    Object.assign(current.steps[1],{status:'done',notApplicableReason:null,decidedBy:null});
+    current.outputs.at(-1).pullRequest='https://github.com/org/plant/pull/42';
+    Object.assign(current.history.at(-2),{source:'planner',text:current.outputs.at(-1).pullRequest});
+  }
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(current));
+  const owner={id:31061938,login:'simonholmes001'};
+  const url='https://github.com/org/plant/pull/43';
+  const pr={state:'open',html_url:url,head:{sha:'c'.repeat(40),ref:'chore/plan-setup',repo:{full_name:name}},base:{ref:'main',repo:{full_name:name}}};
+  const draft=records();
+  const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',draft.index],...draft.decisions.map(x=>['docs/adr/'+x.file,x.markdown]),
+    ['AGENTS.md','Read docs/PRD.md and docs/adr/README.md. Run scripts/test.sh.'],['CLAUDE.md','Read AGENTS.md first.']]);
+  const changes=[...files.keys()].filter(file=>!existing||!file.startsWith('docs/')).map(filename=>({filename,status:'added'}));
+  const checks=['Branch Name','PR Title (Conventional Commits)','CI Required','Security Audit Required','Codex Review'].map(context=>({context,integration_id:15368}));
+  const rules=[{type:'pull_request'},{type:'required_status_checks',parameters:{strict_required_status_checks_policy:true,required_status_checks:checks}}];
+  const calls=[];
+  function github(route) {
+    calls.push(route);
+    if(route==='user') return owner;
+    if(route==='repos/org/plant') return {private:true,full_name:name,default_branch:'main'};
+    if(route==='repos/org/plant/rules/branches/main') return rules;
+    if(route==='repos/org/plant/pulls/43') return {...pr,changed_files:changes.length};
+    if(route==='repos/org/plant/pulls/43/files?per_page=100&page=1') return changes;
+    const match=/^repos\/org\/plant\/contents\/(.+)\?ref=([a-f0-9]{40})$/.exec(route);
+    if(!match||!files.has(match[1])||match[2] !== (pr.merged?pr.merge_commit_sha:pr.head.sha)) throw Error('unverified');
+    return {type:'file',encoding:'base64',content:Buffer.from(files.get(match[1])).toString('base64')};
+  }
+  const call=(...args)=>run([...args,'--plan',d],{now,stateDir:path.dirname(path.dirname(d)),github});
+  const publishSetup=(link=url)=>call('setup','--pr',link);
+  const check=()=>call('check-merge');
+  const merge=()=>Object.assign(pr,{state:'closed',merged:true,merged_by:{...owner},merged_at:now().toISOString(),merge_commit_sha:'f'.repeat(40)});
+  return {d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url};
+}
+test('RSU1 S8 verifies A3 and recorded inputs before project work',()=>{
+  const d=inS7();
+  refused(sb(d,'step','S8','working'),/S7|A3/);
+  const {d:dir}=setupFixture();
+  for(const output of plan(dir).outputs){
+    const file=path.join(dir,output.file), original=readFileSync(file);
+    writeFileSync(file,original+' ');
+    refused(sb(dir,'step','S8','working'),/recorded/);
+    writeFileSync(file,original);
+  }
+  const p=plan(dir);
+  p.history=p.history.filter(h=>h.target!=='A3');
+  writeFileSync(path.join(dir,'plan.json'),JSON.stringify(p));
+  refused(sb(dir,'step','S8','working'),/A3/);
+});
+for (const existing of [true,false]) test('RSU2 RSU3 RSU4 RSU5 setup and verified A4, existing='+existing,()=>{
+  const {d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url}=setupFixture(existing);
+  refused(publishSetup(),/S8/);
+  ok(sb(d,'step','S8','working'));
+  refused(sb(d,'step','S8','done'),/A4/);
+  refused(sb(d,'step','S8','notApplicable','--reason','skip','--by','simon'),/A4/);
+  refused(publishSetup(url.replace('org','other')),/repository/);
+  assert.deepEqual(calls,[]);
+  for(const [object,key,value] of [[pr.base.repo,'full_name','org/other'],[pr.head.repo,'full_name','org/other'],[pr.base,'ref','release']]){
+    const saved=object[key];
+    object[key]=value;
+    refused(publishSetup(),/branch|repository/i);
+    object[key]=saved;
+  }
+  pr.head.ref='feat/other';
+  refused(publishSetup(),/branch/);
+  pr.head.ref='chore/plan-setup';
+  const gate=checks.pop();
+  refused(publishSetup(),/check|protect/i);
+  checks.push(gate);
+  changes.push({filename:'backend/app.cs',status:'added'});
+  refused(publishSetup(),/file/i);
+  changes.pop();
+  for (const [file,original] of files) {
+    files.set(file,' ');
+    refused(publishSetup(),/document|file|instruction|match|empty/i);
+    files.set(file,original);
+  }
+  ok(publishSetup());
+  assert.equal(plan(d).outputs.at(-1).pullRequest,url);
+  assert.equal(plan(d).waitingFor.approval,'A4');
+  refused(check(),/merge/i);
+  refused(publishSetup(url+'1'),/original|same/i);
+  pr.head.sha='d'.repeat(40);
+  ok(publishSetup());
+  pr.state='closed';
+  refused(check(),/merge/i);
+  merge();
+  pr.head.sha='c'.repeat(40);
+  refused(check(),/head|changed/i);
+  pr.head.sha='d'.repeat(40);
+  pr.merged_by.id=12;
+  refused(check(),/Simon|owner/i);
+  pr.merged_by.id=owner.id;
+  const original=files.get('AGENTS.md');
+  files.set('AGENTS.md',original+' edit');
+  refused(check(),/changed|match/i);
+  files.set('AGENTS.md',original);
+  replyFrom(d,{kind:'approve',target:'A4'});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).waitingFor.approval,'A4');
+  ok(check());
+  refused(check(),/A3|A4/);
+  assert.deepEqual(plan(d).steps.slice(7,9).map(s=>s.status),['done','notStarted']);
+  assert.deepEqual(plan(d).history.slice(-2).map(h=>[h.kind,h.target]),[['approved','A4'],['stepDone','S8']]);
+  assert.deepEqual(sound(d),[]);
+});
+test('RSU2 bootstrap only once at an empty destination and never for an existing project',()=>{
+  const {d}=setupFixture();
+  const p=plan(d), destination=p.repository.path;
+  p.repository.name=null;
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
+  refused(sb(d,'step','S8','working'),/repo-name/);
+  const start=()=>sb(d,'step','S8','working','--repo-name','org/plant');
+  mkdirSync(destination);
+  const marker=path.join(destination,'keep');
+  writeFileSync(marker,'untouched');
+  refused(start(),/empty/);
+  assert.equal(readFileSync(marker,'utf8'),'untouched');
+  rmSync(marker);
+  assert.match(ok(start()).out,/bootstrap/i);
+  assert.equal(plan(d).repository.name,'org/plant');
+  refused(start(),/resume/i);
+  const other=setupFixture(true);
+  assert.doesNotMatch(ok(sb(other.d,'step','S8','working')).out,/bootstrap/i);
+  refused(sb(other.d,'step','S8','working'),/resume/i);
 });
