@@ -13,15 +13,25 @@ export function setupName(repository, supplied, refuse) {
 }
 
 function verifyProtection(rules, get, root, refuse) {
-  const protection = Array.isArray(rules) && rules.find(r=>r.type==='required_status_checks')?.parameters;
-  const checks = protection?.required_status_checks;
-  // Global AGENTS section 6 requires exactly five. Never ask an agent to remove other gates.
-  if (Array.isArray(checks) && checks.length>requiredChecks.length) refuse('Ask Simon about extra required checks and preserve every protection');
-  if (!Array.isArray(checks) || !protection.strict_required_status_checks_policy
-    || !rules.some(r=>r.type==='pull_request') || checks.length!==requiredChecks.length
-    || !requiredChecks.every(name=>checks.some(c=>c.context===name && c.integration_id===15368))) {
-    refuse('Protect main with pull requests and the five required GitHub Actions checks');
+  if (!Array.isArray(rules) || !rules.some(rule=>rule?.type==='pull_request')) {
+    refuse('Protect main with pull requests');
   }
+  // Section 6 applies to the combined checks on main, across all active rulesets.
+  const checks=new Set();
+  for (const rule of rules) {
+    if (rule?.type!=='required_status_checks') continue;
+    const items=rule.parameters?.required_status_checks;
+    if (rule.parameters?.strict_required_status_checks_policy!==true || !Array.isArray(items) || !items.length) {
+      refuse('Cannot verify strict required checks on main');
+    }
+    for (const item of items) {
+      if (!requiredChecks.includes(item?.context) || item.integration_id!==15368 || checks.has(item.context)) {
+        refuse('Ask Simon about unexpected or duplicate required checks and preserve every protection');
+      }
+      checks.add(item.context);
+    }
+  }
+  if (checks.size!==requiredChecks.length) refuse('Protect main with the five required GitHub Actions checks');
   const gates = rules.filter(rule=>['pull_request','required_status_checks'].includes(rule.type));
   for (const id of new Set(gates.map(rule=>rule.ruleset_id))) {
     if (!Number.isSafeInteger(id) || id<1) refuse('Cannot verify main bypass policy');

@@ -953,7 +953,7 @@ function setupFixture(existing=false) {
   const publishSetup=(link=url)=>call('setup','--pr',link);
   const check=()=>call('check-merge');
   const merge=()=>Object.assign(pr,{state:'closed',merged:true,merged_by:{...owner},merged_at:now().toISOString(),merge_commit_sha:'f'.repeat(40)});
-  return {policy,runs,d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url};
+  return {rules,policy,runs,d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url};
 }
 test('RSU1 S8 verifies A3 and recorded inputs before project work',()=>{
   const d=inS7();
@@ -1109,4 +1109,25 @@ test('RSU2 extra required checks need an owner decision, never remove protection
   checks.push({context:'Extra gate',integration_id:15368});
   refused(publishSetup(),/Simon.*preserve/i);
   assert.equal(checks.length,6);
+});
+
+for(const merged of [false,true]) test('RSU2 audit every applicable ruleset in either order, merged='+merged,()=>{
+  const {rules,d,checks,publishSetup,check,merge}=setupFixture();
+  ok(startFixture(d));
+  if(merged){ok(publishSetup());merge();}
+  const verify=merged?check:publishSetup;
+  const [pr,base]=rules;
+  const part=(items,strict=true)=>({...base,parameters:{strict_required_status_checks_policy:strict,required_status_checks:items}});
+  const extra={context:'Extra gate',integration_id:15368};
+  const left=part(checks.slice(0,2)), right=part(checks.slice(2));
+  for (const pair of [[base,part([extra])],[base,part([checks[0]])],[left,part(checks.slice(2),false)],
+      [left,part([...checks.slice(3),extra])],[left,part(checks.slice(3))],[left,{...right,ruleset_id:99}],
+      [base,{...base,parameters:{}}]]) {
+    for(const ordered of [pair,[...pair].reverse()]){
+      rules.splice(0,rules.length,pr,...ordered);
+      refused(verify(),/preserve|check|protect|bypass|verify/i);
+    }
+  }
+  rules.splice(0,rules.length,pr,right,left);
+  ok(verify());
 });
