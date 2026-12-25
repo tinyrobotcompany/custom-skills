@@ -1,24 +1,46 @@
 // The planner creates the repository and PR. This reader verifies the evidence for A4.
 import { createHash } from 'node:crypto';
-import { isSimon, project } from './decisions.mjs';
+import { isSimon } from './decisions.mjs';
 
 const requiredChecks = ['Branch Name','PR Title (Conventional Commits)','CI Required','Security Audit Required','Codex Review'];
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 
 export function setupName(repository, supplied, refuse) {
-  const name = repository.name ?? (repository.isNew ? supplied : project(repository, refuse));
+  const name = repository.name ?? supplied;
   if (!name || !/^[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(name)
     || (supplied && supplied !== name)) refuse('Confirm the project repository with --repo-name owner/repo');
   return name;
 }
 
-function verifyProtection(rules, refuse) {
+function verifyProtection(rules, get, root, refuse) {
   const protection = Array.isArray(rules) && rules.find(r=>r.type==='required_status_checks')?.parameters;
   const checks = protection?.required_status_checks;
   if (!Array.isArray(checks) || !protection.strict_required_status_checks_policy
     || !rules.some(r=>r.type==='pull_request') || checks.length!==requiredChecks.length
     || !requiredChecks.every(name=>checks.some(c=>c.context===name && c.integration_id===15368))) {
     refuse('Protect main with pull requests and the five required GitHub Actions checks');
+  }
+  const gates = rules.filter(rule=>['pull_request','required_status_checks'].includes(rule.type));
+  for (const id of new Set(gates.map(rule=>rule.ruleset_id))) {
+    if (!Number.isSafeInteger(id) || id<1) refuse('Cannot verify main bypass policy');
+    const policy=get(root+'/rulesets/'+id);
+    if (policy.enforcement!=='active' || !Array.isArray(policy.bypass_actors) || policy.bypass_actors.length) {
+      refuse('Main requires active rules without bypass actors');
+    }
+  }
+}
+
+function verifyChecks(get, root, head, refuse) {
+  const result=get(root+'/commits/'+head+'/check-runs?filter=latest&per_page=100');
+  const runs=result.check_runs;
+  if (!Array.isArray(runs) || result.total_count!==runs.length) refuse('Cannot verify all setup checks');
+  for (const name of requiredChecks) {
+    const matches=runs.filter(run=>run?.name===name);
+    const run=matches[0];
+    if (matches.length!==1 || run.app?.id!==15368 || run.head_sha!==head
+      || run.status!=='completed' || run.conclusion!=='success') {
+      refuse('Require one successful GitHub Actions check on the setup head for '+name);
+    }
   }
 }
 
@@ -54,7 +76,7 @@ export function verifySetup({repository,url,prior,prd,draft,github,refuse}) {
   const root='repos/'+name;
   const repo=get(root);
   if (repo.full_name!==name || repo.default_branch!=='main' || (repository.isNew && repo.private!==true)) refuse('Unexpected repository, visibility or default branch');
-  verifyProtection(get(root+'/rules/branches/main'),refuse);
+  verifyProtection(get(root+'/rules/branches/main'),get,root,refuse);
   const route=root+'/pulls/'+number;
   const pr=get(route);
   if (pr.html_url!==url || pr.base?.repo?.full_name!==name || pr.base.ref!=='main'
@@ -66,6 +88,7 @@ export function verifySetup({repository,url,prior,prd,draft,github,refuse}) {
     if (pr.merged!==true || !pr.merged_at || !sha(pr.merge_commit_sha) || !isSimon(pr.merged_by)) refuse('Simon must merge the reviewed setup PR');
   } else if (pr.state!=='open' || pr.merged) refuse('Record an open setup PR before merge');
 
+  verifyChecks(get,root,pr.head.sha,refuse);
   const docs=new Map([['docs/PRD.md',prd],['docs/adr/README.md',draft.index],...draft.decisions.map(d=>['docs/adr/'+d.file,d.markdown])]);
   const files=changedFiles(get,route,pr.changed_files,docs,repository.isNew,refuse);
   const ref=prior ? pr.merge_commit_sha : pr.head.sha;

@@ -39,7 +39,7 @@ Stop if S8 is complete. Never start S9.
   only for a demonstrated recurring need. Preserve existing skills. Use a lowercase slug.
 - Include only these files and any required changeset. Run the project hook and review
   the whole branch against main. Push once and open one Conventional Commits PR to main.
-  Record review and test evidence. Run `plan-state setup --pr <https-GitHub-PR-URL>` to
+  Record review and test evidence. Wait for the five checks below and resolve findings before recording each head. Run `plan-state setup --pr <https-GitHub-PR-URL>` to
   publish the verified head. Report the PR link and any blocker. No automatic merge.
 
 ## Review and merge

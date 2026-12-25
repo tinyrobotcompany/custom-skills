@@ -566,6 +566,7 @@ function startSetup(dir,plan,options) {
   const step=plan.steps.find(s=>s.id==='S8');
   if (step.status!=='notStarted' || plan.waitingFor) refuse('Resume the existing S8 work. Do not repeat initial setup.');
   repository.name=setupName(repository,options['repo-name'],refuse);
+  if (!repository.isNew && !plan.outputs.find(o=>o.id==='adrs').pullRequest.startsWith('https://github.com/'+repository.name+'/pull/')) refuse('Repository must match the A3 PR');
   repository.path ??= options['repo-path'] ?? null;
   if (!repository.path || !path.isAbsolute(repository.path) || /[\x00-\x1f]/.test(repository.path)
     || (options['repo-path'] && repository.path!==options['repo-path'])) refuse('Confirm the project destination with --repo-path');

@@ -926,11 +926,16 @@ function setupFixture(existing=false) {
   const changes=[...files.keys()].filter(file=>!existing||!file.startsWith('docs/')).map(filename=>({filename,status:'added'}));
   const checks=['Branch Name','PR Title (Conventional Commits)','CI Required','Security Audit Required','Codex Review'].map(context=>({context,integration_id:15368}));
   const rules=[{type:'pull_request'},{type:'required_status_checks',parameters:{strict_required_status_checks_policy:true,required_status_checks:checks}}];
+  for(const rule of rules) rule.ruleset_id=17;
+  const policy={enforcement:'active',bypass_actors:[]};
+  const runs=checks.map(({context:name})=>({name,app:{id:15368},status:'completed',conclusion:'success'}));
   const calls=[];
   function github(route) {
     calls.push(route);
     if(route==='user') return owner;
     if(route==='repos/org/plant') return {private:true,full_name:name,default_branch:'main'};
+    if(route==='repos/org/plant/rulesets/17') return policy;
+    if(route==='repos/org/plant/commits/'+pr.head.sha+'/check-runs?filter=latest&per_page=100') return {total_count:runs.length,check_runs:runs.map(run=>({head_sha:pr.head.sha,...run}))};
     if(route==='repos/org/plant/rules/branches/main') return rules;
     if(route==='repos/org/plant/pulls/43') return {...pr,changed_files:changes.length};
     if(route==='repos/org/plant/pulls/43/files?per_page=100&page=1') return changes;
@@ -942,7 +947,7 @@ function setupFixture(existing=false) {
   const publishSetup=(link=url)=>call('setup','--pr',link);
   const check=()=>call('check-merge');
   const merge=()=>Object.assign(pr,{state:'closed',merged:true,merged_by:{...owner},merged_at:now().toISOString(),merge_commit_sha:'f'.repeat(40)});
-  return {d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url};
+  return {policy,runs,d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url};
 }
 test('RSU1 S8 verifies A3 and recorded inputs before project work',()=>{
   const d=inS7();
@@ -1035,4 +1040,39 @@ test('RSU2 bootstrap only once at an empty destination and never for an existing
   const other=setupFixture(true);
   assert.doesNotMatch(ok(sb(other.d,'step','S8','working')).out,/bootstrap/i);
   refused(sb(other.d,'step','S8','working'),/resume/i);
+});
+
+test('RSU1 require an explicit missing owner/name and match existing A3',()=>{
+  const {d}=setupFixture(true), p=plan(d);
+  p.repository.name=null;
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
+  refused(sb(d,'step','S8','working'),/repo-name/);
+  refused(sb(d,'step','S8','working','--repo-name','wrong/name'),/A3/);
+  ok(sb(d,'step','S8','working','--repo-name','org/plant'));
+});
+for(const merged of [false,true]) test('RSU5 require successful head checks and no bypass, merged='+merged,()=>{
+  const {d,policy,runs,publishSetup,check,merge}=setupFixture();
+  ok(sb(d,'step','S8','working'));
+  if(merged){ok(publishSetup());merge();}
+  const verify=merged?check:publishSetup;
+  for(const bypass of [undefined,[{actor_type:'Team'}]]){
+    policy.bypass_actors=bypass;
+    refused(verify(),/bypass/i);
+  }
+  policy.bypass_actors=[];
+  for(const run of runs){
+    for(const override of [{app:{id:1}},{head_sha:'a'.repeat(40)},{status:'queued'},{conclusion:'failure'},{conclusion:null}]){
+      const original={...run};
+      Object.assign(run,override);
+      refused(verify(),/check/i);
+      delete run.head_sha;
+      Object.assign(run,original);
+    }
+  }
+  const last=runs.pop();
+  refused(verify(),/check/i);
+  runs.push(last,last);
+  refused(verify(),/check/i);
+  runs.pop();
+  ok(verify());
 });

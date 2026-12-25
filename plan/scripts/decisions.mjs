@@ -30,7 +30,7 @@ export function decisions(raw, layers, refuse) {
   return {parts, snapshot:JSON.stringify({index:draft.index, decisions:records})};
 }
 
-export function project(repository, refuse) {
+function project(repository, refuse) {
   if (repository.name) return repository.name;
   let origin;
   try {
