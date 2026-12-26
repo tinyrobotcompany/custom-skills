@@ -8,6 +8,7 @@
 //   never replaces one already there;
 // - a reply acts only under the one name Switchboard gives it, so it acts at most once.
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, realpathSync, rmSync, linkSync, unlinkSync, openSync, fstatSync, readSync, closeSync, constants } from 'node:fs';
+import { backlog } from './backlog.mjs';
 import { setupName, verifySetup } from './setup.mjs';
 import { decisions, githubRead, verifyPr } from './decisions.mjs';
 import { homedir } from 'node:os';
@@ -37,6 +38,7 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   prd --file <path>                        (S6: record the PRD and wait for A2)
   decisions --file <path> [--pr <url> --branch <docs/branch>] (S7: wait for A3)
   setup --pr <url>                         (S8: record the protected setup PR for A4)
+  backlog --file <path>                    (S9: record the draft and wait for A5)
   check-merge                              (verify Simon's merge for A3 or A4)
   review --file <path>                     (S5: check the stack review, save it as stack-review.json, record it)
   replies                                                                      (act on the Plan tab's replies)`;
@@ -649,6 +651,36 @@ function checkPrd(planDir, plan) {
 }
 
 // A unique private snapshot makes the plan.json rename the only publication point.
+function backlogInputs(dir,plan) {
+  setupInputs(dir,plan);
+  const approval=plan.history.findLast(h=>h.kind==='approved' && h.target==='A4');
+  const output=plan.outputs.find(o=>o.id==='setup');
+  if (!plan.steps.some(s=>s.id==='S8' && s.status==='done') || approval?.by!=='simon'
+    || approval.source!=='planner' || !output?.pullRequest || approval.text!==output.pullRequest
+    || !approval.text.startsWith('https://github.com/'+plan.repository.name+'/pull/')) refuse('S9 requires verified A4');
+  const receipt=JSON.parse(recordedFile(dir,plan,'setup','S8'));
+  if (receipt.url!==approval.text) refuse('Restore the recorded A4 setup');
+}
+
+function publishBacklog(dir,plan,options,now) {
+  const step=plan.steps.find(s=>s.id==='S9');
+  if (plan.waitingFor || step?.status!=='working' || !options.file) refuse('Backlog needs S9 working and --file');
+  backlogInputs(dir,plan);
+  const {markdown,parts}=backlog(readBounded(path.resolve(options.file),LIMITS.outputFile),refuse);
+  if (Buffer.byteLength(markdown)>LIMITS.outputFile) refuse('Invalid backlog: exceeds 1 MiB');
+  const text='backlog sha256 '+createHash('sha256').update(markdown).digest('hex');
+  if (plan.history.some(h=>h.kind==='outputRecorded' && h.target==='S9' && h.text===text)) refuse('Revise the rejected backlog before reopening A5');
+  const file='backlog-'+randomBytes(12).toString('hex')+'.md';
+  const output={id:'backlog',step:'S9',title:'Backlog',kind:'backlog',file,pullRequest:null,parts};
+  plan.outputs=[...plan.outputs.filter(o=>o.id!=='backlog'),output];
+  plan.history.push({at:now.toISOString(),kind:'outputRecorded',target:'S9',text,by:'planner',source:'planner'});
+  plan.waitingFor={kind:'approval',step:'S9',approval:'A5',approvalRevision:plan.revision+1,outputs:['backlog']};
+  step.status='waitingForSimon';
+  const target=path.join(dir,file);
+  writePrivate(target,markdown,'wx');
+  return {out:'Backlog recorded. Waiting for A5.',undo:()=>rmSync(target,{force:true})};
+}
+
 function publishPrd(planDir, plan, options, now) {
   const step = plan.steps.find(s => s.id === 'S6');
   if (plan.waitingFor) refuse(stillWaiting(plan));
@@ -783,11 +815,15 @@ function fromTerminal(planDir, plan, { kind, target, text }, now) {
  * acts only under its contract name (<target>-r<revision>.json), so a question gets one reply per revision. */
 function replies(planDir, plan) {
   const wait = plan.waitingFor;
-  if (wait?.approval === 'A4' && wait.step==='S8' && wait.outputs.join()==='setup') recordedFile(planDir,plan,'setup','S8');
+  if (wait?.approval==='A5' && wait.step==='S9' && wait.outputs.join()==='backlog') {
+    backlogInputs(planDir,plan);
+    recordedFile(planDir,plan,'backlog','S9');
+  }
+  else if (wait?.approval === 'A4' && wait.step==='S8' && wait.outputs.join()==='setup') recordedFile(planDir,plan,'setup','S8');
   else if (wait?.step === 'S7' && wait.approval === 'A3' && wait.outputs.join() === 'adrs') readDecisions(planDir,plan);
   else if (wait?.step === 'S6' && wait.approval === 'A2') checkPrd(planDir, plan);
   else if (wait?.kind === 'approval' && (wait.step !== REVIEW.step || wait.approval !== 'A1')) {
-    refuse('only S5/A1, S6/A2, S7/A3 and the S8/A4 setup PR are supported: leaving replies for the later approval skill');
+    refuse('only S5/A1, S6/A2, S7/A3 the S8/A4 setup PR and S9/A5 are supported: leaving replies for the later approval skill');
   }
   const folder = path.join(planDir, 'replies');
   expect(folder, 'folder');
@@ -832,6 +868,7 @@ function replies(planDir, plan) {
 /** Summarise accepted replies only. A successful save precedes printing this line. */
 function nextAction(plan, accepted, wait) {
   const has = kind => accepted.some(reply => reply.kind === kind);
+  if (wait?.approval==='A5') return has('approve') ? 'Backlog approved. S9 complete. Stop before S10.' : has('requestChanges') ? 'Revise the backlog for A5.' : null;
   if (wait?.approval === 'A3') return has('approve') ? 'Architecture decisions approved. S7 is complete.' : has('requestChanges') ? 'Revise the decisions for A3.' : null;
   if (wait?.approval === 'A2') {
     if (has('approve')) return 'You approved the PRD. S6 is complete.';
@@ -893,7 +930,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'decisions', 'setup', 'check-merge', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'decisions', 'setup', 'backlog', 'check-merge', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -918,7 +955,9 @@ function change(command, planDir, positional, options, at, beforeSave, github, i
     try { if (names.length) setAside(planDir, names); } catch (error) { report.push(`warning: could not set aside the replies (${error.code ?? error.message}): run replies again once replies/done is a folder`); }
     return { code: 0, out: report.join('\n') };
   }
+  if (command==='step' && positional[0]==='S9' && positional[1]==='working') backlogInputs(planDir,plan);
   const done = {
+    backlog: () => publishBacklog(planDir,plan,options,at),
     setup: () => setupReview(planDir,plan,options,at,github),
     decisions: () => publishDecisions(planDir,plan,options,at,github), 'check-merge': () => checkMerge(planDir,plan,at,github), prd: () => publishPrd(planDir, plan, options, at), step: () => positional[0]==='S8' && positional[1]==='working' ? startSetup(planDir,plan,options,inspectEntry) : step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();
   const { out, undo = () => {}, keep = () => {} } = typeof done === 'string' ? { out: done } : done;

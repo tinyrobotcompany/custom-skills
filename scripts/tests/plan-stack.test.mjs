@@ -1131,3 +1131,110 @@ for(const merged of [false,true]) test('RSU2 audit every applicable ruleset in e
   rules.splice(0,rules.length,pr,right,left);
   ok(verify());
 });
+
+function readyForBacklog(existing=false) {
+  const {d,publishSetup,check,merge}=setupFixture(existing);
+  ok(startFixture(d));
+  ok(publishSetup());
+  merge();
+  ok(check());
+  return d;
+}
+
+function briefs() {
+  const epic={id:'PLT-001',title:'Plant care',parent:null,priority:'P1',gate:'g1',labels:['epic'],dependencies:[],
+    outcome:'Keep plants healthy',context:'PLT-01, ADR-0001',readFirst:['docs/PRD.md'],tasks:['Add plants'],
+    acceptance:['Each plant has a name'],validation:['Run the plant tests']};
+  const child={...epic,id:'PLT-002',title:'Add a plant',parent:epic.id,labels:['type:web']};
+  return [epic,child,{...child,id:'PLT-003',title:'Name a plant',dependencies:[child.id]}];
+}
+
+function submitBacklog(d,items=briefs()) {
+  const file=path.join(d,'draft-backlog.json');
+  writeFileSync(file,JSON.stringify(items),{mode:0o600});
+  return sb(d,'backlog','--file',file);
+}
+
+test('BKL1 require verified A4 and intact inputs at start, publication and approval',()=>{
+  const d=readyForBacklog();
+  const original=plan(d);
+  const p=plan(d);
+  p.history=p.history.filter(h=>h.target!=='A4');
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
+  refused(sb(d,'step','S9','working'),/A4/);
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(original));
+  ok(sb(d,'step','S9','working'));
+  for(const output of original.outputs) {
+    const file=path.join(d,output.file), bytes=readFileSync(file);
+    writeFileSync(file,bytes+' ');
+    refused(submitBacklog(d),/recorded/);
+    writeFileSync(file,bytes);
+  }
+  ok(submitBacklog(d));
+  replyFrom(d,{kind:'approve',target:'A5'});
+  for(const output of plan(d).outputs) {
+    const file=path.join(d,output.file), bytes=readFileSync(file);
+    writeFileSync(file,bytes+' ');
+    refused(sb(d,'replies'),/recorded/);
+    writeFileSync(file,bytes);
+  }
+  ok(sb(d,'replies'));
+});
+
+test('BKL2 BKL3 malformed or incomplete drafts never open A5',()=>{
+  const d=readyForBacklog();
+  ok(sb(d,'step','S9','working'));
+  for(const change of [
+    a=>a.splice(0),a=>a.splice(1),a=>a[1].parent='PLT-404',a=>a[1].parent='PLT-003',
+    a=>a[1].id='PLT-001',a=>a[1].id='-bad',a=>a[1].id='ABC-001',a=>a[1].dependencies=['PLT-003'],
+    a=>a[2].dependencies=['PLT-404'],a=>a[1].labels=['epic'],a=>a[1].title='bad\n# Hidden',
+    ...Object.keys(briefs()[1]).map(key=>a=>delete a[1][key])
+  ]) {
+    const a=briefs();change(a);
+    refused(submitBacklog(d,a),/invalid backlog/i);
+    assert.equal(plan(d).waitingFor,null);
+  }
+});
+
+for(const existing of [true,false]) test('BKL1-BKL5 A5 comments, revision, receipt and stop, existing='+existing,()=>{
+  const d=readyForBacklog(existing), workflow=plan(d).workflow;
+  refused(submitBacklog(d),/S9/);
+  ok(sb(d,'step','S9','working'));
+  refused(sb(d,'step','S9','done'),/A5/);
+  refused(sb(d,'step','S9','notApplicable','--by','simon','--reason','skip'),/A5|cannot/);
+  ok(submitBacklog(d));
+  const {revision,waitingFor,outputs}=plan(d);
+  assert.deepEqual(waitingFor,{kind:'approval',step:'S9',approval:'A5',approvalRevision:revision,outputs:['backlog']});
+  const output=outputs.at(-1),file=path.join(d,output.file);
+  assert.equal(output.kind,'backlog');
+  assert.equal(statSync(file).mode&0o777,0o600);
+  assert.deepEqual(output.parts.map(p=>p.id),briefs().map(b=>b.id));
+  const text=readFileSync(file,'utf8');
+  assert.match(text,/PLT-002[^]*Parent issue.*PLT-001[^]*Outcome[^]*Context[^]*Read first[^]*Tasks[^]*Acceptance criteria[^]*\[ \][^]*Dependencies[^]*Planning[^]*Ready[^]*Validation[^]*PLT-003[^]*Blocked by PLT-002[^]*Backlog/);
+  const sections=text.split(/^## /m).slice(1);
+  assert.deepEqual(sections.map(x=>x.match(/Status: (Ready|Backlog)/)?.[1]),['Backlog','Ready','Backlog']);
+  const target='A5';
+  replyFrom(d,{kind:'comment',target,part:{output:'backlog',id:'PLT-002'},text:'More detail'});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).waitingFor.approvalRevision,revision);
+  replyFrom(d,{kind:'requestChanges',target,revision,text:'Revise the goal'});
+  ok(sb(d,'replies'));
+  refused(submitBacklog(d),/revise/i);
+  const items=briefs();items[1].outcome='Persist a plant';
+  ok(submitBacklog(d,items));
+  replyFrom(d,{kind:'approve',target,revision});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).waitingFor?.approval,'A5');
+  assert.equal(plan(d).history.some(h=>h.kind==='approved'&&h.target==='A5'),false);
+  assert.equal(plan(d).steps[8].status,'waitingForSimon');
+  const current=plan(d).waitingFor.approvalRevision;
+  replyFrom(d,{kind:'comment',target,text:'Looks good'});
+  ok(sb(d,'replies'));
+  replyFrom(d,{kind:'approve',target,revision:current});
+  ok(sb(d,'replies'));
+  assert.deepEqual(plan(d).history.slice(-2).map(h=>[h.kind,h.target]),[['approved','A5'],['stepDone','S9']]);
+  assert.deepEqual(plan(d).steps.slice(8,10).map(s=>s.status),['done','notStarted']);
+  assert.deepEqual(plan(d).workflow,workflow);
+  assert.equal(plan(d).waitingFor,null);
+  assert.deepEqual(sound(d),[]);
+});
