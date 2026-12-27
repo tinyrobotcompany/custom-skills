@@ -1238,3 +1238,28 @@ for(const existing of [true,false]) test('BKL1-BKL5 A5 comments, revision, recei
   assert.equal(plan(d).waitingFor,null);
   assert.deepEqual(sound(d),[]);
 });
+
+// A5 uses the shared schema. Even a hand-written decision cannot approve just a part.
+test('BKL4 BKL5 only explicit whole-draft approval can complete S9',()=>{
+  const d=readyForBacklog();
+  ok(sb(d,'step','S9','working'));
+  ok(submitBacklog(d));
+  const target='A5', part={output:'backlog',id:'PLT-002'};
+  const {revision}=plan(d);
+  for(const kind of ['approve','requestChanges']) {
+    replyFrom(d,{kind,target,part,text:'Issue only'});
+    assert.match(ok(sb(d,'replies')).out,/could not be read/);
+    assert.equal(plan(d).revision,revision);
+    assert.equal(plan(d).waitingFor.approvalRevision,revision);
+    assert.equal(plan(d).steps[8].status,'waitingForSimon');
+    assert.equal(plan(d).history.some(h=>h.kind==='approved'&&h.target==='A5'),false);
+  }
+  replyFrom(d,{kind:'comment',target,part,text:'Approved issue PLT-002.'});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).history.at(-1).kind,'commented');
+  assert.equal(plan(d).steps[8].status,'waitingForSimon');
+  replyFrom(d,{kind:'approve',target,part:null,revision});
+  ok(sb(d,'replies'));
+  assert.equal(plan(d).steps[8].status,'done');
+  assert.equal(plan(d).history.filter(h=>h.kind==='approved'&&h.target==='A5').length,1);
+});
