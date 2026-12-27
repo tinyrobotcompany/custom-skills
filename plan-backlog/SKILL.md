@@ -30,8 +30,8 @@ Use existing project conventions. Give every requirement a home and every unreso
 decision its own type:decision issue. Group work by epic and release gate. Split tasks
 until one coding agent can deliver one issue in one PR.
 
-Write a private UTF-8 JSON array in a new 0600 draft file inside the plan folder. No
-links. Use one prefix and unique IDs. One object per epic and child. Example child
+Write a private UTF-8 JSON array in a new 0600 draft file directly inside the plan folder.
+Use a new owner-only file with no hard links or symlinks. Use one prefix and unique IDs. One object per epic and child. Example child
 under an epic PLT-001 (write the epic too):
 
 ```json
@@ -53,7 +53,7 @@ under an epic PLT-001 (write the epic too):
   label), accessibility, enhancement, bug or documentation. The writer adds priority and phase.
 - Dependencies are IDs in this draft, no cycles. The writer derives Ready for unblocked
   children and Backlog for blocked work and epics. Never invent GitHub numbers.
-- Use plain text, one line per field or list entry. Use actual requirement IDs,
+- Use plain text, one line per field or list entry. No Markdown markup, HTML, URLs, email addresses or surrounding whitespace. Use actual requirement IDs,
   ADRs and dated decisions. Include files and skills to read first. State verifiable
   acceptance criteria and exact validation steps. Keep delivery rules in AGENTS.md.
 - Check every brief against the approved documents. Run

@@ -666,7 +666,14 @@ function publishBacklog(dir,plan,options,now) {
   const step=plan.steps.find(s=>s.id==='S9');
   if (plan.waitingFor || step?.status!=='working' || !options.file) refuse('Backlog needs S9 working and --file');
   backlogInputs(dir,plan);
-  const {markdown,parts}=backlog(readBounded(path.resolve(options.file),LIMITS.outputFile),refuse);
+  const draft=path.resolve(options.file);
+  if (path.dirname(draft)!==dir) refuse('Put the private backlog draft directly in the plan folder');
+  const raw=readBounded(draft,LIMITS.outputFile,'Backlog file exceeds 1 MiB', opened=>{
+    if (opened.nlink!==1 || opened.uid!==process.getuid() || (opened.mode & 0o777)!==0o600) {
+      refuse('Use a private 0600 backlog draft with no other links');
+    }
+  });
+  const {markdown,parts}=backlog(raw,refuse);
   if (Buffer.byteLength(markdown)>LIMITS.outputFile) refuse('Invalid backlog: exceeds 1 MiB');
   const text='backlog sha256 '+createHash('sha256').update(markdown).digest('hex');
   if (plan.history.some(h=>h.kind==='outputRecorded' && h.target==='S9' && h.text===text)) refuse('Revise the rejected backlog before reopening A5');

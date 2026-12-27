@@ -1,5 +1,10 @@
 // S9 input is private JSON. The approved artifact is the complete, deterministic Markdown brief.
-const line = x => typeof x === 'string' && x.trim() && !/[\x00-\x1f\x7f\uFFFD]/.test(x);
+// Field values occupy one line in a writer-owned Markdown structure.
+const line = x => typeof x === 'string' && x.length > 0 && x === x.trim()
+  && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069\uFFFD]/.test(x)
+  && !/^(?:#{1,6}(?:\s|$)|[-+*]\s|\d+[.)]\s|[-=_*]{3,}|~~~)/.test(x)
+  && !/(?:[a-z][a-z0-9+.-]*:\/\/|\bwww\.|[\w.+-]+@[\w-]+\.)/i.test(x)
+  && !/[<>\x60]|\]\s*[(\[:]/.test(x);
 const list = x => Array.isArray(x) && x.length && x.every(line);
 const bullets = (items,prefix='- ') => items.map(x=>prefix+x).join('\n');
 
@@ -16,7 +21,7 @@ export function backlog(raw, refuse) {
     if (![item.title,item.outcome,item.context].every(line) || (item.id+' '+item.title).length>200
       || ![item.readFirst,item.tasks,item.acceptance,item.validation,item.labels].every(list)) invalid('incomplete brief for '+item.id);
     if (!['P0','P1','P2'].includes(item.priority) || !line(item.gate) || !/^(g|pl)\d+$/.test(item.gate)
-      || !item.labels.every(l=>/^(epic|type:(api|backend|web|decision|docs|infra|qa|security)|accessibility|enhancement|bug|documentation)$/.test(l))
+      || new Set(item.labels).size!==item.labels.length || !item.labels.every(l=>/^(epic|type:(api|backend|web|decision|docs|infra|qa|security)|accessibility|enhancement|bug|documentation)$/.test(l))
       || item.labels.includes('epic')!==(item.parent===null)) invalid('check planning fields for '+item.id);
     if (!Array.isArray(item.dependencies) || new Set(item.dependencies).size!==item.dependencies.length) invalid('check dependencies for '+item.id);
     byId.set(item.id,item);

@@ -1263,3 +1263,44 @@ test('BKL4 BKL5 only explicit whole-draft approval can complete S9',()=>{
   assert.equal(plan(d).steps[8].status,'done');
   assert.equal(plan(d).history.filter(h=>h.kind==='approved'&&h.target==='A5').length,1);
 });
+
+test('BKL1 drafts must be private direct children and cannot have another link',()=>{
+  const d=readyForBacklog();
+  ok(sb(d,'step','S9','working'));
+  const submit=file=>sb(d,'backlog','--file',file);
+  const local=path.join(d,'private.json');
+  const outside=path.join(path.dirname(d),'outside.json');
+  const nested=path.join(d,'nested','draft.json');
+  mkdirSync(path.dirname(nested));
+  for (const file of [local,outside,nested]) writeFileSync(file,JSON.stringify(briefs()),{mode:0o600});
+  for (const file of [outside,nested]) refused(submit(file),/plan folder/);
+  const link=path.join(d,'link.json');
+  symlinkSync(outside,link);
+  refused(submit(link),/link/);
+  linkSync(local,local+'.copy');
+  refused(submit(local),/private/);
+  rmSync(local+'.copy');
+  for(const mode of [0o644,0o660,0o700]){
+    chmodSync(local,mode);
+    refused(submit(local),/private/);
+  }
+  chmodSync(local,0o600);
+  ok(submit(local));
+});
+
+test('BKL2 BKL3 reject structure and links in plain text and invalid label types',()=>{
+  const d=readyForBacklog();
+  ok(sb(d,'step','S9','working'));
+  for(const field of ['title','outcome','context','readFirst','tasks','acceptance','validation']) {
+    for(const text of ['## New section','[click](https://example.test)','See https://example.test','<img src=x>','~~~js','    hidden','bad\u2028line','bad\u0000data']) {
+      const items=briefs();
+      items[1][field]=Array.isArray(items[1][field])?[text]:text;
+      refused(submitBacklog(d,items),/invalid backlog/i);
+    }
+  }
+  for(const labels of [[['type:web']],['type:web','type:web']]) {
+    const items=briefs();items[1].labels=labels;
+    refused(submitBacklog(d,items),/invalid backlog/i);
+  }
+  assert.equal(plan(d).waitingFor,null);
+});
