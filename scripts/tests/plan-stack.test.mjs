@@ -936,10 +936,23 @@ function setupFixture(existing=false) {
   const policy={enforcement:'active',bypass_actors:[]};
   const runs=checks.map(({context:name})=>({name,app:{id:15368},status:'completed',conclusion:'success'}));
   const calls=[];
+  const remote={private:true,visibility:'private',full_name:name,default_branch:'main',permissions:{admin:true,push:true}};
+  const secrets=new Set(['OPENAI_API_KEY','REPO_ADMIN_TOKEN']);
+  const branches=[];
+  const org={login:'org',plan:{name:'free'}};
+  const membership={state:'active',role:'admin'};
   function github(route) {
     calls.push(route);
     if(route==='user') return owner;
-    if(route==='repos/org/plant') return {private:true,full_name:name,default_branch:'main'};
+    if(route==='user/memberships/orgs/org') return membership;
+    if(route==='orgs/org') return org;
+    if(route==='repos/org/plant') return remote;
+    if(route==='repos/org/plant/branches?per_page=1') return branches;
+    if(route.startsWith('repos/org/plant/actions/secrets/')){
+      const key=route.split('/').at(-1);
+      if(!secrets.has(key)) throw Error('internal GitHub diagnostic');
+      return {name:key};
+    }
     if(route==='repos/org/plant/rulesets/17') return policy;
     if(route==='repos/org/plant/commits/'+pr.head.sha+'/check-runs?filter=latest&per_page=100') return {total_count:runs.length,check_runs:runs.map(run=>({head_sha:pr.head.sha,...run}))};
     if(route==='repos/org/plant/rules/branches/main') return rules;
@@ -953,7 +966,7 @@ function setupFixture(existing=false) {
   const publishSetup=(link=url)=>call('setup','--pr',link);
   const check=()=>call('check-merge');
   const merge=()=>Object.assign(pr,{state:'closed',merged:true,merged_by:{...owner},merged_at:now().toISOString(),merge_commit_sha:'f'.repeat(40)});
-  return {rules,policy,runs,d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url};
+  return {rules,policy,runs,d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url,remote,secrets,branches,call,org,membership};
 }
 test('RSU1 S8 verifies A3 and recorded inputs before project work',()=>{
   const d=inS7();
@@ -973,7 +986,7 @@ test('RSU1 S8 verifies A3 and recorded inputs before project work',()=>{
 for (const existing of [true,false]) test('RSU2 RSU3 RSU4 RSU5 setup and verified A4, existing='+existing,()=>{
   const {d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url}=setupFixture(existing);
   refused(publishSetup(),/S8/);
-  ok(startFixture(d));
+  startConfirmed(d);
   refused(sb(d,'step','S8','done'),/A4/);
   refused(sb(d,'step','S8','notApplicable','--reason','skip','--by','simon'),/A4/);
   refused(publishSetup(url.replace('org','other')),/repository/);
@@ -1058,7 +1071,7 @@ test('RSU1 require an explicit missing owner/name and match existing A3',()=>{
 });
 for(const merged of [false,true]) test('RSU5 require successful head checks and no bypass, merged='+merged,()=>{
   const {d,policy,runs,publishSetup,check,merge}=setupFixture();
-  ok(startFixture(d));
+  startConfirmed(d);
   if(merged){ok(publishSetup());merge();}
   const verify=merged?check:publishSetup;
   for(const bypass of [undefined,[{actor_type:'Team'}]]){
@@ -1105,7 +1118,7 @@ test('RSU2 reject linked destinations, linked parents and enclosing repositories
 });
 test('RSU2 extra required checks need an owner decision, never remove protections',()=>{
   const {d,checks,publishSetup}=setupFixture();
-  ok(startFixture(d));
+  startConfirmed(d);
   checks.push({context:'Extra gate',integration_id:15368});
   refused(publishSetup(),/Simon.*preserve/i);
   assert.equal(checks.length,6);
@@ -1113,7 +1126,7 @@ test('RSU2 extra required checks need an owner decision, never remove protection
 
 for(const merged of [false,true]) test('RSU2 audit every applicable ruleset in either order, merged='+merged,()=>{
   const {rules,d,checks,publishSetup,check,merge}=setupFixture();
-  ok(startFixture(d));
+  startConfirmed(d);
   if(merged){ok(publishSetup());merge();}
   const verify=merged?check:publishSetup;
   const [pr,base]=rules;
@@ -1134,7 +1147,7 @@ for(const merged of [false,true]) test('RSU2 audit every applicable ruleset in e
 
 function readyForBacklog(existing=false) {
   const {d,publishSetup,check,merge}=setupFixture(existing);
-  ok(startFixture(d));
+  startConfirmed(d);
   ok(publishSetup());
   merge();
   ok(check());
@@ -1303,4 +1316,164 @@ test('BKL2 BKL3 reject structure and links in plain text and invalid label types
     refused(submitBacklog(d,items),/invalid backlog/i);
   }
   assert.equal(plan(d).waitingFor,null);
+});
+
+function setupAnswer(d,text) {
+  const target=plan(d).questions.at(-1).id;
+  replyFrom(d,{kind:'answer',target,text});
+  ok(sb(d,'replies'));
+}
+
+function startConfirmed(d) {
+  ok(startFixture(d));
+  if(plan(d).repository.isNew){
+    ok(sb(d,'setup-confirm'));
+    setupAnswer(d,'Private org/plant');
+  }
+}
+
+function publicSetup() {
+  const f=setupFixture();
+  Object.assign(f.remote,{private:false,visibility:'public'});
+  const p=plan(f.d);
+  p.questions.find(q=>q.id==='Q-20').answer='Private';
+  writeFileSync(path.join(f.d,'plan.json'),JSON.stringify(p));
+  ok(startFixture(f.d));
+  return f;
+}
+
+test('SRP1 SRP4 SRP5 resume a public S8 with an older private answer and keep A4 protected',()=>{
+  const {d,call,publishSetup,check,merge,remote,rules,runs}=publicSetup();
+  const before=plan(d);
+  refused(publishSetup(),/confirm/i);
+  ok(call('setup-confirm'));
+  const q=plan(d).questions.at(-1);
+  assert.equal(q.step,'S8');
+  assert.equal(q.options[0],'Public org/plant');
+  assert.match(q.text,/public/i);
+  refused(sb(d,'answer',q.id,'--text',q.options[0]),/Plan tab/);
+  refused(call('setup-confirm'),/waiting|working/i);
+  setupAnswer(d,'Public org/other');
+  refused(publishSetup(),/confirm/i);
+  ok(call('setup-confirm'));
+  setupAnswer(d,q.options[0]);
+  assert.deepEqual(plan(d).workflow,before.workflow);
+  assert.deepEqual(plan(d).history.slice(0,before.history.length),before.history);
+  assert.equal(plan(d).questions.find(q=>q.id==='Q-20').answer,'Private');
+  const removed=rules.shift();
+  refused(publishSetup(),/Protect main/);
+  rules.unshift(removed);
+  const review=runs.pop();
+  refused(publishSetup(),/Codex Review/);
+  runs.push(review);
+  ok(publishSetup());
+  merge();
+  Object.assign(remote,{private:true,visibility:'private'});
+  refused(check(),/visibility/i);
+  Object.assign(remote,{private:false,visibility:'public'});
+  ok(check());
+  assert.equal(plan(d).steps[7].status,'done');
+});
+
+for(const key of ['OPENAI_API_KEY','REPO_ADMIN_TOKEN']) test('SRP2 SRP3 recheck missing '+key+' before first push',()=>{
+  const {d,call,remote,secrets,branches,owner}=publicSetup();
+  const ready=()=>call('setup-ready');
+  refused(ready(),/confirm/i);
+  ok(call('setup-confirm'));
+  setupAnswer(d,'Public org/plant');
+  function paused(pattern) {
+    ok(ready());
+    assert.equal(plan(d).waitingFor.step,'S8');
+    assert.match(plan(d).questions.at(-1).text,pattern);
+    setupAnswer(d,'Check again');
+  }
+  owner.id++;
+  paused(/account/i);
+  owner.id--;
+  remote.permissions.admin=false;
+  paused(/permission/i);
+  remote.permissions.admin=true;
+  remote.visibility='internal';
+  paused(/visibility/i);
+  remote.visibility='public';
+  secrets.delete(key);
+  ok(ready());
+  assert.equal(plan(d).waitingFor.step,'S8');
+  assert.match(plan(d).questions.at(-1).text,new RegExp(key));
+  assert.doesNotMatch(planText(d),/internal GitHub diagnostic/);
+  refused(ready(),/waiting|working/i);
+  setupAnswer(d,'Check again');
+  ok(ready());
+  assert.equal(plan(d).waitingFor.step,'S8');
+  secrets.add(key);
+  setupAnswer(d,'Check again');
+  assert.match(ok(ready()).out,/ready for the first push/i);
+  assert.equal(plan(d).waitingFor,null);
+  branches.push({name:'main'});
+  paused(/empty|repeat/i);
+  assert.equal(plan(d).steps[7].status,'working');
+});
+
+test('SRP2 existing repositories never enter bootstrap or secret setup',()=>{
+  const {d,call,calls}=setupFixture(true);
+  ok(startFixture(d));
+  for (const command of ['setup-confirm','setup-ready']) refused(call(command),/new repository/i);
+  assert.deepEqual(calls,[]);
+});
+
+test('SRP1 SRP2 SRP3 instructions collect the destination and check readiness before the root push',()=>{
+  const intake=readFileSync(path.join(root,'plan-intake/SKILL.md'),'utf8');
+  const setup=readFileSync(path.join(root,'plan-repo-setup/SKILL.md'),'utf8');
+  const global=readFileSync(path.join(root,'global-instructions/AGENTS.md'),'utf8');
+  assert.match(intake,/Q-08.*owner\/name/);
+  assert.match(intake,/Q-20.*public/i);
+  assert.match(global,/brand-new empty.*public.*private/i);
+  assert.match(setup,/setup-confirm[^]*--public[^]*setup-ready[^]*git push/);
+  for (const key of ['OPENAI_API_KEY','REPO_ADMIN_TOKEN']) assert.ok(setup.includes(key));
+});
+
+test('SRP2 before creation check organisation rights and protection eligibility',()=>{
+  const {d,call,org,membership,calls}=publicSetup();
+  const pre=()=>call('setup-ready','--before-create');
+  ok(call('setup-confirm'));
+  setupAnswer(d,'Private org/plant');
+  for(const name of ['free',undefined]){
+    org.plan.name=name;
+    ok(pre());
+    assert.match(plan(d).questions.at(-1).text,/protection/i);
+    assert.equal(plan(d).waitingFor.step,'S8');
+    setupAnswer(d,'Check again');
+  }
+  org.plan.name='team';
+  assert.match(ok(pre()).out,/ready to create.*private/i);
+  ok(call('setup-confirm'));
+  setupAnswer(d,'Public org/plant');
+  org.plan.name='free';
+  membership.state='pending';
+  ok(pre());
+  assert.match(plan(d).questions.at(-1).text,/permission/i);
+  setupAnswer(d,'Check again');
+  membership.state='active';
+  assert.match(ok(pre()).out,/ready to create.*public/i);
+  assert.ok(calls.every(r=>!r.includes('secrets')));
+});
+
+test('SRP4 resume before testing an empty destination and reuse a pushed setup PR',()=>{
+  const skill=readFileSync(path.join(root,'plan-repo-setup/SKILL.md'),'utf8');
+  assert.match(skill,/S8 is already working[^]*skip step 2[^]*absent or empty/);
+  assert.match(skill,/reuse the open setup PR/i);
+});
+
+test('SRP4 private-only legacy A4 receipts still verify the original visibility',()=>{
+  const {d,publishSetup,check,merge,remote}=setupFixture();
+  startConfirmed(d);
+  ok(publishSetup());
+  const p=plan(d);
+  p.questions=p.questions.filter(q=>q.step!=='S8');
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
+  merge();
+  Object.assign(remote,{private:false,visibility:'public'});
+  refused(check(),/visibility/i);
+  Object.assign(remote,{private:true,visibility:'private'});
+  ok(check());
 });

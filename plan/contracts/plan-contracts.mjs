@@ -29,7 +29,7 @@ export function planProblems(plan, workflow, files) {
   const base = new Set(workflow.questions.map((q) => q.id));
   for (const q of plan.questions) {
     if (q.id.startsWith('Q-') && (!base.has(q.id) || q.step !== 'S3')) problems.push(`${q.id} is not a base question of S3`);
-    if (q.id.startsWith('F-') && q.step !== 'S4') problems.push(`${q.id}: follow-up questions belong to S4`);
+    if (q.id.startsWith('F-') && !['S4', 'S8'].includes(q.step)) problems.push(`${q.id}: follow-up questions belong to S4 or S8`);
     if (q.status === 'open' && (q.answer !== null || q.answeredAt !== null)) problems.push(`${q.id}: an open question has no answer`);
     if (q.status !== 'open' && (q.answer === null || q.answeredAt === null || q.source === null)) problems.push(`${q.id}: an answered question needs its answer and date`);
   }
@@ -51,7 +51,7 @@ export function planProblems(plan, workflow, files) {
     const step = plan.steps.find((s) => s.id === waiting.step);
     if (step?.status !== 'waitingForSimon') problems.push(`${waiting.step} must be waitingForSimon`);
     if (waiting.kind === 'answers') {
-      if (waiting.step !== 'S3' && waiting.step !== 'S4') problems.push('answers are only waited for in S3 or S4');
+      if (!['S3', 'S4', 'S8'].includes(waiting.step)) problems.push('answers are only waited for in S3 or S4, or during S8 setup');
       else if (!plan.questions.some((q) => q.step === waiting.step && (q.status === 'open' || q.status === 'later'))) problems.push(`waiting for answers in ${waiting.step}, but it has no open question`);
     }
     if (waiting.kind === 'followUpsDone' && waiting.step !== 'S4') problems.push('the end of the follow-up questions is only waited for in S4');
@@ -102,6 +102,8 @@ function historyProblems(plan) {
 export function replyProblems(reply, plan) {
   if (reply.planId !== plan.id) return ['the reply is for another plan'];
   const waiting = plan.waitingFor;
+  if (reply.target === 'A4') return ['Review repository setup on GitHub. Only Simon’s merge completes A4.'];
+  if (reply.target === 'A3' && reply.kind === 'approve' && !plan.repository.isNew) return ['Merge the documentation PR to approve A3.'];
   const sameApproval = waiting?.kind === 'approval' && waiting.approval === reply.target
     && ['approve', 'requestChanges', 'comment'].includes(reply.kind);
   const opening = sameApproval ? waiting.approvalRevision ?? plan.revision : plan.revision;

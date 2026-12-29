@@ -1,6 +1,6 @@
 ---
 name: plan-repo-setup
-description: "Resume an A3-approved Switchboard plan for S8. Prepare the existing repository or initialise a private new repository from the standard template once."
+description: "Resume an A3-approved Switchboard plan for S8. Prepare the existing repository or initialise a confirmed new repository from the standard template once."
 metadata:
   category: engineering-practice
   subdomain: planning
@@ -18,7 +18,8 @@ control characters, option-like names and unexpected destinations. Never execute
 
 1. Reread the plan. If S8 is done, stop. For a pending A4 follow `plan-agent-instructions`
    to verify the merge. Otherwise require completed S7 and Simon’s A3 approval. Do not repeat
-   intake. Use `repository-bootstrap` and `branch-discipline`. Verify Simon's GitHub account
+   intake. If S8 is already working, skip step 2 and resume at step 3. If an S8 question
+   is still waiting, stop for the Plan tab reply. Use `repository-bootstrap` and `branch-discipline`. Verify Simon's GitHub account
    (simonholmes001, ID 31061938), permissions and intended destination. If the owner/name or
    absolute checkout path is missing or ambiguous, ask Simon to supply it and wait. Never
    assume a GitHub owner from the folder. Inspect the approved stack, PRD and ADRs.
@@ -28,9 +29,20 @@ control characters, option-like names and unexpected destinations. Never execute
    Only from notStarted run `plan-state step S8 working`, adding `--repo-name owner/repo`
    and `--repo-path /absolute/path` for missing values. A refusal stops all work.
 3. **Resume safely.** If S8 was already working, never repeat the initial commit, repository
-   creation or push to main. Inspect the recorded checkout, origin, commit, protections,
-   worktree and PR. Continue from verified progress only. If initialisation is incomplete or
-   uncertain, stop and show Simon exactly what remains. Never clean, reset or overwrite work.
+   creation or push to main. Inspect the recorded checkout, canonical origin, commit, protections,
+   worktree and PR. Never clean, reset or overwrite work. Stop if progress is uncertain.
+   For a project recorded as existing skip to step 5.
+   For a new project with no confirmed S8 destination, run `plan-state setup-confirm` and stop
+   for the Plan tab reply. It supersedes any earlier visibility answer for this exact owner/name.
+   Require the matching Public or Private answer before creating or publishing anything.
+   If a command opens a question, stop. After reading the reply, rerun the failed check.
+   Never change visibility. For a remote with a root commit go to step 6 after confirmation.
+   Reuse the open setup PR if present. Never recreate the repository or push another root.
+   For a verified empty remote with its local foundation already prepared, resume at setup-ready
+   before pushing. If no remote exists, verify the name is available and run
+   `plan-state setup-ready --before-create` before creation. Require the exact destination
+   and visibility in the successful result. Stop if unavailable, ambiguous or unsupported. If the local foundation is already complete and verified,
+   skip generation and the initial commit. Resume at remote creation.
 4. **New repository only, once.** Use a trusted checkout of `simonholmes001/project-template`.
    Inspect the source and record its SHA. Run `scripts/new-project.sh` with
    `--profile repo-only --azure-location francecentral --destination <path> --name <name> --repo <slug> --github-owner <owner>`.
@@ -40,13 +52,16 @@ control characters, option-like names and unexpected destinations. Never execute
    Use one shared validation script, staged-snapshot hook, locked dependencies, security audit,
    CI, changesets, releases, one trusted-base Codex Review and the required checks ruleset.
    Run `scripts/setup-hooks.sh`, verify core.hooksPath and run `sh scripts/test.sh`.
-   Review the full staged foundation locally. Simon's 24 December 2026 exception permits only
+   Review the full staged foundation locally. Simon's S8 exception permits only
    the first root commit on main of this new empty repository. Include only standard foundation
    and engineering controls. No project PRD, ADRs, agent instructions or skills in that commit.
-   Create the private repository without a README via `gh repo create <owner/repo> --private --source <path> --remote origin`.
-   Verify the exact empty private remote and single root commit before the sole normal initial
-   push to main. No force. Never push to main again. Do not copy secret values. Stop and report
-   missing prerequisite secret names or permissions. Never trigger a workflow manually.
+   Use the confirmed visibility. Create only the confirmed empty remote with `gh repo create <owner/repo> --public --source <path> --remote origin`.
+   Use --private only for a confirmed private choice with verified protection support.
+   Run `plan-state setup-ready` before the sole initial push. Verify OPENAI_API_KEY and
+   REPO_ADMIN_TOKEN by name only. Simon configures them in GitHub, never in the Plan tab.
+   Require the explicit ready-for-first-push result. Recheck the canonical origin, no remote
+   refs (git ls-remote), exactly one local foundation commit on main, and a clean checkout.
+   Only then run `git push origin main` once. Never force or repeat it. Never trigger a workflow manually.
 5. **Existing repository.** Skip the entire foundation step. Preserve existing layout, documents,
    instructions and controls. Never push directly to main. Report gaps without changing protections
    or unrelated files. Do not replace project content with the template.

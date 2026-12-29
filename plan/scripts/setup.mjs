@@ -12,6 +12,69 @@ export function setupName(repository, supplied, refuse) {
   return name;
 }
 
+const choice = name => 'Confirm the GitHub repository and visibility for S8. Public makes ' + name + ' visible to everyone. This replaces any earlier visibility choice for this repository.';
+
+function visibilityOf(plan, refuse) {
+  const name = setupName(plan.repository, null, refuse);
+  const question = plan.questions.findLast(q=>q.step==='S8' && q.text===choice(name));
+  if (question?.status==='answered' && question.source==='tab') {
+    for (const label of ['Public','Private']) {
+      if (question.answer===label+' '+name) return label.toLowerCase();
+    }
+  }
+  refuse('Confirm the repository and visibility in the Plan tab with setup-confirm');
+}
+
+function pause(plan,step,text,options,refuse) {
+  const used=new Set(plan.questions.map(q=>q.id));
+  const id=Array.from({length:99},(_,i)=>'F-'+String(i+1).padStart(2,'0')).find(id=>!used.has(id));
+  if (!id) refuse('No setup question IDs left');
+  plan.questions.push({id,step:'S8',text,options,proposed:null,blocking:true,status:'open',answer:null,answeredAt:null,source:null});
+  step.status='waitingForSimon';
+  plan.waitingFor={kind:'answers',step:'S8',approval:null,outputs:[]};
+  return 'Paused. '+text+' Answer in the Plan tab.';
+}
+
+export function setupReadiness(plan,confirm,beforeCreate,github,refuse) {
+  const step=plan.steps.find(s=>s.id==='S8');
+  if (!plan.repository.isNew) refuse('Only for a new repository');
+  if (step?.status!=='working' || plan.waitingFor) refuse('S8 must be working and not waiting');
+  const name=setupName(plan.repository,null,refuse);
+  if (confirm) return pause(plan,step,choice(name),['Public '+name,'Private '+name],refuse);
+  const visibility=visibilityOf(plan,refuse);
+  const stop=reason=>pause(plan,step,reason,['Check again'],refuse);
+  const get=route=>{try {return github(route);} catch {return null;}};
+  const user=get('user');
+  if (!isSimon(user)) return stop('Sign in to GitHub with Simon’s account.');
+  const owner=name.split('/')[0];
+  if (beforeCreate) {
+    const personal=owner.toLowerCase()===user.login.toLowerCase();
+    const account=personal ? user : get('orgs/'+owner);
+    if (!personal) {
+      const membership=get('user/memberships/orgs/'+owner);
+      const allowed=membership?.role==='admin' || account?.['members_can_create_'+visibility+'_repositories']===true;
+      if (account?.login?.toLowerCase()!==owner.toLowerCase() || membership?.state!=='active' || !allowed)
+        return stop('Verify repository creation permissions for '+owner+' on GitHub.');
+    }
+    const plans=personal ? ['pro'] : ['team','enterprise','enterprise_cloud'];
+    if (visibility==='private' && !plans.includes(account.plan?.name))
+      return stop('Verify private branch protection support or confirm public visibility in the Plan tab.');
+    return 'Ready to create '+visibility+' '+name+' after verifying the destination is available.';
+  }
+  const root='repos/'+name;
+  const repo=get(root);
+  if (repo?.full_name!==name || repo.default_branch!=='main' || repo.visibility!==visibility || repo.private!==(visibility==='private'))
+    return stop('Check the repository name, visibility and default branch on GitHub. Never change visibility automatically.');
+  if (repo.permissions?.admin!==true || repo.permissions?.push!==true)
+    return stop('Verify admin and push permissions for '+name+'.');
+  const branches=get(root+'/branches?per_page=1');
+  if (!Array.isArray(branches) || branches.length)
+    return stop('Verify the remote is empty. If already pushed, resume setup and never repeat the push.');
+  const missing=['OPENAI_API_KEY','REPO_ADMIN_TOKEN'].filter(key=>get(root+'/actions/secrets/'+key)?.name!==key);
+  if (missing.length) return stop('Configure or verify these Actions secrets in GitHub for '+name+': '+missing.join(', ')+'. Never enter values here.');
+  return name+' is ready for the first push after local foundation and remote checks.';
+}
+
 function verifyProtection(rules, get, root, refuse) {
   if (!Array.isArray(rules) || !rules.some(rule=>rule?.type==='pull_request')) {
     refuse('Protect main with pull requests');
@@ -77,7 +140,7 @@ function changedFiles(get, route, count, documents, isNew, refuse) {
   return files;
 }
 
-export function verifySetup({repository,url,prior,prd,draft,github,refuse}) {
+export function verifySetup({plan,repository,url,prior,prd,draft,github,refuse}) {
   const name = setupName(repository, null, refuse);
   const number = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/([1-9][0-9]*)$/.exec(url)?.[1];
   if (!number || url!=='https://github.com/'+name+'/pull/'+number) refuse('Use the setup PR for this repository');
@@ -87,7 +150,11 @@ export function verifySetup({repository,url,prior,prd,draft,github,refuse}) {
   if (!isSimon(get('user'))) refuse('Sign in with Simon’s GitHub account');
   const root='repos/'+name;
   const repo=get(root);
-  if (repo.full_name!==name || repo.default_branch!=='main' || (repository.isNew && repo.private!==true)) refuse('Unexpected repository, visibility or default branch');
+  // A4 receipts from the private-only writer predate S8 questions.
+  const legacy=plan.waitingFor?.approval==='A4' && !plan.questions.some(q=>q.step==='S8');
+  const visibility=repository.isNew && !legacy ? visibilityOf(plan,refuse) : 'private';
+  if (repo.full_name!==name || repo.default_branch!=='main' || (repository.isNew &&
+    (repo.private!==(visibility==='private') || (!legacy && repo.visibility!==visibility)))) refuse('Unexpected repository, visibility or default branch');
   verifyProtection(get(root+'/rules/branches/main'),get,root,refuse);
   const route=root+'/pulls/'+number;
   const pr=get(route);

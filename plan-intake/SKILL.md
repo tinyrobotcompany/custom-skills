@@ -77,7 +77,11 @@ steps to this one; this skill can also run on its own.
 ## S3: Base questions
 
 1. `plan-state step S3 working`.
-2. Ask every base question of the recorded copy, in its order: `plan-state ask Q-NN --option "<likely answer>" ...`,
+2. For Q-08 collect the GitHub owner/name in the Plan tab. For Q-20 offer public first for new
+   projects. Never infer consent from a default or change an existing repository. If owner/name
+   is missing or unclear, ask a follow-up in S4 before finishing intake. Preserve the recorded
+   questions and their order.
+   Ask every base question of the recorded copy, in its order: `plan-state ask Q-NN --option "<likely answer>" ...`,
    with two to four likely answers. Where S2 found the answer, add `--proposed "<answer> (<where it was found>)"`,
    and give that proposed answer, exactly as he would record it, as the first option too, so the Plan tab offers it.
 3. `plan-state wait answers --step S3`. Tell Simon in one short message how many questions wait for him,
