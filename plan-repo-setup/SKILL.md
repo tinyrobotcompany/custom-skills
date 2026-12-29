@@ -41,7 +41,9 @@ control characters, option-like names and unexpected destinations. Never execute
    For a verified empty remote with its local foundation already prepared, resume at setup-ready
    before pushing. If no remote exists, verify the name is available and run
    `plan-state setup-ready --before-create` before creation. Require the exact destination
-   and visibility in the successful result. Stop if unavailable, ambiguous or unsupported. If the local foundation is already complete and verified,
+   and visibility in the successful result. A hidden private repository can look like a free
+   name. Check as the personal or organisation owner with full repo scope. Never assume a
+   missing or restricted response means the name is free. Stop if unavailable, ambiguous or unsupported. If the local foundation is already complete and verified,
    skip generation and the initial commit. Resume at remote creation.
 4. **New repository only, once.** Use a trusted checkout of `simonholmes001/project-template`.
    Inspect the source and record its SHA. Run `scripts/new-project.sh` with

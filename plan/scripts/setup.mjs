@@ -43,7 +43,7 @@ export function setupReadiness(plan,confirm,beforeCreate,github,refuse) {
   if (confirm) return pause(plan,step,choice(name),['Public '+name,'Private '+name],refuse);
   const visibility=visibilityOf(plan,refuse);
   const stop=reason=>pause(plan,step,reason,['Check again'],refuse);
-  const get=route=>{try {return github(route);} catch {return null;}};
+  const get=(route,options)=>{try {return github(route,options);} catch {return null;}};
   const user=get('user');
   if (!isSimon(user)) return stop('Sign in to GitHub with Simon’s account.');
   const owner=name.split('/')[0];
@@ -52,14 +52,18 @@ export function setupReadiness(plan,confirm,beforeCreate,github,refuse) {
     const account=personal ? user : get('orgs/'+owner);
     if (!personal) {
       const membership=get('user/memberships/orgs/'+owner);
-      const allowed=membership?.role==='admin' || account?.['members_can_create_'+visibility+'_repositories']===true;
+      const allowed=membership?.role==='admin';
       if (account?.login?.toLowerCase()!==owner.toLowerCase() || membership?.state!=='active' || !allowed)
-        return stop('Verify repository creation permissions for '+owner+' on GitHub.');
+        return stop('Verify organisation owner permissions for '+owner+' on GitHub.');
     }
     const plans=personal ? ['pro'] : ['team','enterprise','enterprise_cloud'];
     if (visibility==='private' && !plans.includes(account.plan?.name))
       return stop('Verify private branch protection support or confirm public visibility in the Plan tab.');
-    return 'Ready to create '+visibility+' '+name+' after verifying the destination is available.';
+    const destination=get('repos/'+name,{probe:true});
+    if (destination!=='absent')
+      return stop(destination==='taken' ? name+' already exists. Inspect it before resuming setup.' :
+        'Cannot verify availability of '+name+'. Check GitHub access to private repositories.');
+    return 'Ready to create '+visibility+' '+name+'.';
   }
   const root='repos/'+name;
   const repo=get(root);

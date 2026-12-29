@@ -1,7 +1,24 @@
 // Only the planner contacts GitHub. All routes are fixed except validated names, numbers and commit IDs.
 import { execFileSync } from 'node:child_process';
 
-export function githubRead(route) {
+// A 404 can hide an inaccessible private repository. Require a full repo scope
+// and namespace ownership (checked by setupReadiness) before trusting it.
+export function probeRepository(route, execute) {
+  try {
+    execute('gh', ['api','--hostname','github.com','--include',route],
+      { timeout:15000, maxBuffer:2*1024*1024, stdio:['ignore','pipe','pipe'] });
+    return 'taken';
+  } catch (error) {
+    const headers=error.stdout?.toString().split(/\r?\n\r?\n/)[0] ?? '';
+    const scopes=/^x-oauth-scopes:[ \t]*(.*)$/im.exec(headers)?.[1].split(',').map(s=>s.trim());
+    if (error.status===1 && /^HTTP\/[0-9.]+ 404\b/.test(headers)
+      && scopes?.includes('repo') && !/^x-github-sso:/im.test(headers)) return 'absent';
+    throw error;
+  }
+}
+
+export function githubRead(route, {probe=false}={}) {
+  if (probe) return probeRepository(route,execFileSync);
   return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', route],
     { timeout: 15000, maxBuffer: 2 * 1024 * 1024, stdio: ['ignore','pipe','pipe'] }));
 }

@@ -941,8 +941,13 @@ function setupFixture(existing=false) {
   const branches=[];
   const org={login:'org',plan:{name:'free'}};
   const membership={state:'active',role:'admin'};
-  function github(route) {
+  const probe={result:'absent'};
+  function github(route,options) {
     calls.push(route);
+    if (options?.probe && route==='repos/org/plant') {
+      if(probe.result instanceof Error) throw probe.result;
+      return probe.result;
+    }
     if(route==='user') return owner;
     if(route==='user/memberships/orgs/org') return membership;
     if(route==='orgs/org') return org;
@@ -966,7 +971,7 @@ function setupFixture(existing=false) {
   const publishSetup=(link=url)=>call('setup','--pr',link);
   const check=()=>call('check-merge');
   const merge=()=>Object.assign(pr,{state:'closed',merged:true,merged_by:{...owner},merged_at:now().toISOString(),merge_commit_sha:'f'.repeat(40)});
-  return {rules,policy,runs,d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url,remote,secrets,branches,call,org,membership};
+  return {rules,policy,runs,d,files,pr,changes,checks,calls,owner,publishSetup,check,merge,url,remote,secrets,branches,call,org,membership,probe};
 }
 test('RSU1 S8 verifies A3 and recorded inputs before project work',()=>{
   const d=inS7();
@@ -1476,4 +1481,34 @@ test('SRP4 private-only legacy A4 receipts still verify the original visibility'
   refused(check(),/visibility/i);
   Object.assign(remote,{private:true,visibility:'private'});
   ok(check());
+});
+
+test('SRP2 no ready signal for a taken or unverifiable destination',()=>{
+  const {d,call,probe,remote,calls}=publicSetup();
+  ok(call('setup-confirm'));
+  setupAnswer(d,'Public org/plant');
+  for(const result of ['taken',remote,null,undefined,{},new Error('private diagnostic')]){
+    probe.result=result;
+    const response=ok(call('setup-ready','--before-create'));
+    assert.doesNotMatch(response.out,/ready to create|private diagnostic/i);
+    assert.equal(calls.at(-1),'repos/org/plant');
+    assert.equal(plan(d).waitingFor.step,'S8');
+    assert.match(plan(d).questions.at(-1).text,/org\/plant/);
+    setupAnswer(d,'Check again');
+  }
+  probe.result='absent';
+  assert.match(ok(call('setup-ready','--before-create')).out,/Ready to create public org\/plant/);
+});
+
+test('SRP2 GitHub availability probe only accepts an authenticated, scoped 404',async()=>{
+  const {probeRepository}=await import('../../plan/scripts/decisions.mjs');
+  assert.equal(probeRepository('repos/org/plant',()=>Buffer.from('{}')),'taken');
+  const probe=(http,headers)=>probeRepository('repos/org/plant',(_cmd,args)=>{
+    assert.ok(args.includes('--include'));
+    throw Object.assign(new Error('gh failed'),{status:1,stdout:Buffer.from('HTTP/2 '+http+'\r\n'+headers+'\r\n\r\n{}')});
+  });
+  assert.equal(probe(404,'X-Oauth-Scopes: read:org, repo'),'absent');
+  for(const [code,header] of [[403,'X-Oauth-Scopes: repo'],[404,'X-Oauth-Scopes: public_repo'],[404,''],[404,'X-Oauth-Scopes: repo\r\nX-GitHub-SSO: required']]){
+    assert.throws(()=>probe(code,header));
+  }
 });
