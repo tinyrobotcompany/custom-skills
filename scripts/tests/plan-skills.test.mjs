@@ -9,7 +9,7 @@ import { validate } from '../../plan/contracts/json-schema-lite.mjs';
 import { planProblems, replyFileName } from '../../plan/contracts/plan-contracts.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const SKILLS = ['plan', 'plan-intake', 'plan-stack', 'plan-prd', 'plan-repo-setup', 'plan-agent-instructions'];
+const SKILLS = ['plan', 'plan-intake', 'plan-stack', 'plan-prd', 'plan-repo-setup', 'plan-agent-instructions','plan-backlog'];
 // Skills that run S1 to S4: they start plans and record answers typed in the terminal.
 const INTAKE = ['plan', 'plan-intake'];
 const NOTICE = 'Simon replied in the Plan tab. Read the plan state file.';
@@ -27,7 +27,7 @@ function texts(skill) {
 const all = (skill) => texts(skill).map((t) => t.text).join('\n');
 
 test('the writer lists its commands', () => {
-  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'decisions', 'setup', 'check-merge', 'review', 'replies']);
+  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'decisions', 'setup', 'backlog', 'check-merge', 'review', 'replies']);
 });
 
 for (const skill of SKILLS) {

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan backlog"
+  short_description: "Draft and revise an agent-ready backlog for A5 review."
+  default_prompt: "Continue the S8-approved plan through backlog review in S9. Stop before publishing."
