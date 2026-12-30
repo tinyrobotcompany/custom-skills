@@ -17,6 +17,8 @@ Stop if S8 is complete. Never start S9.
 
 ## Prepare one setup PR
 
+For the game-1 PR #2 exception only, follow SRP6 in `plan-repo-setup` before applying the normal requirements below.
+
 - Only while S8 is working after `plan-repo-setup` verified the protected repository,
   use branch-discipline to create or resume the dedicated `chore/plan-setup` worktree from
   current main. Verify origin, hooks and instructions. Stop on conflicts or unrelated edits.

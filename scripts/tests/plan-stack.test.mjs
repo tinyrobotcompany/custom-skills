@@ -910,12 +910,12 @@ function startFixture(d,...args) {
     inspectEntry:entry=>entry===scratch||entry.startsWith(scratch+path.sep)?lstatSync(entry,{throwIfNoEntry:false}):undefined});
 }
 // S8. Start from the writer's A3-approved documents. Fake only GitHub.
-function setupFixture(existing=false) {
+function setupFixture(existing=false,poc=false) {
   const d=inS7();
   ok(submit(d));
   replyFrom(d,{kind:'approve',target:'A3'});
   ok(sb(d,'replies'));
-  const current=plan(d), name='org/plant';
+  const current=plan(d), name=poc?'tinyrobotcompany/game-1':'org/plant';
   current.repository={name,path:path.join(path.dirname(path.dirname(d)),'plant'),isNew:!existing};
   if(existing) {
     Object.assign(current.steps[1],{status:'done',notApplicableReason:null,decidedBy:null});
@@ -924,8 +924,8 @@ function setupFixture(existing=false) {
   }
   writeFileSync(path.join(d,'plan.json'),JSON.stringify(current));
   const owner={id:31061938,login:'simonholmes001'};
-  const url='https://github.com/org/plant/pull/43';
-  const pr={state:'open',html_url:url,head:{sha:'c'.repeat(40),ref:'chore/plan-setup',repo:{full_name:name}},base:{ref:'main',repo:{full_name:name}}};
+  const url='https://github.com/'+name+'/pull/'+(poc?2:43);
+  const pr={state:'open',html_url:url,head:{sha:poc?'ad6ffbbf97e00b7b03197051cf5abdeeaad82ba7':'c'.repeat(40),ref:'chore/plan-setup',repo:{full_name:name}},base:{ref:'main',repo:{full_name:name}}};
   const draft=records();
   const files=new Map([['docs/PRD.md',document],['docs/adr/README.md',draft.index],...draft.decisions.map(x=>['docs/adr/'+x.file,x.markdown]),
     ['AGENTS.md','Read docs/PRD.md and docs/adr/README.md. Run scripts/test.sh.'],['CLAUDE.md','Read AGENTS.md first.']]);
@@ -944,6 +944,7 @@ function setupFixture(existing=false) {
   const probe={result:'absent'};
   function github(route,options) {
     calls.push(route);
+    if(poc) route=route.replace('repos/tinyrobotcompany/game-1','repos/org/plant').replace('/pulls/2','/pulls/43');
     if (options?.probe && route==='repos/org/plant') {
       if(probe.result instanceof Error) throw probe.result;
       return probe.result;
@@ -1511,4 +1512,50 @@ test('SRP2 GitHub availability probe only accepts an authenticated, scoped 404',
   for(const [code,header] of [[403,'X-Oauth-Scopes: repo'],[404,'X-Oauth-Scopes: public_repo'],[404,''],[404,'X-Oauth-Scopes: repo\r\nX-GitHub-SSO: required']]){
     assert.throws(()=>probe(code,header));
   }
+});
+
+test('SRP6 only a specific Plan tab choice can waive two missing controls on game-1 PR #2',()=>{
+  const {d,call,publishSetup,remote,pr,rules,runs,merge,check}=setupFixture(false,true);
+  Object.assign(remote,{id:1512318656,private:false,visibility:'public'});
+  rules.length=0;
+  const review=runs.pop();
+  ok(startFixture(d));
+  ok(call('setup-confirm'));
+  const q=plan(d).questions.at(-1);
+  assert.match(q.options[2],/unprotected main and no Codex Review/);
+  refused(sb(d,'answer',q.id,'--text',q.options[2]),/Plan tab/);
+  setupAnswer(d,q.options[0]);
+  refused(publishSetup(),/Protect main/);
+  ok(call('setup-confirm'));
+  setupAnswer(d,q.options[2]);
+  refused(call('setup-ready'),/confirm/i);
+  for(const [object,key,value] of [[remote,'id',1],[pr.head,'sha','b'.repeat(40)]]){
+    const original=object[key];
+    object[key]=value;
+    refused(publishSetup(),/exception/i);
+    object[key]=original;
+  }
+  refused(publishSetup(pr.html_url.replace('/2','/3')),/exception/i);
+  runs.push({...review,conclusion:'failure'});
+  refused(publishSetup(),/Codex Review/);
+  runs.pop();
+  for(const run of runs){
+    run.conclusion='failure';
+    refused(publishSetup(),new RegExp(run.name.split(' ')[0]));
+    run.conclusion='success';
+  }
+  ok(publishSetup());
+  const p=plan(d);
+  const receipt=JSON.parse(readFileSync(path.join(d,p.outputs.at(-1).file)));
+  assert.deepEqual(receipt.exception,{project:remote.full_name,decision:q.options[2],by:'simon',
+    at:p.questions.at(-1).answeredAt,waived:['main protection','Codex Review'],passed:runs.map(r=>r.name)});
+  merge();
+  pr.merged_by.id=1;
+  refused(check(),/Simon/);
+  pr.merged_by.id=31061938;
+  runs[0].conclusion='failure';
+  refused(check(),/Branch Name/);
+  runs[0].conclusion='success';
+  ok(check());
+  ok(sb(d,'step','S9','working'));
 });
