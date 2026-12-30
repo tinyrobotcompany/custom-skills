@@ -228,3 +228,7 @@ test('RSU1 RSU2 RSU3 RSU4 RSU5 one foundation exception and one protected projec
   for(const term of ['repository-bootstrap','simonholmes001/project-template','scripts/new-project.sh','apply-template.sh','--profile repo-only','private','empty','existing repository','initial','main','five','scripts/setup-hooks.sh','scripts/test.sh','A3','plan-state step S8 working','plan-agent-instructions']) assert.ok(setup.includes(term),term);
   for(const term of ['docs/PRD.md','docs/adr/README.md','AGENTS.md','CLAUDE.md','.claude/skills/','chore/plan-setup','coverage','return','changeset','approval','global','secrets','plan-state setup','plan-state check-merge','Never start S9']) assert.ok(instructions.includes(term),term);
 });
+
+test('SRP6 distinguishes a resumed new-project plan from a pre-existing repository',()=>{
+  assert.match(all('plan-repo-setup'),/repository\.isNew remains true/);
+});

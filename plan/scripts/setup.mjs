@@ -14,13 +14,20 @@ export function setupName(repository, supplied, refuse) {
 
 const choice = name => 'Confirm the GitHub repository and visibility for S8. Public makes ' + name + ' visible to everyone. This replaces any earlier visibility choice for this repository.';
 
+const pocName='tinyrobotcompany/game-1';
+const pocHead='ad6ffbbf97e00b7b03197051cf5abdeeaad82ba7';
+const pocChoice='Public '+pocName+' POC #2 '+pocHead+' — accept unprotected main and no Codex Review';
+
+function setupDecision(plan, name) {
+  const q=plan.questions.findLast(q=>q.step==='S8' && q.text===choice(name));
+  return q?.status==='answered' && q.source==='tab' ? q : null;
+}
+
 function visibilityOf(plan, refuse) {
   const name = setupName(plan.repository, null, refuse);
-  const question = plan.questions.findLast(q=>q.step==='S8' && q.text===choice(name));
-  if (question?.status==='answered' && question.source==='tab') {
-    for (const label of ['Public','Private']) {
-      if (question.answer===label+' '+name) return label.toLowerCase();
-    }
+  const question=setupDecision(plan,name);
+  for (const label of ['Public','Private']) {
+    if (question?.answer===label+' '+name) return label.toLowerCase();
   }
   refuse('Confirm the repository and visibility in the Plan tab with setup-confirm');
 }
@@ -40,7 +47,11 @@ export function setupReadiness(plan,confirm,beforeCreate,github,refuse) {
   if (!plan.repository.isNew) refuse('Only for a new repository');
   if (step?.status!=='working' || plan.waitingFor) refuse('S8 must be working and not waiting');
   const name=setupName(plan.repository,null,refuse);
-  if (confirm) return pause(plan,step,choice(name),['Public '+name,'Private '+name],refuse);
+  if (confirm) {
+    const options=['Public '+name,'Private '+name];
+    if (name===pocName) options.push(pocChoice);
+    return pause(plan,step,choice(name),options,refuse);
+  }
   const visibility=visibilityOf(plan,refuse);
   const stop=reason=>pause(plan,step,reason,['Check again'],refuse);
   const get=(route,options)=>{try {return github(route,options);} catch {return null;}};
@@ -109,12 +120,16 @@ function verifyProtection(rules, get, root, refuse) {
   }
 }
 
-function verifyChecks(get, root, head, refuse) {
+function verifyChecks(get, root, head, refuse, exception) {
   const result=get(root+'/commits/'+head+'/check-runs?filter=latest&per_page=100');
   const runs=result.check_runs;
   if (!Array.isArray(runs) || result.total_count!==runs.length) refuse('Cannot verify all setup checks');
   for (const name of requiredChecks) {
     const matches=runs.filter(run=>run?.name===name);
+    if (exception && name==='Codex Review') {
+      if (matches.length) refuse('Codex Review is present. Reconfirm the setup requirements.');
+      continue;
+    }
     const run=matches[0];
     if (matches.length!==1 || run.app?.id!==15368 || run.head_sha!==head
       || run.status!=='completed' || run.conclusion!=='success') {
@@ -156,22 +171,29 @@ export function verifySetup({plan,repository,url,prior,prd,draft,github,refuse})
   const repo=get(root);
   // A4 receipts from the private-only writer predate S8 questions.
   const legacy=plan.waitingFor?.approval==='A4' && !plan.questions.some(q=>q.step==='S8');
-  const visibility=repository.isNew && !legacy ? visibilityOf(plan,refuse) : 'private';
+  const decision=setupDecision(plan,name);
+  const exception=repository.isNew && name===pocName && decision?.answer===pocChoice && decision.options.includes(pocChoice);
+  if (exception && (repo.id!==1512318656 || number!=='2')) refuse('Wrong repository or PR for this exception');
+  const visibility=exception ? 'public' : repository.isNew && !legacy ? visibilityOf(plan,refuse) : 'private';
   if (repo.full_name!==name || repo.default_branch!=='main' || (repository.isNew &&
     (repo.private!==(visibility==='private') || (!legacy && repo.visibility!==visibility)))) refuse('Unexpected repository, visibility or default branch');
-  verifyProtection(get(root+'/rules/branches/main'),get,root,refuse);
+  const rules=get(root+'/rules/branches/main');
+  if (exception) {
+    if (!Array.isArray(rules) || rules.length) refuse('Cannot confirm unprotected main for this exception');
+  } else verifyProtection(rules,get,root,refuse);
   const route=root+'/pulls/'+number;
   const pr=get(route);
   if (pr.html_url!==url || pr.base?.repo?.full_name!==name || pr.base.ref!=='main'
     || pr.head?.repo?.full_name!==name || pr.head.ref!=='chore/plan-setup' || !sha(pr.head.sha)) {
     refuse('Use this repository’s chore/plan-setup branch targeting main');
   }
+  if (exception && pr.head.sha!==pocHead) refuse('This exception applies only to the confirmed game-1 setup head');
   if (prior) {
     if (prior.url!==url || prior.head!==pr.head.sha) refuse('The reviewed setup head changed. Review the current PR before merging.');
     if (pr.merged!==true || !pr.merged_at || !sha(pr.merge_commit_sha) || !isSimon(pr.merged_by)) refuse('Simon must merge the reviewed setup PR');
   } else if (pr.state!=='open' || pr.merged) refuse('Record an open setup PR before merge');
 
-  verifyChecks(get,root,pr.head.sha,refuse);
+  verifyChecks(get,root,pr.head.sha,refuse,exception);
   const docs=new Map([['docs/PRD.md',prd],['docs/adr/README.md',draft.index],...draft.decisions.map(d=>['docs/adr/'+d.file,d.markdown])]);
   const files=changedFiles(get,route,pr.changed_files,docs,repository.isNew,refuse);
   const ref=prior ? pr.merge_commit_sha : pr.head.sha;
@@ -188,6 +210,8 @@ export function verifySetup({plan,repository,url,prior,prd,draft,github,refuse})
     digests.push([file,createHash('sha256').update(bytes).digest('hex')]);
   }
   const receipt={url,head:pr.head.sha,digests};
+  if (exception) receipt.exception={project:name,decision:decision.answer,by:'simon',at:decision.answeredAt,
+    waived:['main protection','Codex Review'],passed:requiredChecks.filter(name=>name!=='Codex Review')};
   if (prior && JSON.stringify(receipt)!==JSON.stringify(prior)) refuse('Merged setup files do not match the reviewed files');
   return receipt;
 }
