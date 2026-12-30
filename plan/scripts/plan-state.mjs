@@ -9,7 +9,7 @@
 // - a reply acts only under the one name Switchboard gives it, so it acts at most once.
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, chmodSync, existsSync, lstatSync, realpathSync, rmSync, linkSync, unlinkSync, openSync, fstatSync, readSync, closeSync, constants } from 'node:fs';
 import { backlog } from './backlog.mjs';
-import { setupName, verifySetup } from './setup.mjs';
+import { setupName, setupReadiness, verifySetup } from './setup.mjs';
 import { decisions, githubRead, verifyPr } from './decisions.mjs';
 import { homedir } from 'node:os';
 import { createHash, randomBytes } from 'node:crypto';
@@ -37,6 +37,8 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   more-follow-ups --text <his question>                                        (typed in the terminal)
   prd --file <path>                        (S6: record the PRD and wait for A2)
   decisions --file <path> [--pr <url> --branch <docs/branch>] (S7: wait for A3)
+  setup-confirm                            (S8: confirm owner/name and visibility in the Plan tab)
+  setup-ready [--before-create]            (S8: verify prerequisites before creation or first push)
   setup --pr <url>                         (S8: record the protected setup PR for A4)
   backlog --file <path>                    (S9: record the draft and wait for A5)
   check-merge                              (verify Simon's merge for A3 or A4)
@@ -49,7 +51,7 @@ const START_LIMIT = 64 * 1024; // a start file: an idea of at most 4,000 charact
 const START_FIELDS = ['schemaVersion', 'idea', 'repository', 'agent', 'terminal'];
 const START_OPTIONS = ['idea', 'repo-path', 'repo-name', 'new', 'existing', 'agent', 'terminal'];
 const VALUED = new Set(['plan', 'from', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step', 'file', 'branch', 'pr']);
-const FLAGS = new Set(['new', 'existing', 'not-blocking']);
+const FLAGS = new Set(['new', 'existing', 'not-blocking', 'before-create']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
 // Approvals are given only in the Plan tab (Simon, 2026-12-17): no command here approves or requests changes (PS7).
 // What a step's exit records in its history note (workflow S1 exit, S2 output).
@@ -602,7 +604,7 @@ function setupReview(dir,plan,options,now,github,merging=false) {
   const recorded=pending ? JSON.parse(recordedFile(dir,plan,'setup','S8')) : null;
   if (pending && (recorded.url!==previous?.pullRequest || (!merging && options.pr!==recorded.url))) refuse('Use the original setup PR');
   const url=merging ? recorded.url : options.pr;
-  const receipt=verifySetup({...inputs,repository:plan.repository,url,prior:merging ? recorded : null,github,refuse});
+  const receipt=verifySetup({...inputs,plan,repository:plan.repository,url,prior:merging ? recorded : null,github,refuse});
   if (merging) {
     step.status='done';
     plan.waitingFor=null;
@@ -781,6 +783,7 @@ function tabRepliesWaiting(planDir, revision) {
 
 function answer(planDir, plan, [id], o, now) {
   if (!/^[QF]-[0-9]{2}$/.test(id ?? '')) usage('answer needs a question id, Q-NN or F-NN: approvals are given only in the Plan tab');
+  if (plan.questions.some(q=>q.id===id && q.step==='S8')) refuse('Answer S8 only in the Plan tab');
   const status = o.status ?? 'answered';
   if (!['answered', 'later', 'notApplicable'].includes(status)) usage('--status must be answered, later or notApplicable');
   const kind = status === 'answered' ? 'answer' : status;
@@ -887,6 +890,7 @@ function nextAction(plan, accepted, wait) {
   if (has('followUpsDone')) return 'No more questions. Next: writing the stack review.';
   if (has('moreFollowUps')) return 'Next: preparing another follow-up question for the Plan tab.';
   if (!accepted.length || wait?.kind !== 'answers') return null;
+  if (wait.step==='S8') return 'Read the setup reply. Recheck repository readiness before continuing.';
   const count = accepted.length;
   const left = plan.questions.filter(q => q.step === wait.step && (q.status === 'open' || (wait.step === 'S3' && q.status === 'later'))).length;
   const next = left ? left + ' ' + (left === 1 ? 'question remains' : 'questions remain') + ' in the Plan tab'
@@ -937,7 +941,7 @@ export function run(argv, { now = () => new Date(), stateDir = process.env.Switc
   try {
     const [command, ...rest] = argv;
     const { positional, options } = parse(rest);
-    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'decisions', 'setup', 'backlog', 'check-merge', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
+    if (!['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'review', 'prd', 'decisions', 'setup-confirm', 'setup-ready', 'setup', 'backlog', 'check-merge', 'replies'].includes(command)) usage(`unknown command ${command ?? '(none)'}`);
     if (!options.plan) usage('--plan <folder> is required');
     const planDir = path.resolve(options.plan);
     anchored(planDir, stateDir);
@@ -963,7 +967,10 @@ function change(command, planDir, positional, options, at, beforeSave, github, i
     return { code: 0, out: report.join('\n') };
   }
   if (command==='step' && positional[0]==='S9' && positional[1]==='working') backlogInputs(planDir,plan);
+  if (command==='setup-confirm' || command==='setup-ready') setupInputs(planDir,plan);
   const done = {
+    'setup-confirm': () => setupReadiness(plan,true,false,github,refuse),
+    'setup-ready': () => setupReadiness(plan,false,options['before-create'],github,refuse),
     backlog: () => publishBacklog(planDir,plan,options,at),
     setup: () => setupReview(planDir,plan,options,at,github),
     decisions: () => publishDecisions(planDir,plan,options,at,github), 'check-merge': () => checkMerge(planDir,plan,at,github), prd: () => publishPrd(planDir, plan, options, at), step: () => positional[0]==='S8' && positional[1]==='working' ? startSetup(planDir,plan,options,inspectEntry) : step(plan, workflow, positional, options, at), ask: () => ask(plan, workflow, positional, options), wait: () => wait(plan, workflow, positional, options), review: () => review(planDir, plan, options, at), answer: () => answer(planDir, plan, positional, options, at), 'followups-done': () => followUpsDone(planDir, plan, at), 'more-follow-ups': () => moreFollowUps(planDir, plan, options, at) }[command]();

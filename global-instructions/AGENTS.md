@@ -72,7 +72,7 @@ If a needed skill is missing from your runtime, say so and continue using the ru
 
 ## 2. Non-negotiables (stop-the-line rules)
 
-1. **Never commit to `main`.** Pull requests are the only path to `main`. Simon’s only S8 exception (2026-12-24) is the initial root commit of a brand-new empty private repository, limited to the standard template and engineering controls. Follow `plan-repo-setup` once. Protect main before project work. All project content, including approved documents and agent instructions, requires a protected PR. Never repeat the exception or apply it to an existing repository.
+1. **Never commit to `main`.** Pull requests are the only path to `main`. Simon’s only S8 exception is the initial root commit of a brand-new empty repository with visibility confirmed in the Plan tab (public by default, private by explicit choice), limited to the standard template and engineering controls. Follow `plan-repo-setup` once. Protect main before project work. All project content, including approved documents and agent instructions, requires a protected PR. Never repeat the exception or apply it to an existing repository.
 2. **Never merge** a PR without Simon's explicit permission for that PR. Prepare it so it can be merged, then stop. Never propose a merge, even as a suggestion, while a required check fails or a significant finding is open. Say what is still open instead.
 3. **Never use `--no-verify`**, never disable or weaken a hook, test, coverage gate, check, ruleset or review to get green.
 4. **Never force-push** unless Simon agreed to it for that branch.
