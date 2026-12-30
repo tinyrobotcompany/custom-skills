@@ -919,7 +919,7 @@ function setupFixture(existing=false,poc=false) {
   current.repository={name,path:path.join(path.dirname(path.dirname(d)),'plant'),isNew:!existing};
   if(existing) {
     Object.assign(current.steps[1],{status:'done',notApplicableReason:null,decidedBy:null});
-    current.outputs.at(-1).pullRequest='https://github.com/org/plant/pull/42';
+    current.outputs.at(-1).pullRequest='https://github.com/'+name+'/pull/42';
     Object.assign(current.history.at(-2),{source:'planner',text:current.outputs.at(-1).pullRequest});
   }
   writeFileSync(path.join(d,'plan.json'),JSON.stringify(current));
@@ -1558,4 +1558,10 @@ test('SRP6 only a specific Plan tab choice can waive two missing controls on gam
   runs[0].conclusion='success';
   ok(check());
   ok(sb(d,'step','S9','working'));
+});
+
+test('SRP6 rejects a plan that began with a pre-existing repository even with the same name',()=>{
+  const {d,call}=setupFixture(true,true);
+  ok(startFixture(d));
+  refused(call('setup-confirm'),/Only for a new repository/);
 });

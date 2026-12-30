@@ -8,7 +8,7 @@ For custom-skills #68 and #69. Align global §2.1 and Switchboard RSU2 before us
 - SRP4 For a project already at S8, verify the recorded repository and visibility decision. Resume the existing setup PR without recreating the repository. Preserve prior approvals. If an earlier answer conflicts with the public repository, require explicit confirmation in the Plan tab before proceeding.
 - SRP5 Require protected main, all five required checks and the verified setup PR merge for A4. Only SRP6 can waive requirements. Private repositories retain full protection. A missing or failed check keeps S8 open.
 
-- SRP6 Only for public tinyrobotcompany/game-1 (1512318656), setup PR #2 at ad6ffbbf97e00b7b03197051cf5abdeeaad82ba7, Simon may explicitly accept unprotected main and absent Codex Review in the Plan tab. Record his dated decision and both exceptions separately from the four successful checks. Recheck the scope, files, checks and Simon’s merge at A4. Never infer consent from public visibility or allow this for creation or push.
+- SRP6 Only for the resumed new-project plan (repository.isNew remains true) for public tinyrobotcompany/game-1 (1512318656), setup PR #2 at ad6ffbbf97e00b7b03197051cf5abdeeaad82ba7, Simon may explicitly accept unprotected main and absent Codex Review in the Plan tab. Record his dated decision and both exceptions separately from the four successful checks. Recheck the scope, files, checks and Simon’s merge at A4. Never infer consent from public visibility or allow this for creation or push.
 
 ## Checkpoint
 
