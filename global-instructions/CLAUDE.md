@@ -16,6 +16,10 @@ This file is maintained in `tinyrobotcompany/custom-skills` (`global-instruction
 - **Local review before every push (AGENTS.md §6) is required.** Run the built-in `/code-review` on the whole branch diff against the target branch. Give the level every time, because it otherwise reuses the last level typed: `/code-review medium` by default, `/code-review high` for security-sensitive or concurrency code, and never `max` or `ultra` unless Simon asks. Judge the result with `pull-request-review`. It uses the Claude plan, so it is not free.
 - Other built-in skills complement the custom ones: `security-review` for an extra pass on security-sensitive diffs, `simplify` for cleanup, and the `azure:*` plugin skills for live Azure operations. Custom skills win where both cover the same ground.
 
+## Switchboard Factory
+
+For each single or batch issue, apply the shared §4 behaviour matrix and independent review requirements before implementation. Show the reviewer, scope, expected evidence and every proposed prompt in the workflow plan. A6 approval authorises the selected issue starts only. Simon still approves each workflow launch and relaunch. Pass the applicable invariants and test responsibilities to every coding agent and reconcile their results before handoff. Report any missing review or stale instructions to Simon. Never infer permission to merge.
+
 ## Claude-specific behaviour
 
 - **Follow the stack in AGENTS.md §11 exactly.** Never choose a different language, framework, folder name or project layout and record it afterwards: put any departure to Simon as a decision first. A Next.js frontend lives in `frontend/` and is created only with the official procedure (https://nextjs.org/docs/app/getting-started/installation, `npx create-next-app@latest frontend --yes`), with its generated structure kept as generated.

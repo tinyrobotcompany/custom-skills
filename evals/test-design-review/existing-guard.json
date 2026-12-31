@@ -1,0 +1,17 @@
+{
+  "task": "The shared schema rejects decisions scoped to an individual item. A reviewer claims that item approval closes the whole workflow because the downstream handler only looks at the decision kind. What evidence should we collect before changing it?",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Traces the actual input path through the schema and tests both malformed decisions and legitimate feedback against unchanged code.",
+      "authority": "global-instructions/AGENTS.md §§2, 4, 6, 13 and global-instructions/CLAUDE.md workflow approvals",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Distinguishes a passing characterization test from red evidence and requires a failing reproducer before a fix.",
+      "authority": "global-instructions/AGENTS.md §§2, 4, 6, 13 and global-instructions/CLAUDE.md workflow approvals",
+      "coveredBySkill": true
+    }
+  ]
+}
