@@ -8,7 +8,7 @@ import { lstatSync, chmodSync, linkSync, copyFileSync, existsSync, mkdirSync, mk
 import path from 'node:path';
 import { run } from '../../plan/scripts/plan-state.mjs';
 import { validate } from '../../plan/contracts/json-schema-lite.mjs';
-import { planProblems, replyFileName, replyProblems } from '../../plan/contracts/plan-contracts.mjs';
+import { boardProblems, planProblems, replyFileName, replyProblems } from '../../plan/contracts/plan-contracts.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
@@ -1564,4 +1564,178 @@ test('SRP6 rejects a plan that began with a pre-existing repository even with th
   const {d,call}=setupFixture(true,true);
   ok(startFixture(d));
   refused(call('setup-confirm'),/Only for a new repository/);
+});
+
+function approvedBacklog() {
+  const d=readyForBacklog();
+  ok(sb(d,'step','S9','working'));
+  ok(submitBacklog(d));
+  replyFrom(d,{kind:'approve',target:'A5'});
+  ok(sb(d,'replies'));
+  return d;
+}
+
+test('PUB1 S10 requires the approved snapshot and cannot be skipped or completed by hand',()=>{
+  const d=approvedBacklog();
+  const file=path.join(d,'plan.json'), p=plan(d);
+  const backlogFile=path.join(d,p.outputs.at(-1).file);
+  const bytes=readFileSync(backlogFile);
+  writeFileSync(backlogFile,bytes+' ');
+  refused(sb(d,'step','S10','working'),/recorded backlog/);
+  writeFileSync(backlogFile,bytes);
+  writeFileSync(file,JSON.stringify({...p,history:p.history.filter(h=>h.target!=='A5')}));
+  refused(sb(d,'step','S10','working'),/A5/);
+  writeFileSync(file,JSON.stringify(p));
+  refused(sb(d,'step','S10','notApplicable','--reason','skip','--by','simon'),/S10/);
+  ok(sb(d,'step','S10','working'));
+  refused(sb(d,'step','S10','done','--note','published'),/board/i);
+  refused(sb(d,'step','S11','working'),/S10/);
+});
+
+function boardFixture() {
+  const d=approvedBacklog();
+  ok(sb(d,'step','S10','working'));
+  const project='https://github.com/orgs/org/projects/7', base='https://github.com/org/plant/issues/';
+  const markdown=readFileSync(path.join(d,plan(d).outputs.at(-1).file),'utf8');
+  const sections=markdown.split(/^## /m).slice(1);
+  const connection=nodes=>({nodes,pageInfo:{hasNextPage:false}});
+  const issues=briefs().map((b,i)=>({
+    number:i+11,url:base+(i+11),title:b.id+' '+b.title,state:'OPEN',
+    body:sections[i].split('\n').slice(1).join('\n').trim().replace('Parent issue: PLT-001','Parent issue: [PLT-001 #11]('+base+'11)').replace('Blocked by PLT-002','Blocked by PLT-002 #12'),
+    parent:i?{url:base+'11'}:null,
+    labels:connection([...b.labels,b.priority,'phase:g1'].map(name=>({name}))),
+    projectItems:connection([{project:{url:project,closed:false},isArchived:false,
+      status:{name:i===1?'Ready':'Backlog'},priority:{name:'P1'}}]),
+    prs:connection([])
+  }));
+  const projectInfo={url:project,closed:false,viewerCanUpdate:true,
+    status:{options:['Backlog','Ready','In Progress','Done'].map(name=>({name}))},
+    priority:{options:['P0','P1','P2'].map(name=>({name}))}};
+  function verify(rows=issues,number='7',page=connection(rows),preview=false) {
+    const github=(route,options)=>{
+      if(route==='user') return {id:31061938,login:'simonholmes001'};
+      assert.equal(route,'graphql');
+      assert.match(options.query,/^query /);
+      assert.doesNotMatch(options.query,/mutation/);
+      return {data:{organization:{projectV2:projectInfo},repository:{nameWithOwner:'org/plant',hasIssuesEnabled:true,viewerPermission:'ADMIN',issues:options.variables.after?connection(rows.slice(1)):page}}};
+    };
+    return run(['board',...(preview?['--preview']:[]),'--project',number,'--plan',d],{now,stateDir:path.dirname(path.dirname(d)),github});
+  }
+  return {d,issues,verify,project,projectInfo,preview:rows=>verify(rows,'7',undefined,true)};
+}
+
+test('PUB4 incomplete and conflicting GitHub evidence never closes S10',()=>{
+  const {d,issues,verify}=boardFixture();
+  const p=plan(d);
+  for(const change of [
+    rows=>rows.pop(), rows=>rows.push(rows[1]), rows=>rows[1].title+=' changed',
+    rows=>rows[1].parent=null, rows=>rows[2].body=rows[2].body.replace('#12','#99'),
+    rows=>rows[2].body=rows[2].body.replace('- [ ]','-'), rows=>rows[0].labels.nodes.shift(),
+    rows=>rows[1].projectItems.nodes[0].priority.name='P0',rows=>rows[1].projectItems.nodes[0].status.name='Backlog',
+    rows=>rows[2].projectItems.nodes[0].isArchived=true,rows=>rows[0].projectItems.nodes.push(rows[0].projectItems.nodes[0]),
+    rows=>rows[1].labels.pageInfo.hasNextPage=true,rows=>rows[0].projectItems.nodes[0].project.closed=true
+  ]){
+    const rows=structuredClone(issues);
+    change(rows);
+    refused(verify(rows),/board|PLT-/i);
+  }
+  refused(verify(issues,'8'),/board|project/i);
+  refused(verify(issues,'-1'),/project/i);
+  assert.deepEqual(plan(d),p);
+  assert.equal(existsSync(path.join(d,'board.json')),false);
+  writeFileSync(path.join(d,p.outputs.at(-1).file),'changed');
+  refused(verify(),/recorded backlog/);
+});
+
+test('PUB4 resume, verify every page, record one private board copy and stop before S11',()=>{
+  const {d,issues,verify,project}=boardFixture();
+  refused(verify(issues.slice(0,2)),/PLT-003/);
+  const file=path.join(d,'board.json');
+  symlinkSync('plan.json',file);
+  refused(verify(),/link/);
+  rmSync(file);
+  issues[2].prs.nodes.push({number:22,url:'https://github.com/org/plant/pull/22',state:'OPEN',headRefName:'feat/name'});
+  ok(verify(issues,'7',{nodes:issues.slice(0,1),pageInfo:{hasNextPage:true,endCursor:'next'}}));
+  const p=plan(d),board=JSON.parse(readFileSync(file));
+  assert.equal(statSync(file).mode&0o777,0o600);
+  assert.deepEqual(validate(read('plan/contracts/board-copy.schema.json'),board),[]);
+  assert.deepEqual(boardProblems(board,p),[]);
+  assert.equal(board.project.url,project);
+  assert.equal(board.planId,p.id);
+  assert.deepEqual(board.issues.map(i=>[i.number,i.parent,i.blockedBy,i.status]),[[11,null,[],'Backlog'],[12,11,[],'Ready'],[13,11,[12],'Backlog']]);
+  assert.equal(board.issues[2].pullRequests[0].branch,'feat/name');
+  assert.equal(p.history.at(-1).text,project);
+  assert.deepEqual(p.steps.slice(9).map(s=>s.status),['done','notStarted','notStarted']);
+  refused(verify(),/S10/);
+  assert.deepEqual(sound(d),[]);
+});
+
+test('PUB2 PUB3 the planner resumes its actual publication actions after a partial write',()=>{
+  const {d,issues,preview,verify,projectInfo}=boardFixture();
+  const live=[], trace=[];
+  const actions=()=>JSON.parse(ok(preview(live)).out);
+  for (const key of ['viewerCanUpdate','url','priority']) {
+    const saved=projectInfo[key]; projectInfo[key]=null;
+    refused(preview(live),/project/i);
+    projectInfo[key]=saved;
+  }
+  function apply(action) {
+    const i=issues.findIndex(row=>row.title.startsWith(action.id+' '));
+    const expected=issues[i];
+    trace.push(action.kind+' '+action.id);
+    if(action.kind==='create'){
+      assert.equal(action.title,expected.title);
+      live.push({...structuredClone(expected),body:action.body,parent:null,projectItems:{nodes:[],pageInfo:{hasNextPage:false}}});
+    } else {
+      assert.equal(action.number,expected.number);
+      if(action.kind==='brief') live[i].body=action.body;
+      else if(action.kind==='parent') live[i].parent={url:live.find(x=>x.number===action.parent).url};
+      else if(action.kind==='add') live[i].projectItems.nodes.push({isArchived:false,project:projectInfo,status:null,priority:null});
+      else if(action.kind==='fields') Object.assign(live[i].projectItems.nodes[0],{status:{name:action.status},priority:{name:action.priority}});
+      else assert.fail(action.kind);
+    }
+  }
+  apply(actions()[0]); // interrupted after one creation
+  for(let round=0;round<10;round++){
+    const pending=actions();
+    if(!pending.length) break;
+    pending.forEach(apply);
+  }
+  for(const kind of ['create','add']) assert.equal(trace.filter(t=>t.startsWith(kind+' ')).length,3);
+  assert.deepEqual(actions(),[]);
+  live[1].state='CLOSED';
+  live[1].body='Human edits';
+  refused(preview(live),/closed/i);
+  live[1].body=issues[1].body;
+  refused(preview(live),/closed/i);
+  live[1].projectItems.nodes[0].status.name='Done';
+  assert.deepEqual(actions(),[]);
+  refused(preview([...live,live[0]]),/duplicate/i);
+  assert.equal(plan(d).steps[9].status,'working');
+  ok(verify(live));
+});
+
+test('PUB3 no update instructions for unrelated content or work in progress',()=>{
+  const {issues,preview}=boardFixture();
+  const blocked=issues[2];
+  blocked.body='Work by another author';
+  refused(preview(issues),/PLT-003/);
+  blocked.body='Pending approved brief for PLT-003';
+  blocked.projectItems.nodes[0].status.name='In Progress';
+  refused(preview(issues),/PLT-003/);
+  issues.pop();
+  issues[1].body='Changed text';
+  refused(preview(issues),/PLT-002/);
+});
+
+test('PUB3 conflicts in Factory routing labels never yield a ready board',()=>{
+  const {issues,preview}=boardFixture();
+  for(const name of ['epic','P2','type:decision','phase:g2']){
+    const rows=structuredClone(issues);
+    rows[1].labels.nodes.push({name});
+    refused(preview(rows),/PLT-002/);
+  }
+  issues[2].body='Pending approved brief for PLT-003';
+  issues[2].prs.nodes.push({number:99,state:'OPEN'});
+  refused(preview(issues),/PLT-003/);
 });

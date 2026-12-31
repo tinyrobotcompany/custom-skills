@@ -22,6 +22,10 @@
     "json-schema-lite.mjs": {
       "from": ".github/scripts/json-schema-lite.mjs",
       "sha256": "30303dd03cfe2b6e746b5bb2ebefad5c77b9d9ca54afc217d01ea17e0c7ced0e"
+    },
+    "board-copy.schema.json": {
+      "from": "docs/contracts/board-copy.schema.json",
+      "sha256": "1c936a8138f431c0e5fd2c1590c858a41b30bd122c17870d5b2f28379c6dd8c0"
     }
   }
 }
