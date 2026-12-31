@@ -1,0 +1,22 @@
+{
+  "context": {
+    "version": 1,
+    "repository": "example/editor",
+    "task": "issue-17",
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "spec": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "risk": "high",
+    "author": "codex"
+  },
+  "cases": [
+    {
+      "rule": "approval",
+      "test": "refuse skip (v1.0)",
+      "kind": "change",
+      "expected": "skip accepted",
+      "file": "spec/check.test.mjs",
+      "fixtures": ["spec/data.json"],
+      "sources": ["release.mjs"]
+    }
+  ]
+}

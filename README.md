@@ -183,6 +183,10 @@ Scoring is met = 1, partial = 0.5, missed = 0. A run is a case/repetition pair; 
 - `<skill-name>/assets/`: images or static assets used by some skills.
 - `.worktrees/`: not tracked. Branch worktrees live here, inside the clone.
 
+## Node test evidence pilot
+
+The [offline Node test observer](docs/node-test-observer.md) records the expected baseline failure and verifies a passing final commit with identical tests. It also checks existing safeguards that already pass. Run `node --test scripts/tests/node-observer.test.mjs` to try the fixture workflow. The observer executes test code and belongs in an unprivileged test environment. The optional [observation store](docs/node-test-observer.md#retain-observations-under-a-separate-account) preserves the first baseline and matches the final result to the approved plan and expected commit. Protected account setup, authenticated transfer and mandatory enforcement remain separate work.
+
 ## Contributing and Authoring
 
 Use [`agile-delivery`](agile-delivery/SKILL.md) for small working iterations with concrete user-testing checkpoints. It separates automated verification from user acceptance and stops scope expansion while feedback is pending. The shared routing table applies to Codex and to Claude through its existing import. This skill is currently standalone; it is not included in the Engineering Delivery plugin bundle.
