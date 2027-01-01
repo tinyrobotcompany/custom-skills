@@ -37,7 +37,16 @@ This repository provides a reusable catalog of custom AI assistant skills.
    The sync exits non-zero and logs an `ERROR` line if any step fails, including a link that could not be created. The LaunchAgent log is at `~/Library/Logs/custom-skills-sync.log`.
 3. Start your assistant runtime and use skills from this catalog.
 
-Do not edit files on the clone's `main` checkout directly. Make changes on a branch in a worktree under `.worktrees/` inside the clone (`git worktree add .worktrees/<branch-leaf> <branch>`), then open a PR. `.worktrees/` is gitignored. Never create worktrees outside the clone.
+Do not edit files on the clone's `main` checkout directly. From synchronised `main`, create a new branch directly in its worktree. Replace both example names together.
+
+```sh
+test "$(git symbolic-ref -q HEAD)" = refs/heads/main &&
+test "$(git rev-parse HEAD)" = "$(git rev-parse --verify refs/remotes/origin/main)" &&
+test ! -L .worktrees && test ! -e .worktrees/parser && test ! -L .worktrees/parser &&
+git worktree add -b fix/parser .worktrees/parser refs/heads/main
+```
+
+Stop on failure. Work inside the new directory, then open a PR. `.worktrees/` is gitignored. Never create worktrees outside the clone.
 
 ## Keeping each user's installation up to date
 
