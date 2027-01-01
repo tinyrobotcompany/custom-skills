@@ -16,7 +16,15 @@ Run these steps in order before editing code:
 1. Confirm current repository state (`git status --short --branch`).
 2. Fetch and prune remotes (`git fetch origin --prune`).
 3. Switch to `main` and fast-forward only (`git switch main && git merge --ff-only origin/main`).
-4. Confirm that local and remote `main` have the same SHA. For a new task, create the branch directly in its dedicated worktree. For example, replace `fix/parser` and `.worktrees/parser` together in `test ! -e .worktrees/parser && test ! -L .worktrees/parser && git worktree add -b fix/parser .worktrees/parser main`.
+4. Confirm that local and remote `main` have the same SHA. For a new task, create the branch directly in its dedicated worktree. For example, replace `fix/parser` and `.worktrees/parser` together.
+
+   ```sh
+   test "$(git symbolic-ref -q HEAD)" = refs/heads/main &&
+   test "$(git rev-parse HEAD)" = "$(git rev-parse --verify refs/remotes/origin/main)" &&
+   test ! -L .worktrees && test ! -e .worktrees/parser && test ! -L .worktrees/parser &&
+   git worktree add -b fix/parser .worktrees/parser refs/heads/main
+   ```
+
 5. Leave the primary checkout on `main`. Stop on any failure and inspect branches and worktree registrations before retrying. Preserve existing edits and paths. For an existing PR, reuse its branch and worktree.
 6. Perform all edits, tests, commits, and pushes from that worktree path.
 

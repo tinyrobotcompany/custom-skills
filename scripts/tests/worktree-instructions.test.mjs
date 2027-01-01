@@ -4,14 +4,17 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-const recipe = 'test ! -e .worktrees/parser && test ! -L .worktrees/parser && git worktree add -b fix/parser .worktrees/parser main';
+const recipe = `test "$(git symbolic-ref -q HEAD)" = refs/heads/main &&
+test "$(git rev-parse HEAD)" = "$(git rev-parse --verify refs/remotes/origin/main)" &&
+test ! -L .worktrees && test ! -e .worktrees/parser && test ! -L .worktrees/parser &&
+git worktree add -b fix/parser .worktrees/parser refs/heads/main`;
 const read = path => readFileSync(path, 'utf8');
 
 for (const path of ['global-instructions/AGENTS.md', 'branch-discipline/SKILL.md', 'README.md']) {
   test(path + ' creates the branch directly in its worktree', () => {
     const text = read(path);
     assert.doesNotMatch(text, /git (?:switch -[cC]|checkout -[bB]) /);
-    assert.ok(text.includes(recipe), 'Missing the tested worktree command');
+    assert.ok(text.replace(/^ +/gm, '').includes(recipe), 'Missing the tested worktree command');
   });
 }
 
@@ -52,12 +55,13 @@ function fixture(t) {
   git('fetch', 'origin', '--prune');
   git('switch', 'main');
   git('merge', '--ff-only', 'origin/main');
-  return {primary, git, create: () => execute(primary, 'sh', ['-c', recipe])};
+  return {primary, git, publish, create: () => execute(primary, 'sh', ['-c', recipe])};
 }
 
 test('a fresh branch starts at the fetched tip and leaves the primary on main', t => {
   const {git, create} = fixture(t);
   const tip = git('rev-parse', 'origin/main');
+  git('tag', 'main', 'HEAD~1');
   create();
   assert.equal(git('branch', '--show-current'), 'main');
   assert.equal(git('rev-parse', 'HEAD'), tip);
@@ -67,10 +71,29 @@ test('a fresh branch starts at the fetched tip and leaves the primary on main', 
   assert.match(git('worktree', 'list', '--porcelain'), /branch refs\/heads\/fix\/parser/);
 });
 
-for (const collision of ['existing branch', 'occupied directory', 'dangling link', 'repeat creation']) {
+for (const collision of ['existing branch', 'occupied directory', 'dangling link', 'linked parent', 'local ahead', 'diverged', 'detached', 'other branch', 'repeat creation']) {
   test(collision + ' preserves branches, registrations and local edits', t => {
-    const {primary, git, create} = fixture(t);
+    const {primary, git, publish, create} = fixture(t);
     const target = join(primary, '.worktrees/parser');
+    if (collision === 'detached') git('switch', '--detach');
+    if (collision === 'other branch') git('switch', '-c', 'fixture/other');
+    if (collision === 'linked parent') {
+      const external = join(primary, '..', 'external');
+      mkdirSync(external);
+      symlinkSync(external, join(primary, '.worktrees'));
+    }
+    if (collision === 'local ahead' || collision === 'diverged') {
+      writeFileSync(join(primary, 'file'), 'unpublished');
+      git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '-am', 'local');
+      if (collision === 'diverged') {
+        publish('remote');
+        git('fetch', 'origin', '--prune');
+        assert.throws(() => git('merge', '--ff-only', 'origin/main'));
+      } else {
+        git('merge', '--ff-only', 'origin/main');
+      }
+      assert.notEqual(git('rev-parse', 'main'), git('rev-parse', 'origin/main'));
+    }
     if (collision === 'existing branch') git('branch', 'fix/parser', 'HEAD~1');
     if (collision === 'repeat creation') create();
     if (collision === 'occupied directory') mkdirSync(target, {recursive: true});
@@ -91,7 +114,7 @@ for (const collision of ['existing branch', 'occupied directory', 'dangling link
     const before = snapshot();
     assert.throws(create, error => error.status > 0);
     assert.deepEqual(snapshot(), before);
-    if (collision === 'existing branch') assert.equal(existsSync(target), false);
+    if (!hasFiles) assert.equal(existsSync(target), false);
     if (hasFiles) assert.equal(read(join(target, 'keep')), 'saved');
   });
 }

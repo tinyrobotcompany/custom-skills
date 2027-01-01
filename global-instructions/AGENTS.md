@@ -93,7 +93,10 @@ For a new task, start in the primary checkout. Replace `fix/parser` and `.worktr
 git status --short --branch
 git fetch origin --prune
 git switch main && git merge --ff-only origin/main
-test ! -e .worktrees/parser && test ! -L .worktrees/parser && git worktree add -b fix/parser .worktrees/parser main
+test "$(git symbolic-ref -q HEAD)" = refs/heads/main &&
+test "$(git rev-parse HEAD)" = "$(git rev-parse --verify refs/remotes/origin/main)" &&
+test ! -L .worktrees && test ! -e .worktrees/parser && test ! -L .worktrees/parser &&
+git worktree add -b fix/parser .worktrees/parser refs/heads/main
 ```
 
 - Leave the primary checkout on `main`. For an existing PR, use its existing branch and worktree. If a new branch or path is taken, stop and inspect before retrying. Never force creation or discard existing work.
