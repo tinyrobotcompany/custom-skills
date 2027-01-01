@@ -203,6 +203,10 @@ Contributions are welcome. If you want to add a new skill or improve an existing
 - how you validated it
 - any behavior changes or migration notes users should know
 
+## Protected local review evidence
+
+The [Mac pilot plan](docs/protected-local-runner.md) describes how Switchboard could require independent review and observed tests for high-risk changes. [ADR 0004](docs/adr/0004-protected-local-runner.md) proposes the account and credential boundaries. Global instruction sync alone cannot enforce this process. The runner and hosted gate are not active.
+
 ## Compatibility and Scope
 
 - This repository stores skill content; execution happens when consumed by an assistant runtime (such as Codex, Claude, or GitHub Copilot).
