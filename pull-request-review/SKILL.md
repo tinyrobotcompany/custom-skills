@@ -11,6 +11,8 @@ metadata:
 
 Review pull requests to prevent defects, regressions, and security incidents while preserving delivery speed.
 
+Reconcile the original behaviour matrix and any `test-design-review` report with the actual tests. Trace rules across callers, upstream validators and downstream consumers. Separate a confirmed defect from missing evidence. Record the missed rule and why earlier tests or review failed to catch it.
+
 ## Review Workflow
 
 1. Establish scope and risk quickly.

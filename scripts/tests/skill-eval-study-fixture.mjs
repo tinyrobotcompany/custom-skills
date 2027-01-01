@@ -11,4 +11,5 @@ function manifestEntries(prefix) {
 export function studyEntries() {return manifestEntries('catalog-cases-');}
 export function pilotEntries() {return manifestEntries('pilot-cases-');}
 export function round4Entries() {return manifestEntries('round4-cases-');}
-export function expectedLibraryCount() {return 15+[...studyEntries(),...pilotEntries(),...round4Entries()].reduce((sum,entry)=>sum+entry.cases.length,0);}
+export const designReviewCases = ['alternate-caller','approval-boundary','existing-guard'];
+export function expectedLibraryCount() {return 15+designReviewCases.length+[...studyEntries(),...pilotEntries(),...round4Entries()].reduce((sum,entry)=>sum+entry.cases.length,0);}

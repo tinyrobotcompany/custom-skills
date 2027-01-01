@@ -183,6 +183,10 @@ Scoring is met = 1, partial = 0.5, missed = 0. A run is a case/repetition pair; 
 - `<skill-name>/assets/`: images or static assets used by some skills.
 - `.worktrees/`: not tracked. Branch worktrees live here, inside the clone.
 
+## Node test evidence pilot
+
+The [offline Node test observer](docs/node-test-observer.md) records the expected baseline failure and verifies a passing final commit with identical tests. It also checks existing safeguards that already pass. Run `node --test scripts/tests/node-observer.test.mjs` to try the fixture workflow. The observer executes test code and belongs in an unprivileged test environment. The optional [observation store](docs/node-test-observer.md#retain-observations-under-a-separate-account) preserves the first baseline and matches the final result to the approved plan and expected commit. Protected account setup, authenticated transfer and mandatory enforcement remain separate work.
+
 ## Contributing and Authoring
 
 Use [`agile-delivery`](agile-delivery/SKILL.md) for small working iterations with concrete user-testing checkpoints. It separates automated verification from user acceptance and stops scope expansion while feedback is pending. The shared routing table applies to Codex and to Claude through its existing import. This skill is currently standalone; it is not included in the Engineering Delivery plugin bundle.
@@ -224,6 +228,52 @@ Every PR targeting `main` gets a `Codex Review` check (`.github/workflows/codex-
 - It fails closed when the `OPENAI_API_KEY` secret is missing, the API call fails, the output is incomplete or invalid, the head/base changes during the review, the diff exceeds 120,000 characters (split the PR instead), or there are Critical/High findings.
 - Setup: add the repository secret with `gh secret set OPENAI_API_KEY -R tinyrobotcompany/custom-skills` (it prompts for the value). An optional repository variable, `CODEX_REVIEW_MODEL`, overrides the default `gpt-5.5`.
 - Offline tests: `node --test .github/scripts/*.test.mjs`.
+
+### Preventing repeat findings
+
+The [engineering operating model](global-instructions/AGENTS.md) requires agents to identify behaviours before coding, record red and green test evidence and review the whole branch before every push. The staged hook checks the resulting snapshot. It cannot establish when tests were written or which behaviours were overlooked.
+
+The [review audit and proposed pilot](docs/review-assurance.md) examine 16 merged PRs and walk through an approval rule that a test suite missed. The proposal describes when to use a fresh specialist or a different model and how to verify review evidence. Automatic delegation and mandatory evidence gates remain proposals. Existing approval rules still apply.
+
+The [feasibility results](docs/review-assurance.md#feasibility-results) cover two historical test replays and a single synthetic review by each CLI. Both reviewers found the approval bypass. Only one returned directly parseable JSON. The [evidence design](docs/review-assurance.md#evidence-acceptance-rules) explains what would block progression.
+
+#### Try the offline validator
+
+Run the synthetic example from the repository root with Node.js 22 or later.
+
+```sh
+node scripts/assurance.mjs docs/examples/assurance/reference.json docs/examples/assurance/record.json
+```
+
+A matching pair returns `verified` (exit 0). Invalid or inconsistent evidence returns `blocked` (1). Unresolved findings or gaps return `needs-assessment` (2). The command makes no network calls. **Anyone who controls both files can fabricate a matching pair.** This is an advisory consistency check. It cannot grant approval or replace existing review. See the [record format and limits](docs/review-assurance.md#offline-validator).
+
+#### Signed evidence pilot
+
+[ADR 0003](docs/adr/0003-assurance-evidence.md) separates local evidence issuance from verification. The [issuer and verifier](docs/review-assurance.md#signed-evidence-pilot) support offline tests with temporary identities and a simulated GitHub PR event. Run `node --test scripts/tests/assurance*.test.mjs` to exercise both sides locally.
+
+The repository has no production issuer, public key pin or private delivery channel configured by this change. Hooks and GitHub checks do not require receipts. The issuer consumes prepared observations and cannot establish their provenance by itself.
+
+### Independent test design review
+
+Use the standalone [test-design-review skill](test-design-review/SKILL.md) before high-risk implementation. Run this offline example to prepare a read-only assignment for the other model family.
+
+```sh
+node scripts/design-review.mjs prepare < docs/examples/assurance/design.json
+```
+
+Show the exact prompt and review scope to Simon and wait for approval. The command never launches a reviewer. [Checking the captured answer](docs/review-assurance.md#checking-an-independent-design-review) is a separate step. The Engineering Delivery plugin includes updated TDD and PR review guidance. The standalone skill and command require the catalog checkout.
+
+### Switchboard Factory
+
+The shared [behaviour matrix](global-instructions/AGENTS.md) applies to single and batch issues. The [Claude instructions](global-instructions/CLAUDE.md) import it and retain Simon's workflow approvals. After a merge, sync the **launch account** and start a fresh session. The files on this machine do not configure a different account or host. See [Claude Code's import rules](https://code.claude.com/docs/en/memory#import-additional-files).
+
+From a trusted installation, check the installed files against the full approved custom-skills commit before launching a session.
+
+```sh
+node scripts/factory-preflight.mjs "$SKILLS_REPO" "$APPROVED_SKILLS_SHA"
+```
+
+A successful check returns `ready` and the revision. A mismatch returns `blocked` and exit 1. The check reads local Git objects and both installed files. It does not update the clone, launch an agent or establish that a model followed the instructions. **Switchboard does not call this command yet.** See the [Factory integration checklist](docs/review-assurance.md#factory-integration-checklist).
 
 ## Weekly Usage Report
 

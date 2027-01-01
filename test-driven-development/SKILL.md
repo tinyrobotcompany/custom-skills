@@ -14,6 +14,8 @@ metadata:
 Use this skill to deliver behavior through small, test-first increments.
 Treat tests as executable specifications and design feedback, not just verification.
 
+Before coding, map each rule to observable tests, including forbidden outcomes and state preserved on refusal. For high-risk changes follow the applicable independent review policy. Use `test-design-review` when installed. Otherwise give an authorised independent reviewer the requirements and proposed scenarios to challenge before implementation. Stop if a required review is unavailable.
+
 ## Quick Start Protocol
 
 1. State the next behavior in one sentence.

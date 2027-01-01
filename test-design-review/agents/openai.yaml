@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Design Review"
+  short_description: "Find missing behaviours before implementation"
+  default_prompt: "Use $test-design-review to challenge the planned scenarios and identify missing observations before coding."

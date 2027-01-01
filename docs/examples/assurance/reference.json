@@ -1,0 +1,47 @@
+{
+  "context": {
+    "version": 1,
+    "repository": "example/editor",
+    "task": "issue-17",
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "spec": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "risk": "high",
+    "author": "codex"
+  },
+  "tests": [
+    {
+      "rule": "approval",
+      "test": "terminal skip refused",
+      "kind": "change",
+      "expected": "skip accepted",
+      "fixtures": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "beforeSource": "1111111111111111111111111111111111111111111111111111111111111111",
+      "afterSource": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "rule": "scope",
+      "test": "partial decision rejected",
+      "kind": "existing",
+      "expected": "inbox schema section guard",
+      "fixtures": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "beforeSource": "1111111111111111111111111111111111111111111111111111111111111111",
+      "afterSource": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  ],
+  "assignments": [
+    {
+      "purpose": "design",
+      "reviewer": "claude",
+      "approval": "approval-0",
+      "attempt": 1
+    },
+    {
+      "purpose": "implementation",
+      "reviewer": "claude",
+      "approval": "approval-1",
+      "attempt": 1
+    }
+  ],
+  "sha256": "5074906b3ec6c4d11ff3abb1edca7a9836443ad3b3667ba597bdc6ccfbfe6e39"
+}

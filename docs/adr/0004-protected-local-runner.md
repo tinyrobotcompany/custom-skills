@@ -4,7 +4,7 @@
 
 ## Context
 
-Simon accepted separate issuance and verification in [ADR 0003](https://github.com/tinyrobotcompany/custom-skills/blob/ae50b94b557cd0d4351fef9b1d2fba7df7e980ea/docs/adr/0003-assurance-evidence.md). This proposal covers how to deploy that architecture. Both implementation branches are still separate from the baseline of this document.
+Simon accepted separate issuance and verification in [ADR 0003](https://github.com/tinyrobotcompany/custom-skills/blob/ae50b94b557cd0d4351fef9b1d2fba7df7e980ea/docs/adr/0003-assurance-evidence.md). This proposal covers how to deploy that architecture. The offline validator and Node observer reached main through [PR #81](https://github.com/tinyrobotcompany/custom-skills/pull/81) and [PR #82](https://github.com/tinyrobotcompany/custom-skills/pull/82).
 
 A coding agent can write files as the logged-in user. That includes convincing test logs, reviewer responses and copies of global instructions. A signature only helps if the author cannot choose the signing inputs or change the verifier. Tests themselves run arbitrary project code. The first pilot covers high-risk Node changes with one Codex or Claude author on one Mac.
 
