@@ -42,7 +42,7 @@ const USAGE = `usage: plan-state <command> --plan <folder> [options]
   setup-confirm                            (S8: confirm owner/name and visibility in the Plan tab)
   setup-ready [--before-create]            (S8: verify prerequisites before creation or first push)
   setup --pr <url>                         (S8: record the protected setup PR for A4)
-  backlog --file <path>                    (S9: record the draft and wait for A5)
+  backlog --file <path> [--replace-incompatible] (S9: record the draft and wait for A5)
   board --project <number> [--preview]     (S10: preview pending actions or verify and finish)
   check-merge                              (verify Simon's merge for A3 or A4)
   review --file <path>                     (S5: check the stack review, save it as stack-review.json, record it)
@@ -54,7 +54,7 @@ const START_LIMIT = 64 * 1024; // a start file: an idea of at most 4,000 charact
 const START_FIELDS = ['schemaVersion', 'idea', 'repository', 'agent', 'terminal'];
 const START_OPTIONS = ['idea', 'repo-path', 'repo-name', 'new', 'existing', 'agent', 'terminal'];
 const VALUED = new Set(['plan', 'project', 'from', 'idea', 'repo-path', 'repo-name', 'agent', 'terminal', 'note', 'reason', 'by', 'text', 'proposed', 'option', 'status', 'step', 'file', 'branch', 'pr']);
-const FLAGS = new Set(['new', 'existing', 'not-blocking', 'before-create', 'preview']);
+const FLAGS = new Set(['new', 'existing', 'not-blocking', 'before-create', 'preview', 'replace-incompatible']);
 const HISTORY = { answer: 'answered', later: 'later', notApplicable: 'notApplicable', followUpsDone: 'followUpsDone', moreFollowUps: 'moreFollowUps', approve: 'approved', requestChanges: 'changesRequested', comment: 'commented' };
 // Approvals are given only in the Plan tab (Simon, 2026-12-17): no command here approves or requests changes (PS7).
 // What a step's exit records in its history note (workflow S1 exit, S2 output).
@@ -668,7 +668,7 @@ function backlogInputs(dir,plan) {
   if (receipt.url!==approval.text) refuse('Restore the recorded A4 setup');
 }
 
-function boardInputs(dir,plan) {
+function approvedSnapshot(dir,plan) {
   backlogInputs(dir,plan);
   const recorded=plan.history.findLastIndex(h=>h.kind==='outputRecorded' && h.target==='S9');
   const decision=plan.history.findLastIndex(h=>h.target==='A5' && ['approved','changesRequested'].includes(h.kind));
@@ -677,7 +677,13 @@ function boardInputs(dir,plan) {
     decision<=recorded || approval?.kind!=='approved' || approval.by!=='simon' || approval.source!=='tab' ||
     !plan.history.slice(decision+1).some(h=>h.kind==='stepDone' && h.target==='S9' && h.source==='tab' && h.at===approval.at))
     refuse('S10 needs Plan tab A5 approval of the current draft');
-  return approvedBriefs(recordedFile(dir,plan,'backlog','S9'),refuse);
+  return recordedFile(dir,plan,'backlog','S9');
+}
+
+function boardInputs(dir,plan) {
+  const rows=approvedBriefs(approvedSnapshot(dir,plan));
+  if(!rows) refuse('Approved draft exceeds board limits. Ask Simon before using backlog --replace-incompatible for a fresh A5.');
+  return rows;
 }
 
 function finishBoard(dir,plan,options,at,github) {
@@ -705,7 +711,10 @@ function finishBoard(dir,plan,options,at,github) {
 
 function publishBacklog(dir,plan,options,now) {
   const step=plan.steps.find(s=>s.id==='S9');
-  if (plan.waitingFor || step?.status!=='working' || !options.file) refuse('Backlog needs S9 working and --file');
+  if(options['replace-incompatible']){
+    if(!options.file || !plan.steps.some(s=>s.id==='S10' && s.status==='notStarted')) refuse('Replacement requires --file before S10 starts');
+    if(approvedBriefs(approvedSnapshot(dir,plan))) refuse('Cannot replace a compatible approval');
+  } else if (plan.waitingFor || step?.status!=='working' || !options.file) refuse('Backlog needs S9 working and --file');
   backlogInputs(dir,plan);
   const draft=path.resolve(options.file);
   if (path.dirname(draft)!==dir) refuse('Put the private backlog draft directly in the plan folder');
@@ -716,6 +725,7 @@ function publishBacklog(dir,plan,options,now) {
   });
   const {markdown,parts}=backlog(raw,refuse);
   if (Buffer.byteLength(markdown)>LIMITS.outputFile) refuse('Invalid backlog: exceeds 1 MiB');
+  if(!approvedBriefs(markdown)) refuse('Invalid backlog: check board limits on IDs, gates, dependencies and brief sizes');
   const text='backlog sha256 '+createHash('sha256').update(markdown).digest('hex');
   if (plan.history.some(h=>h.kind==='outputRecorded' && h.target==='S9' && h.text===text)) refuse('Revise the rejected backlog before reopening A5');
   const file='backlog-'+randomBytes(12).toString('hex')+'.md';

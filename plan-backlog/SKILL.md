@@ -72,7 +72,11 @@ Report that the backlog is approved and unpublished. Never start S10 automatical
 ## S10 — Publish only on Simon's request after A5
 
 1. Run `plan-state step S10 working` (also on resume) to recheck A5 and the recorded inputs.
-   Stop on refusal. Use `gh-project-ops` and its auth and write-scope preflight. Use the verified
+   Stop on refusal. For an older approved backlog outside the board limits, explain the issue.
+   Only if Simon asks for a correction before S10 starts, prepare a new private draft with the
+   minimum changes, run `plan-state backlog --replace-incompatible --file <absolute-draft-path>`
+   and wait for a new A5. Keep the previous approval and file intact. Never publish automatically.
+   Use `gh-project-ops` and its auth and write-scope preflight. Use the verified
    repository and the organisation project from intake. Confirm the exact project and destination
    with Simon if ambiguous. List all projects, including closed ones. Create a missing project only
    when requested, using `gh project create --owner OWNER --title TITLE`. Keep its number for retries.

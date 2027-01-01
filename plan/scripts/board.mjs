@@ -76,7 +76,7 @@ function collect(repository,project,ids,github,refuse) {
 }
 
 // Parse only the writer's deterministic S9 Markdown, never a private draft.
-export function approvedBriefs(markdown,refuse) {
+export function approvedBriefs(markdown) {
   const rows=markdown.trimEnd().split(/^## /m).slice(1).map(section=>{
     const [title,relation,...blocks]=section.trimEnd().split('\n\n');
     const id=title.split(' ')[0];
@@ -85,10 +85,10 @@ export function approvedBriefs(markdown,refuse) {
     const deps=blocks[blocks.indexOf('### Dependencies')+1];
     const dependencies=deps==='None'?[]:deps.slice('Blocked by '.length).split(', ');
     if(!/^[A-Z]{2,8}-[0-9]{3,5}$/.test(id) || !/^(g|pl)\d{1,2}$/.test(gate) || dependencies.length>50 ||
-      section.length+dependencies.length*12+180>65536) refuse('Board contract limits exceeded for '+id);
+      section.length+dependencies.length*12+180>65536) return null;
     return {title,id,parent,priority,status,gate,labels:labels.split(', '),dependencies,blocks};
   });
-  if(!rows.length || new Set(rows.map(r=>r.gate)).size>20) refuse('Check board gates and backlog');
+  if(!rows.length || rows.includes(null) || new Set(rows.map(r=>r.gate)).size>20) return null;
   return rows;
 }
 

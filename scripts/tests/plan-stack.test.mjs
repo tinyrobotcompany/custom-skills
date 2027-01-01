@@ -1739,3 +1739,42 @@ test('PUB3 conflicts in Factory routing labels never yield a ready board',()=>{
   issues[2].prs.nodes.push({number:99,state:'OPEN'});
   refused(preview(issues),/PLT-003/);
 });
+
+test('PUB1 reject incompatible board drafts before A5',()=>{
+  const d=readyForBacklog();
+  ok(sb(d,'step','S9','working'));
+  for(const rows of [
+    JSON.parse(JSON.stringify(briefs()).replaceAll('PLT-','A-')),
+    JSON.parse(JSON.stringify(briefs()).replaceAll('PLT-00','PLT-10000')),
+    briefs().map(row=>({...row,gate:'g100'})),
+    briefs().map(row=>({...row,outcome:'a'.repeat(65536)}))
+  ]) {
+    refused(submitBacklog(d,rows),/board/i);
+    assert.equal(plan(d).waitingFor,null);
+  }
+});
+
+test('PUB1 an incompatible legacy approval can only be replaced through a new A5 before publication',()=>{
+  const d=approvedBacklog();
+  const p=plan(d), file=path.join(d,p.outputs.at(-1).file);
+  const replacement=path.join(d,'corrected.json');
+  const corrected=briefs();
+  corrected[1].title='Add a named plant';
+  writeFileSync(replacement,JSON.stringify(corrected),{mode:0o600});
+  const replace=()=>sb(d,'backlog','--replace-incompatible','--file',replacement);
+  refused(replace(),/compatible/i);
+  const legacy=readFileSync(file,'utf8').replaceAll('Gate: g1','Gate: g100').replaceAll('phase:g1','phase:g100');
+  p.history.findLast(h=>h.kind==='outputRecorded').text='backlog sha256 '+createHash('sha256').update(legacy).digest('hex');
+  writeFileSync(file,legacy);
+  writeFileSync(path.join(d,'plan.json'),JSON.stringify(p));
+  refused(sb(d,'step','S10','working'),/board/i);
+  refused(sb(d,'backlog','--file',replacement),/S9/);
+  ok(replace());
+  assert.equal(plan(d).waitingFor.approval,'A5');
+  refused(sb(d,'step','S10','working'),/A5/);
+  replyFrom(d,{kind:'approve',target:'A5'});
+  ok(sb(d,'replies'));
+  ok(sb(d,'step','S10','working'));
+  refused(replace(),/S10|compatible/);
+  assert.equal(readFileSync(file,'utf8'),legacy);
+});
