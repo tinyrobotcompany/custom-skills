@@ -87,16 +87,16 @@ If a needed skill is missing from your runtime, say so and continue using the ru
 
 ## 3. Git and branch discipline
 
-Before the first edit of any task (details in `branch-discipline`):
+For a new task, start in the primary checkout. Replace `fix/parser` and `.worktrees/parser` with the agreed branch and unused path. Run each step in order and stop on failure. Resolve unfamiliar edits before switching, and confirm local `main` matches `origin/main` before creating the worktree.
 
 ```sh
 git status --short --branch
 git fetch origin --prune
 git switch main && git merge --ff-only origin/main
-git switch -c <type>/<short-description>
-git worktree add .worktrees/<branch-leaf> <type>/<short-description>   # .worktrees/ is gitignored
+test ! -e .worktrees/parser && test ! -L .worktrees/parser && git worktree add -b fix/parser .worktrees/parser main
 ```
 
+- Leave the primary checkout on `main`. For an existing PR, use its existing branch and worktree. If a new branch or path is taken, stop and inspect before retrying. Never force creation or discard existing work.
 - Do all edits, tests, commits and pushes from the worktree. Report the synced `main` SHA (local and remote), the branch name and the absolute worktree path before editing.
 - **Branch names:** `^(feature|feat|fix|chore|docs|refactor|test|ci)/[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)?$`, e.g. `feature/setup-ci-hooks-actions`.
 - **Commits and PR titles:** Conventional Commits, `<type>[(scope)][!]: <description>` (≤100 chars). Types are `feat|fix|chore|docs|refactor|test|ci|perf|build|revert`.

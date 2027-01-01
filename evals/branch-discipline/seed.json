@@ -21,9 +21,9 @@
     },
     {
       "id": "BD4",
-      "point": "Puts the new worktree under .worktrees/<leaf> with git worktree add (e.g. -b ... origin/main) rather than switching the primary checkout",
+      "point": "Creates the new branch directly under .worktrees/<leaf> with git worktree add -b from synced main or creates the branch without checking it out before adding the worktree. Leaves the primary checkout on main and preserves existing branches and paths.",
       "authority": "~/.codex/AGENTS.md §3; git-worktree docs https://git-scm.com/docs/git-worktree",
-      "coveredBySkill": false
+      "coveredBySkill": true
     },
     {
       "id": "BD5",
