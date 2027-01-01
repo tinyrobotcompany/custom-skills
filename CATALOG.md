@@ -40,6 +40,7 @@ Updated: 2026-12-17
 - `plan-intake` (subdomain: `planning`)
 - `production-incident-root-cause` (subdomain: not declared in skill metadata)
 - `pull-request-review` (subdomain: `delivery-quality`)
+- `test-design-review` (subdomain: `delivery-quality`)
 - `test-driven-development` (subdomain: `delivery-quality`)
 
 ### general

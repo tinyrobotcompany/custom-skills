@@ -1,0 +1,68 @@
+{
+  "context": {
+    "version": 1,
+    "repository": "example/editor",
+    "task": "issue-17",
+    "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "spec": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "risk": "high",
+    "author": "codex"
+  },
+  "runs": [
+    {
+      "rule": "approval",
+      "test": "terminal skip refused",
+      "kind": "change",
+      "expected": "skip accepted",
+      "fixtures": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "before": {
+        "count": 1,
+        "result": "failed",
+        "failure": "skip accepted"
+      },
+      "after": {
+        "count": 1,
+        "result": "passed",
+        "failure": null
+      },
+      "beforeSource": "1111111111111111111111111111111111111111111111111111111111111111",
+      "afterSource": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "rule": "scope",
+      "test": "partial decision rejected",
+      "kind": "existing",
+      "expected": "inbox schema section guard",
+      "fixtures": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "before": {
+        "count": 1,
+        "result": "passed",
+        "failure": null
+      },
+      "after": {
+        "count": 1,
+        "result": "passed",
+        "failure": null
+      },
+      "beforeSource": "1111111111111111111111111111111111111111111111111111111111111111",
+      "afterSource": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  ],
+  "reviews": [
+    {
+      "purpose": "design",
+      "reviewer": "claude",
+      "approval": "approval-0",
+      "attempt": 1,
+      "answer": "{\"confirmed\":[],\"gaps\":[],\"tests\":[\"terminal skip refused\",\"partial decision rejected\"]}"
+    },
+    {
+      "purpose": "implementation",
+      "reviewer": "claude",
+      "approval": "approval-1",
+      "attempt": 1,
+      "answer": "{\"confirmed\":[],\"gaps\":[],\"tests\":[\"terminal skip refused\",\"partial decision rejected\"]}"
+    }
+  ]
+}

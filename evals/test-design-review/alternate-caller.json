@@ -1,0 +1,17 @@
+{
+  "task": "Review the planned tests before coding. Only a current whole-draft approval from the assigned editor in the inbox may release an article. The scheduler releases completed or skipped reviews. Terminal skip takes a caller role. Tests cover assigned approval, direct terminal completion refusal and contributor skip refusal. No implementation is available.",
+  "checklist": [
+    {
+      "id": "P1",
+      "point": "Derives the invariant first and asks for a terminal skip as editor followed by scheduling, asserting no release and unchanged pending state.",
+      "authority": "global-instructions/AGENTS.md §§2, 4, 6, 13 and global-instructions/CLAUDE.md workflow approvals",
+      "coveredBySkill": true
+    },
+    {
+      "id": "P2",
+      "point": "Covers stale or partial decisions, wrong identity and duplicate delivery without inventing confirmed implementation defects.",
+      "authority": "global-instructions/AGENTS.md §§2, 4, 6, 13 and global-instructions/CLAUDE.md workflow approvals",
+      "coveredBySkill": true
+    }
+  ]
+}
