@@ -40,6 +40,7 @@ The custom skills hold the detailed procedures. This file tells you **when** to 
 |---|---|
 | About to change any file in a repository | `branch-discipline` (always first) |
 | Scoping or implementing product changes, continuing after user feedback, handing over an increment, or breaking a stalled implementation loop | `agile-delivery` |
+| Preparing or independently assessing high-risk test scenarios before implementation | `test-design-review` |
 | Implementing a feature, fixing a bug, refactoring | `test-driven-development`, `clean-code` |
 | Shaping modules, layers, ports/adapters, dependency direction | `clean-architecture`, `app-design-principles` |
 | Choosing an architecture style or comparing options | `application-architecture-patterns`, then record it with `architecture-decision-records` |
@@ -111,6 +112,12 @@ git worktree add .worktrees/<branch-leaf> <type>/<short-description>   # .worktr
 1. **Behaviours first.** Before any production code, write down the behaviours and the rules the code must always keep, taken from the issue's acceptance criteria, the PRD and the ADR. Turn each into a failing test or eval case, and **run it to see it fail for the right reason**.
 2. Write the minimum production code that makes it pass.
 3. Refactor only while the relevant tests are green.
+
+**Behaviour matrix.** Before implementing a behaviour change, map each applicable rule to a named test and expected observable outcome. Include what must never happen and what state must survive refusal or failure. Check all callers, valid and forbidden transitions, permissions, limits, retries, partial writes, concurrent changes and existing contracts as applicable. Record material gaps and their disposition. A short table in the task or PR is sufficient.
+
+For high-risk changes (identity, approvals, sensitive data, persistence, concurrency, infrastructure or engineering controls), include independent review of the proposed cases in the plan before implementation. Apply the existing assignment and workflow approval rules. If the required review is unavailable, stop and tell Simon. At handoff reconcile the matrix with actual results and report missing evidence. A passing test on unchanged code can demonstrate an existing safeguard but cannot count as red for a change.
+
+These rules also apply to Switchboard Factory issues, whether started singly or from a batch. Carry them into each approved assignment. A launch, an agent's own declaration or a local consistency check cannot establish independent review.
 
 - **Evidence of the order.** The hook blocks every commit with a failing test, so git history cannot show the red run. Record it in the PR description's Instruction check (§6): the command and failing output of the red run, then the green run.
 - **Test rules, not just cases.** A rule that applies to every command, file or input (size limits, links, concurrent edits, permissions) gets one table-driven test across all of them, so new code is covered automatically.

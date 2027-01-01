@@ -1,0 +1,13 @@
+{
+  "repository": "example/editor",
+  "task": "issue-17",
+  "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "author": "codex",
+  "attempt": 1,
+  "risks": ["approvals", "retries"],
+  "requirements": ["Only the assigned editor can approve a release in the inbox."],
+  "scenarios": [
+    {"rule":"approval","test":"terminal skip refused","expected":"Keep the release pending."},
+    {"rule":"scope","test":"partial decision rejected","expected":"No change to the pending revision."}
+  ]
+}
