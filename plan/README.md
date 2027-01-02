@@ -30,3 +30,7 @@ The planner skills change a plan state file only through `scripts/plan-state.mjs
 Switchboard's schema and plan rules first, copied unchanged in `contracts/` from the Switchboard commit
 named in `contracts/SOURCE.json`. To take a newer contract, copy the files at that commit and update
 `SOURCE.json` in the same PR. `scripts/tests/plan-state.test.mjs` tests the writer.
+
+## S10 publication
+
+After A5, request publication explicitly. The planner follows `plan-backlog` to apply the outstanding GitHub actions. The writer only reads GitHub. It verifies the organisation project and saves a private `board.json` before recording S10 as done. Resume the same project after an interruption. No workflow upgrade or agent start is involved.

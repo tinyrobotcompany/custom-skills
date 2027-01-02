@@ -17,8 +17,12 @@ export function probeRepository(route, execute) {
   }
 }
 
-export function githubRead(route, {probe=false}={}) {
+export function githubRead(route, {probe=false,query,variables}={}) {
   if (probe) return probeRepository(route,execFileSync);
+  if(route==='graphql'){
+    return JSON.parse(execFileSync('gh',['api','--hostname','github.com','graphql','--input','-'],
+      {input:JSON.stringify({query,variables}),timeout:30000,maxBuffer:8*1024*1024,stdio:['pipe','pipe','pipe']}));
+  }
   return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', route],
     { timeout: 15000, maxBuffer: 2 * 1024 * 1024, stdio: ['ignore','pipe','pipe'] }));
 }

@@ -27,7 +27,7 @@ function texts(skill) {
 const all = (skill) => texts(skill).map((t) => t.text).join('\n');
 
 test('the writer lists its commands', () => {
-  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'decisions', 'setup-confirm', 'setup-ready', 'setup', 'backlog', 'check-merge', 'review', 'replies']);
+  assert.deepEqual(COMMANDS, ['start', 'step', 'ask', 'wait', 'answer', 'followups-done', 'more-follow-ups', 'prd', 'decisions', 'setup-confirm', 'setup-ready', 'setup', 'backlog', 'board', 'check-merge', 'review', 'replies']);
 });
 
 for (const skill of SKILLS) {
@@ -231,4 +231,8 @@ test('RSU1 RSU2 RSU3 RSU4 RSU5 one foundation exception and one protected projec
 
 test('SRP6 distinguishes a resumed new-project plan from a pre-existing repository',()=>{
   assert.match(all('plan-repo-setup'),/repository\.isNew remains true/);
+});
+
+test('PUB2 PUB3 publish only on request, reconcile existing work and verify the board',()=>{
+  for (const term of ['gh-project-ops','plan-state step S10 working','sub_issues','closed issues','duplicate','plan-state board --project','Stop before S11']) assert.ok(all('plan-backlog').includes(term),term);
 });
